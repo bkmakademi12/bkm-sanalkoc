@@ -30,6 +30,27 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   pg.on('pageerror', e => console.log('sayfa hatası:', e.message));
   let nlog = 0;
   pg.on('console', m => { const t = m.text(); if (nlog < 15 && /firebase|permission|denied|bağlan/i.test(t) && !/autoReportFromDesk/.test(t)) { nlog++; console.log('[sayfa]', t.slice(0, 200)); } });
+  await ctx.addInitScript(() => {
+    window.__yazma = [];
+    const iv = setInterval(() => {
+      try {
+        const R = window.firebase && firebase.database && firebase.database.Reference && firebase.database.Reference.prototype;
+        if (!R || R.__izlendi) return; R.__izlendi = true; clearInterval(iv);
+        ['set', 'remove', 'update'].forEach(m => {
+          const o = R[m];
+          R[m] = function () {
+            try {
+              let yol = ''; try { yol = this.toString().replace(/^https?:\/\/[^/]+/, ''); } catch (e) {}
+              const a = arguments[0];
+              const boy = Array.isArray(a) ? 'dizi ' + a.length : (a && typeof a === 'object' ? 'nesne ' + Object.keys(a).length : String(a));
+              if (/usersData|^\/?$/.test(yol) || m === 'remove') window.__yazma.push(m + ' ' + (yol || '/') + ' ' + boy + ' | ' + String(new Error().stack).split('\n').slice(2, 4).join(' ← ').replace(/https?:\/\/[^ )]+/g, 'sayfa'));
+            } catch (e) {}
+            return o.apply(this, arguments);
+          };
+        });
+      } catch (e) {}
+    }, 5);
+  });
   await pg.goto(URL, { waitUntil: 'load', timeout: 90000 });
   const durum = () => pg.evaluate(() => ({
     fbDb: typeof fbDb !== 'undefined' ? !!fbDb : 'tanımsız',
@@ -56,6 +77,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     return o;
   }, restUsers);
   console.log('kullanıcı listesi:', JSON.stringify(bilgi));
+  try {
+    const DB3 = 'https://bkm-sanal-koc-default-rtdb.europe-west1.firebasedatabase.app';
+    const j3 = await (await fetch(DB3 + '/usersData.json?shallow=true')).json();
+    console.log('şu an bulutta usersData:', j3 && typeof j3 === 'object' ? Object.keys(j3).length + ' kayıt' : 'YOK');
+    console.log('sayfa yazma çağrıları:', JSON.stringify(await pg.evaluate(() => window.__yazma || [])).slice(0, 1500));
+  } catch (e) { console.log('tanı hata:', e.message); }
   const ok = await pg.evaluate(([u, p]) => {
     const a = document.getElementById('loginUsername'), c = document.getElementById('loginPassword');
     if (!a || !c) return 'giriş alanı yok'; a.value = u; c.value = p; handleLogin(); return 'ok';
