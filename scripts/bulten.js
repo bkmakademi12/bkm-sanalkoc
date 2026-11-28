@@ -90,7 +90,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   if (ok !== 'ok') { console.error(ok); process.exit(1); }
   await sleep(8000);
   const who = await pg.evaluate(() => window.currentUser ? window.currentUser.role : null);
-  if (!who || who === 'student') { console.error('Giriş başarısız veya yetkisiz hesap. Kullanıcı adı:', U.length + ' karakter'); process.exit(1); }
+  if (!who || who === 'student') {
+    const tani = await pg.evaluate(([u, p]) => {
+      const L = (Array.isArray(window.usersData) ? window.usersData : []);
+      const k = L.filter(x => x && String(x.username || '').trim().toLowerCase() === String(u).trim().toLowerCase());
+      const e = document.getElementById('loginError');
+      return { listede: L.length, ayniAdliHesap: k.length, rol: k[0] ? k[0].role : null, sifreUyumu: k[0] ? String(k[0].password).trim() === String(p).trim() : null, sifreUzunlugu: k[0] ? String(k[0].password || '').length : null, secretSifreUzunlugu: String(p).length, girisHatasi: e ? e.innerText : null, girisYapan: window.currentUser ? window.currentUser.username : null };
+    }, [U, P]);
+    console.error('Giriş başarısız veya yetkisiz hesap. Tanı:', JSON.stringify(tani));
+    process.exit(1);
+  }
   if (process.argv[2] === 'hatirlat') {
     const n = await pg.evaluate(() => window.rgrRemindRun());
     console.log('Rehberlik hatırlatma mesajı gönderilen öğrenci sayısı:', n);
