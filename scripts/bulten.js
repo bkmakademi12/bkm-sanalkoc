@@ -16,6 +16,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       console.log('veritabanı /' + yol + ' → HTTP ' + r.status + ' · ' + ozet);
     }
   } catch (e) { console.log('veritabanı tanısı hata:', e.message); }
+  let restUsers = [];
+  try {
+    const DB2 = 'https://bkm-sanal-koc-default-rtdb.europe-west1.firebasedatabase.app';
+    const r = await fetch(DB2 + '/usersData.json'), j = await r.json();
+    restUsers = Array.isArray(j) ? j.filter(Boolean) : (j && typeof j === 'object' ? Object.values(j).filter(Boolean) : []);
+    console.log('REST kullanıcı sayısı:', restUsers.length);
+  } catch (e) { console.log('REST kullanıcı okuma hatası:', e.message); }
   const b = await chromium.launch();
   const ctx = await b.newContext({ timezoneId: 'Europe/Istanbul', locale: 'tr-TR' });
   const pg = await ctx.newPage();
@@ -40,16 +47,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   }
   if (!hazir) { console.error('Uygulama hazır olmadı. Son durum:', JSON.stringify(await durum())); await b.close(); process.exit(1); }
   await sleep(3000);
-  const bilgi = await pg.evaluate(async () => {
-    const o = { tip: typeof usersData, pencere: Array.isArray(window.usersData) ? window.usersData.length : -1, genel: (typeof usersData !== 'undefined' && Array.isArray(usersData)) ? usersData.length : -1 };
-    try {
-      const sn = await fbDb.ref('usersData').once('value'), v = sn.val();
-      const list = Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []);
-      o.bulut = list.length;
-      if (list.length && !(o.genel > 0 && o.pencere > 0)) { try { usersData = list; } catch (e) { o.hata1 = e.message; } try { window.usersData = list; } catch (e) { o.hata2 = e.message; } }
-    } catch (e) { o.bulutHata = e.message; }
+  await sleep(8000);
+  const bilgi = await pg.evaluate(async (liste) => {
+    const o = { baglanti: null, tip: typeof usersData, pencere: Array.isArray(window.usersData) ? window.usersData.length : -1, genel: (typeof usersData !== 'undefined' && Array.isArray(usersData)) ? usersData.length : -1 };
+    try { const c = await fbDb.ref('.info/connected').once('value'); o.baglanti = c.val(); } catch (e) { o.baglantiHata = e.message; }
+    try { const sn = await fbDb.ref('usersData').once('value'), v = sn.val(); o.sdk = Array.isArray(v) ? v.length : (v && typeof v === 'object' ? Object.keys(v).length : 0); } catch (e) { o.sdkHata = e.message; }
+    if (liste && liste.length && !(o.genel > 0)) { try { usersData = liste; } catch (e) { o.hata1 = e.message; } try { window.usersData = liste; } catch (e) { o.hata2 = e.message; } o.yuklenen = liste.length; }
     return o;
-  });
+  }, restUsers);
   console.log('kullanıcı listesi:', JSON.stringify(bilgi));
   const ok = await pg.evaluate(([u, p]) => {
     const a = document.getElementById('loginUsername'), c = document.getElementById('loginPassword');
