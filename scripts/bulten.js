@@ -1,4 +1,6 @@
 // BKM Sanal Koç – sunucu tarafı haftalık veli bülteni gönderimi.
+// Uygulamayı başsız Chrome'da bir rehber/admin hesabıyla açar; uygulamanın kendi
+// bulAutoRun mantığını (kilit + "aynı hafta bir kez" koruması dahil) çalıştırır.
 const { chromium } = require('playwright');
 const URL = process.env.BKM_URL, U = process.env.BKM_USER, P = process.env.BKM_PASS;
 if (!U || !P) { console.error('BKM_BULTEN_USER / BKM_BULTEN_PASS secret tanımlı değil.'); process.exit(1); }
@@ -9,8 +11,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const pg = await ctx.newPage();
   pg.on('dialog', d => d.accept());
   pg.on('pageerror', e => console.log('sayfa hatası:', e.message));
+  pg.on('console', m => { const t = m.text(); if (/firebase|bulut|hata|error|uyarı/i.test(t)) console.log('[sayfa]', t.slice(0, 200)); });
   await pg.goto(URL, { waitUntil: 'load', timeout: 90000 });
-  await pg.waitForFunction(() => window.usersData && window.usersData.length > 0 && typeof fbDb !== 'undefined' && fbDb, null, { timeout: 90000 });
+  const durum = () => pg.evaluate(() => ({
+    fbDb: typeof fbDb !== 'undefined' ? !!fbDb : 'tanımsız',
+    bulut: typeof isCloudReady !== 'undefined' ? isCloudReady : 'tanımsız',
+    kullanici: Array.isArray(window.usersData) ? window.usersData.length : 'yok',
+    giris: !!document.getElementById('loginUsername'),
+    baslik: document.title
+  })).catch(e => ({ hata: e.message }));
+  let hazir = false;
+  for (let i = 0; i < 24 && !hazir; i++) {
+    await sleep(5000);
+    const d = await durum();
+    if (i % 4 === 0) console.log('durum:', JSON.stringify(d));
+    hazir = d.fbDb === true && d.giris && typeof d.kullanici === 'number' && d.kullanici > 0;
+  }
+  if (!hazir) { console.error('Uygulama hazır olmadı. Son durum:', JSON.stringify(await durum())); await b.close(); process.exit(1); }
   await sleep(4000);
   const ok = await pg.evaluate(([u, p]) => {
     const a = document.getElementById('loginUsername'), c = document.getElementById('loginPassword');
