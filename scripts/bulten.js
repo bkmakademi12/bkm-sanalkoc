@@ -112,8 +112,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   let ay = {};
   const bugun = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Istanbul' })), pz = new Date(bugun); pz.setDate(bugun.getDate() - bugun.getDay());
   const due = pz.getFullYear() + '-' + ('0' + (pz.getMonth() + 1)).slice(-2) + '-' + ('0' + pz.getDate()).slice(-2);
+  if (bugun.getDay() === 0 && bugun.getHours() < 22) { console.log('Henüz Pazar 22:00 olmadı, bu hafta için gönderim zamanı gelmedi. Çıkılıyor.'); await b.close(); return; }
   ay = await dueOf(); if (ay.lastDue === due) { console.log('Bu haftanın bülteni zaten gönderilmiş:', due); await b.close(); return; }
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 3; i++) {
     await pg.evaluate(() => { try { window.gmBulAutoRun(); } catch (e) {} });
     for (let k = 0; k < 12; k++) { await sleep(5000); ay = await dueOf(); if (ay.lastTs && Date.now() - ay.lastTs < 10 * 60 * 1000) break; }
     if (ay.lastTs && Date.now() - ay.lastTs < 10 * 60 * 1000) break;
