@@ -10011,11 +10011,14 @@
   function syncCloudNode(nodeName, data) {
     if (fbDb && isCloudReady) {
       try {
-        fbDb.ref(nodeName).set(data).catch(err => {
+        var clean = data; try { if (data !== undefined && data !== null) clean = JSON.parse(JSON.stringify(data)); } catch (e0) {}
+        fbDb.ref(nodeName).set(clean).catch(err => {
           console.warn("Bulut yazma hatası [" + nodeName + "]:", err);
+          try { window.__cloudErr = window.__cloudErr || {}; window.__cloudErr[nodeName] = String(err && err.message || err); } catch (e1) {}
         });
       } catch (e) {
         console.warn("Bulut senkronizasyon istisnası:", e);
+        try { window.__cloudErr = window.__cloudErr || {}; window.__cloudErr[nodeName] = String(e && e.message || e); } catch (e1) {}
       }
     }
   }
@@ -25781,6 +25784,28 @@ window.BKM_OKUL_PROJE = ["Cumhuriyet Kız Anadolu İmam Hatip Lisesi (Proje Okul
 </script>
 
 
+
+<script>
+/* v315: kullanıcı listesi bulutta yoksa (usersData) ilk personel girişinde güvenle yaz ve sonucu göster */
+(function () {
+  var done = false, tries = 0;
+  function toast(msg, bad) { try { var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:200000;max-width:92vw;padding:12px 16px;border-radius:12px;color:#fff;font:600 14px sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35);background:' + (bad ? '#b91c1c' : '#15803d'); d.textContent = msg; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 12000); } catch (e) {} }
+  var iv = setInterval(function () {
+    try {
+      if (done || ++tries > 600) return clearInterval(iv);
+      var u = (typeof currentUser !== 'undefined' && currentUser) || window.currentUser;
+      if (!u || u.role === 'student' || typeof fbDb === 'undefined' || !fbDb || !isCloudReady) return;
+      if (!Array.isArray(usersData) || !usersData.length) return;
+      done = true; clearInterval(iv);
+      fbDb.ref('usersData').once('value').then(function (sn) {
+        if (sn.exists()) return;
+        var snapshot = JSON.parse(JSON.stringify(usersData));
+        return fbDb.ref('usersData').set(snapshot).then(function () { toast('Kullanıcı listesi buluta yazıldı (' + snapshot.length + ' kayıt).'); }, function (e) { toast('Kullanıcı listesi buluta yazılamadı: ' + (e && e.message || e), true); });
+      }).catch(function (e) { toast('Bulut kontrolü başarısız: ' + (e && e.message || e), true); });
+    } catch (e) {}
+  }, 3000);
+})();
+</script>
 </body>
 
 </html>
