@@ -6,6 +6,16 @@ const URL = process.env.BKM_URL, U = process.env.BKM_USER, P = process.env.BKM_P
 if (!U || !P) { console.error('BKM_BULTEN_USER / BKM_BULTEN_PASS secret tanımlı değil.'); process.exit(1); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
+  // Tanı: veritabanının üst düzey düğüm adları (veri içeriği yazdırılmaz)
+  try {
+    const DB = 'https://bkm-sanal-koc-default-rtdb.europe-west1.firebasedatabase.app';
+    for (const yol of ['', 'usersData']) {
+      const r = await fetch(DB + '/' + yol + '.json?shallow=true'), t = await r.text();
+      let ozet = t.slice(0, 300);
+      try { const j = JSON.parse(t); if (j && typeof j === 'object') { const k = Object.keys(j); ozet = k.length + ' anahtar: ' + k.slice(0, 40).join(', '); } else ozet = String(t).slice(0, 100); } catch (e) {}
+      console.log('veritabanı /' + yol + ' → HTTP ' + r.status + ' · ' + ozet);
+    }
+  } catch (e) { console.log('veritabanı tanısı hata:', e.message); }
   const b = await chromium.launch();
   const ctx = await b.newContext({ timezoneId: 'Europe/Istanbul', locale: 'tr-TR' });
   const pg = await ctx.newPage();
