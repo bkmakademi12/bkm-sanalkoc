@@ -15102,7 +15102,8 @@
       { name: 'Ödev Raporu', key: 'kurs', staff: 1, desc: 'Sınıf, şube veya öğrenci bazında ödev sayı ve yüzdeleri', go: function() { owOpen('rapor'); } } ] },
     { id: 'kayit', title: 'KURS KAYIT MODÜLÜ', icon: 'fa-user-plus', color: BKM_C.red, items: [
       { name: 'Öğrenci Kayıt', key: 'kayit', desc: 'Yeni kayıt, kayıt yenileme ve kayıtlı öğrenci listesi (yalnızca yönetici)', go: function() { pickModule('kayit'); } },
-      { name: 'Personel Kayıt', key: 'kayit', desc: 'Öğretmen, rehber, idari ve hizmet personeli (temizlik, güvenlik vb.) kaydı', go: function() { pkOpen(); } } ] },
+      { name: 'Personel Kayıt', key: 'kayit', desc: 'Öğretmen, rehber, idari ve hizmet personeli (temizlik, güvenlik vb.) kaydı', go: function() { pkOpen(); } },
+      { name: 'Öğretmen / Koç Hesapları', key: 'kayit', staff: 1, desc: 'Giriş hesabı aç (görev şubesi: tek şube veya Tüm Şubeler), hesapları gör ve sil', go: function() { openTeacherAdminModal(); } } ] },
     { id: 'qs', title: 'SORU ÇÖZÜM', icon: 'fa-circle-question', color: BKM_C.sky, items: [
       { name: 'Soru Çözüm Sırası', key: 'qs', desc: 'Öğretmenle soru çözüm sırası ve istatistikleri', go: function() { pickModule('qs'); } } ] },
     { id: 'exam', title: 'ÖLÇME VE DEĞERLENDİRME', icon: 'fa-clipboard-list', color: BKM_C.red, items: [
