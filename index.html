@@ -10012,6 +10012,8 @@
     if (fbDb && isCloudReady) {
       try {
         var clean = data; try { if (data !== undefined && data !== null) clean = JSON.parse(JSON.stringify(data)); } catch (e0) {}
+        // v316: kullanıcı listesi boş/geçersizse buluttakini ASLA silme (boş cihaz, buluttaki 300+ hesabı siliyordu)
+        if (nodeName === 'usersData' && (!Array.isArray(clean) || clean.length === 0)) { console.warn('Boş kullanıcı listesi buluta yazılmadı (koruma).'); return; }
         fbDb.ref(nodeName).set(clean).catch(err => {
           console.warn("Bulut yazma hatası [" + nodeName + "]:", err);
           try { window.__cloudErr = window.__cloudErr || {}; window.__cloudErr[nodeName] = String(err && err.message || err); } catch (e1) {}
