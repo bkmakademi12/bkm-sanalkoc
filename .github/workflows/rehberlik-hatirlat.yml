@@ -1,0 +1,32 @@
+name: Rehberlik Randevu Hatırlatma (her gün 17:00)
+
+on:
+  schedule:
+    - cron: '0 14 * * *'
+    - cron: '40 14 * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: rehberlik-hatirlat
+  cancel-in-progress: false
+
+jobs:
+  gonder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Playwright kur
+        run: |
+          npm init -y >/dev/null
+          npm i playwright@1.49.0
+          npx playwright install --with-deps chromium
+      - name: Yarınki randevular için mesaj gönder
+        env:
+          BKM_URL: https://bkm-sanal-koc.web.app
+          BKM_USER: ${{ secrets.BKM_BULTEN_USER }}
+          BKM_PASS: ${{ secrets.BKM_BULTEN_PASS }}
+        run: node scripts/bulten.js hatirlat
