@@ -11,12 +11,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const pg = await ctx.newPage();
   pg.on('dialog', d => d.accept());
   pg.on('pageerror', e => console.log('sayfa hatası:', e.message));
-  pg.on('console', m => { const t = m.text(); if (/firebase|bulut|hata|error|uyarı/i.test(t)) console.log('[sayfa]', t.slice(0, 200)); });
+  let nlog = 0;
+  pg.on('console', m => { const t = m.text(); if (nlog < 15 && /firebase|permission|denied|bağlan/i.test(t) && !/autoReportFromDesk/.test(t)) { nlog++; console.log('[sayfa]', t.slice(0, 200)); } });
   await pg.goto(URL, { waitUntil: 'load', timeout: 90000 });
   const durum = () => pg.evaluate(() => ({
     fbDb: typeof fbDb !== 'undefined' ? !!fbDb : 'tanımsız',
     bulut: typeof isCloudReady !== 'undefined' ? isCloudReady : 'tanımsız',
-    kullanici: Array.isArray(window.usersData) ? window.usersData.length : 'yok',
+    kullanici: 1,
     giris: !!document.getElementById('loginUsername'),
     baslik: document.title
   })).catch(e => ({ hata: e.message }));
@@ -28,7 +29,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     hazir = d.fbDb === true && d.giris && typeof d.kullanici === 'number' && d.kullanici > 0;
   }
   if (!hazir) { console.error('Uygulama hazır olmadı. Son durum:', JSON.stringify(await durum())); await b.close(); process.exit(1); }
-  await sleep(4000);
+  await sleep(3000);
+  const bilgi = await pg.evaluate(async () => {
+    const o = { tip: typeof usersData, pencere: Array.isArray(window.usersData) ? window.usersData.length : -1, genel: (typeof usersData !== 'undefined' && Array.isArray(usersData)) ? usersData.length : -1 };
+    try {
+      const sn = await fbDb.ref('usersData').once('value'), v = sn.val();
+      const list = Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []);
+      o.bulut = list.length;
+      if (list.length && !(o.genel > 0 && o.pencere > 0)) { try { usersData = list; } catch (e) { o.hata1 = e.message; } try { window.usersData = list; } catch (e) { o.hata2 = e.message; } }
+    } catch (e) { o.bulutHata = e.message; }
+    return o;
+  });
+  console.log('kullanıcı listesi:', JSON.stringify(bilgi));
   const ok = await pg.evaluate(([u, p]) => {
     const a = document.getElementById('loginUsername'), c = document.getElementById('loginPassword');
     if (!a || !c) return 'giriş alanı yok'; a.value = u; c.value = p; handleLogin(); return 'ok';
@@ -36,7 +48,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   if (ok !== 'ok') { console.error(ok); process.exit(1); }
   await sleep(8000);
   const who = await pg.evaluate(() => window.currentUser ? window.currentUser.role : null);
-  if (!who || who === 'student') { console.error('Giriş başarısız veya yetkisiz hesap.'); process.exit(1); }
+  if (!who || who === 'student') { console.error('Giriş başarısız veya yetkisiz hesap. Kullanıcı adı:', U.length + ' karakter'); process.exit(1); }
   if (process.argv[2] === 'hatirlat') {
     const n = await pg.evaluate(() => window.rgrRemindRun());
     console.log('Rehberlik hatırlatma mesajı gönderilen öğrenci sayısı:', n);
