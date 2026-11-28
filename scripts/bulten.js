@@ -85,7 +85,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   } catch (e) { console.log('tanı hata:', e.message); }
   const ok = await pg.evaluate(([u, p]) => {
     const a = document.getElementById('loginUsername'), c = document.getElementById('loginPassword');
-    if (!a || !c) return 'giriş alanı yok'; a.value = u; c.value = p; handleLogin(); return 'ok';
+    if (!a || !c) return 'giriş alanı yok'; a.value = u; c.value = p;
+    const k = document.getElementById('loginKurum');
+    if (k) { const l = (window.KURUMLAR || []).filter(x => x.durum !== 'pasif' && x.kod)[0]; if (l) { k.value = l.kod; } }
+    handleLogin(); return 'ok';
   }, [U, P]);
   if (ok !== 'ok') { console.error(ok); process.exit(1); }
   await sleep(8000);
