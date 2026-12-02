@@ -30,6 +30,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   pg.on('pageerror', e => console.log('sayfa hatası:', e.message));
   let nlog = 0;
   pg.on('console', m => { const t = m.text(); if (nlog < 15 && /firebase|permission|denied|bağlan/i.test(t) && !/autoReportFromDesk/.test(t)) { nlog++; console.log('[sayfa]', t.slice(0, 200)); } });
+  // Eğitim-öğretim yılı: kurumun AKTİF yılını okuyup uygulamaya baştan bildir (yıl değişince bülten/hatırlatma yeni yılın verisiyle çalışır)
+  try {
+    const rY = await fetch('https://bkm-sanal-koc-default-rtdb.europe-west1.firebasedatabase.app/kurumAyar/aktifYil.json'), yil = await rY.json();
+    if (typeof yil === 'string' && /^\d{4}-\d{4}$/.test(yil)) { await ctx.addInitScript(y => { try { localStorage.setItem('bkm_yil_aktif', y); } catch (e) {} }, yil); console.log('aktif eğitim yılı:', yil); }
+    else console.log('aktif eğitim yılı kayıtlı değil (varsayılan 2026-2027 kullanılır).');
+  } catch (e) { console.log('aktif yıl okunamadı:', e.message); }
   await ctx.addInitScript(() => {
     window.__yazma = [];
     const iv = setInterval(() => {
@@ -108,6 +114,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     console.log('Rehberlik hatırlatma mesajı gönderilen öğrenci sayısı:', n);
     await sleep(3000); await b.close(); return;
   }
+  // Haftalık çalışma planı otomatik gönderimi (Nabız › Haftalık Çalışma Planı › Otomatik gönderim AÇIK ise): bülten çalışmasıyla birlikte tetiklenir
+  try {
+    const pd = () => pg.evaluate(async () => { const s = await fbDb.ref('calismaPlanAyar').once('value'); return s.val() || {}; });
+    const a0 = await pd();
+    if (a0.auto !== true) console.log('Çalışma planı otomatik gönderimi KAPALI (uygulamadan açılabilir).');
+    else {
+      const t0 = a0.lastTs || 0;
+      const r = await pg.evaluate(() => typeof window.nbAutoPlanRun === 'function' ? (window.nbAutoPlanRun(), 'başlatıldı') : 'işlev yok');
+      console.log('Çalışma planı otomatik gönderimi:', r, '· önceki gönderim hafta:', a0.lastMon || '-');
+      for (let k = 0; k < 18; k++) { await sleep(5000); const a1 = await pd(); if ((a1.lastTs || 0) > t0 || (!a1.lock && a1.lastMon && a1.lastMon === a0.lastMon && k >= 3)) { console.log('çalışma planı durumu:', JSON.stringify({ lastMon: a1.lastMon, lastN: a1.lastN, lastExist: a1.lastExist, lastEmpty: a1.lastEmpty })); break; } }
+    }
+  } catch (e) { console.log('çalışma planı otomatik gönderim hatası:', e.message); }
   const dueOf = () => pg.evaluate(async () => { const s = await fbDb.ref('gelisim/bulAyar').once('value'); return s.val() || {}; });
   let ay = {};
   const bugun = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Istanbul' })), pz = new Date(bugun); pz.setDate(bugun.getDate() - bugun.getDay());
