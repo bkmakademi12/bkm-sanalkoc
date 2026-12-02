@@ -17088,7 +17088,7 @@
         var dl = K.derslikler[b.derslik], n = memberCount(b), cap = dl && dl.kap ? dl.kap : 0, pct = cap ? Math.min(100, Math.round(n * 100 / cap)) : 0, col = cap && n > cap ? '#F00000' : (cap && n >= cap * .9 ? '#FF9F1C' : '#4CA5FF');
         var dn = arr(b.dersler).filter(function(x) { return K.dersler[x]; }).length, tn = arr(b.ogretmenler).length, wh = weekHours(b), pas = b.durum === 'pasif';
         return '<tr><td>' + ((K.page - 1) * PAGE + i + 1) + '</td><td><button type="button" class="km-i ed" title="Şubeyi düzenle" onclick="kmSubeEdit(\'' + b.id + '\')"><i class="fa-solid fa-pen"></i></button></td>' +
-          '<td><b>' + E(b.ad) + '</b>' + (scopeBranches().length > 1 && b.kurum ? ' <small style="color:#64748b">· ' + E(String(b.kurum).replace(/^BKM AKADEMİ\s*/i, '').replace(/\s*ŞUBESİ$/i, '')) + '</small>' : '') + '</td><td>' + E(b.seviye) + '</td><td>' + E(dl ? dl.ad : '-') + '</td>' +
+          '<td><b>' + E(sbShow(b)) + '</b>' + (scopeBranches().length > 1 && b.kurum && !/KARŞIYAKA|KARSIYAKA/i.test(String(b.kurum).replace(/İ/g, 'I').replace(/ı/g, 'I')) ? ' <small style="color:#64748b">· ' + E(String(b.kurum).replace(/^BKM AKADEMİ\s*/i, '').replace(/\s*ŞUBESİ$/i, '')) + '</small>' : '') + '</td><td>' + E(b.seviye) + '</td><td>' + E(dl ? dl.ad : '-') + '</td>' +
           '<td class="km-c"><button type="button" title="' + (pas ? 'Pasif — aktif yap' : 'Aktif — pasif yap') + '" onclick="kmSubeToggle(\'' + b.id + '\')"><i class="fa-solid fa-house" style="color:' + (pas ? '#94a3b8' : '#15803d') + ';font-size:16px"></i></button></td>' +
           '<td><button type="button" class="km-lnk" onclick="kmOgr(\'' + b.id + '\')"><i class="fa-solid fa-graduation-cap"></i> ' + n + '</button></td>' +
           '<td><button type="button" class="km-lnk" onclick="kmDrs(\'' + b.id + '\')"><i class="fa-solid fa-book"></i> ' + dn + '</button></td>' +
@@ -17108,6 +17108,8 @@
     function sbLv(b) { var m = String(b.ad || '').match(/^\s*(\d+)\s*[\/\-]/); return m ? String(parseInt(m[1], 10)) : (parseInt(b.seviye, 10) ? String(parseInt(b.seviye, 10)) : ''); }
     function sbRest(b) { var t = String(b.ad || '').replace(/^\s*\d+\s*[\/\-]\s*/, ''), w = kWords(b.kurum); return up(t).split(/\s+/).filter(function(x) { return x && !w[x]; }).join(' '); }
     function sbName(lv, rest) { return lv ? lv + '/' + rest : rest; }
+    /* v416: listede şube adı kurum adı olmadan, "7-A" biçiminde gösterilir (kayıtlı ad değişmez) */
+    function sbShow(b) { try { var lv = sbLv(b), r = sbRest(b); if (lv && r) return lv + '-' + r; var w = kWords(b.kurum); return String(b.ad || '').split(/\s+/).filter(function(x) { return x && !w[up(x)]; }).join(' ') || String(b.ad || ''); } catch (e) { return String(b.ad || ''); } }
     function sbFind(kurum, lv, rest) { return Object.keys(K.subeler).map(function(k) { return K.subeler[k]; }).filter(function(b) { return b && b.kurum === kurum && sbLv(b) === String(lv) && sbRest(b) === up(rest); })[0] || null; }
     window.kmSubeExists = function(kurum, lv, rest) { return !!sbFind(kurum, parseInt(lv, 10) || lv, rest); };
     window.kmEnsureSube = function(kurum, lv, rest, ids) {
@@ -18020,11 +18022,9 @@ body.mod-etut>header #userBadge button{color:#475569!important}
       var tot = totalQ(s), key = keyCount(s), kaz = kazCount(s), kt = cps.reduce(function(t, x) { return t + katilim(x.id); }, 0), hk = syMeta(s), fm = nzForms(s).map(function(f) { return E(f.ad) + ' (' + arr(f.kit).join('') + ')'; }).join(', ');
       return '<tr><td><details class="ol-dd"><summary><i class="fa-solid fa-gear"></i> İşlemler ▾</summary><div class="mn">' +
         '<a onclick="olForm(\'' + s.id + '\',0)"><i class="fa-solid fa-key" style="color:#0201E3;width:20px"></i> Cevap Anahtarı &amp; Kazanım (Excel)</a>' +
-        '<a onclick="' + A('olSonucYukle') + '"><i class="fa-solid fa-file-arrow-up" style="color:#2563eb;width:20px"></i> Sınav Sonuç Yükle (Excel)</a>' +
         '<a onclick="' + A('olTxtYukle') + '"><i class="fa-solid fa-file-lines" style="color:#0201E3;width:20px"></i> Sonuç Yükle (Optik .txt)</a>' +
         '<a class="x" onclick="' + A('olSonucSil') + '"><i class="fa-solid fa-eraser" style="width:20px"></i> Yüklenen Sonuçları Sil</a>' +
         '<a onclick="' + A('olBKontrol') + '"><i class="fa-solid fa-shuffle" style="color:#b45309;width:20px"></i> Kitapçık (B) Dönüşümü Kontrol</a>' +
-        '<a onclick="' + A('olSonucSablon') + '"><i class="fa-solid fa-file-excel" style="color:#16a34a;width:20px"></i> Sonuç Şablonu İndir</a>' +
         '<a onclick="olSalon()"><i class="fa-solid fa-shuffle" style="color:#7c3aed;width:20px"></i> Salon Yerleşimi (Oturma Planı)</a><hr>' +
         '<a onclick="' + A('olSinavGor') + '"><i class="fa-solid fa-eye" style="color:#7c3aed;width:20px"></i> Görüntüle (Sonuçlar)</a>' +
         '<a onclick="' + A('olSoruYukle') + '"><i class="fa-solid fa-scissors" style="color:#d97706;width:20px"></i> Soru Yükle (Hata Kitapçığı için)</a>' +
@@ -21396,7 +21396,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
       '<input class="ol-in" style="flex:1;min-width:150px" placeholder="Ad, telefon, TC ara..." value="' + E(PK.q) + '" oninput="PK.q=this.value;pkKeep(this)"><button type="button" class="ol-b o sm" onclick="pkXls()" title="Mevcut listeyi Excel olarak indir"><i class="fa-solid fa-file-excel"></i> Listeyi indir</button></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:8px 10px;border:1px dashed #94a3b8;border-radius:8px;background:#f8fafc"><b style="font-size:13px;color:#1e3a8a">Toplu personel ekleme:</b><button type="button" class="ol-b o sm" onclick="pkTpl()">📄 Boş şablonu indir</button><label class="ol-b or sm" style="cursor:pointer;margin:0">⬆ Şablonu yükle<input type="file" accept=".xlsx,.xls" style="display:none" onchange="pkXlsImp(this)"></label></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + Object.keys(cnt).sort(trc).map(function(g) { return '<span class="ol-chip">' + E(g) + ': ' + cnt[g] + '</span>'; }).join('') + '</div>';
     return h + '<div class="ol-card"><table class="ol-t"><thead><tr>' + [['ad', 'Ad Soyad'], ['gorev', 'Görev'], ['brans', 'Branş'], ['kurum', 'Şube']].map(function(c) { return '<th style="cursor:pointer;white-space:nowrap" title="Sıralamak için tıklayın" onclick="pkSort(\'' + c[0] + '\')">' + c[1] + (PK.so === c[0] ? (PK.sd === 'z' ? ' ▼' : ' ▲') : ' <span style="color:#cbd5e1">⇅</span>') + '</th>'; }).join('') + '<th>Telefon</th><th>Başlama</th><th>Durum</th><th>Hesap</th><th></th></tr></thead><tbody>' +
-      (l.map(function(p) { return '<tr><td><b>' + E(p.ad + ' ' + p.soyad) + '</b></td><td>' + E(p.gorev) + '</td><td>' + E(p.brans || '') + '</td><td>' + E(String(p.kurum || '').replace(/ ŞUBESİ$/, '')) + '</td><td>' + E(p.tel || '') + '</td><td>' + (p.baslama ? dt(p.baslama) : '') + '</td><td><span class="ol-chip ' + ((p.durum || 'Aktif') === 'Aktif' ? 'g' : 'y') + '">' + E(p.durum || 'Aktif') + '</span></td><td>' + (p.hesap ? '<span class="ol-chip">' + E(p.hesap) + '</span>' : '<span style="color:#94a3b8">—</span>') + '</td><td style="white-space:nowrap">' + (window.bkmCanImp && window.bkmCanImp() ? '<a style="cursor:pointer;color:#0201E3;margin:0 6px" title="Bu kullanıcı olarak giriş yap" onclick="bkmImp(\'' + String(p.hesap || '').replace(/[\'"\\]/g, '') + '\',\'' + String((p.ad || '') + ' ' + (p.soyad || '')).replace(/[\'"\\]/g, '') + '\',\'staff\',\'' + p.id + '\')">▶</a>' : '') + '<a style="cursor:pointer;color:#2563eb;margin:0 6px" onclick="pkForm(\'' + p.id + '\')">✎</a><a style="cursor:pointer;color:#dc2626" onclick="pkDel(\'' + p.id + '\')">✕</a></td></tr>'; }).join('') || '<tr><td colspan="9" style="padding:16px;color:#64748b">Kayıtlı personel yok. "+ Personel Ekle" ile başlayın.</td></tr>') + '</tbody></table></div>';
+      (l.map(function(p) { return '<tr><td><b>' + E(p.ad + ' ' + p.soyad) + '</b></td><td>' + E(p.gorev) + '</td><td>' + E(p.brans || '') + '</td><td>' + E(String(p.kurum || '').replace(/ ŞUBESİ$/, '')) + '</td><td>' + E(p.tel || '') + '</td><td>' + (p.baslama ? dt(p.baslama) : '') + '</td><td><span class="ol-chip ' + ((p.durum || 'Aktif') === 'Aktif' ? 'g' : 'y') + '">' + E(p.durum || 'Aktif') + '</span></td><td>' + (p.hesap ? '<span class="ol-chip">' + E(p.hesap) + '</span>' : '<span style="color:#94a3b8">—</span>') + '</td><td style="white-space:nowrap">' + (window.bkmCanImp && window.bkmCanImp() ? '<a style="cursor:pointer;color:#0201E3;margin:0 6px" title="Bu kullanıcı olarak giriş yap" onclick="bkmImp(\'' + String(p.hesap || '').replace(/[\'"\\]/g, '') + '\',\'' + String((p.ad || '') + ' ' + (p.soyad || '')).replace(/[\'"\\]/g, '') + '\',\'staff\',\'' + p.id + '\')">▶</a>' : '') + '<a style="cursor:pointer;margin:0 6px" title="İş sözleşmesi (otomatik doldurulur, yazdırılır)" onclick="pkSozlesme(\'' + p.id + '\')">📄</a><a style="cursor:pointer;color:#2563eb;margin:0 6px" onclick="pkForm(\'' + p.id + '\')">✎</a><a style="cursor:pointer;color:#dc2626" onclick="pkDel(\'' + p.id + '\')">✕</a></td></tr>'; }).join('') || '<tr><td colspan="9" style="padding:16px;color:#64748b">Kayıtlı personel yok. "+ Personel Ekle" ile başlayın.</td></tr>') + '</tbody></table></div>';
   }
   window.pkSort = function(k) { if (PK.so === k) { if (PK.sd === 'z') { PK.so = ''; PK.sd = ''; } else PK.sd = 'z'; } else { PK.so = k; PK.sd = 'a'; } pkRender(); };
   window.PKs = function(k, v) { PK[k] = v; pkRender(); };
@@ -21415,6 +21415,85 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
       '<button type="button" class="ol-b gr" onclick="pkSave()">Kaydet</button></div>';
   }
   window.pkGorev = function() { var g = $('pk_gorev').value; $('pk_gorev2').style.display = g === 'Diğer' ? '' : 'none'; var sel = $('pk_brans'); if (g === 'Rehber Öğretmen') { sel.value = 'Rehberlik / Koçluk'; } };
+  // ---- v420: Personel iş sözleşmesi (Word formunun karşılığı): otomatik doldur, düzenle, yazdır / PDF
+  var SZ = null;
+  function szKey(b) { return 'bkm_szl_k_' + String(b || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
+  function szLoadK(b) { try { return JSON.parse(localStorage.getItem(szKey(b))) || {}; } catch (e) { return {}; } }
+  function szTitle(b) { return String(b || '').replace(/ ŞUBESİ$/, '').toLocaleLowerCase('tr').replace(/(^|\s)(\S)/g, function(m, a, c) { return a + c.toLocaleUpperCase('tr'); }); }
+  function szFmt(d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? m[3] + '.' + m[2] + '.' + m[1] : (d || ''); }
+  function szTL(v) { v = String(v || '').trim(); return v ? v + ' TL' : '. . . . . . . . . . . . . . . . TL'; }
+  function szBuild() {
+    var p = SZ.p, f = SZ.f, k = SZ.k, up = function(s) { return String(s || '').toLocaleUpperCase('tr'); }, ad = up((p.ad || '') + ' ' + (p.soyad || '')).trim();
+    var mud = /Müdür/.test(p.gorev || ''), ders = /^(Öğretmen|Rehber Öğretmen)$/.test(p.gorev || '') || !!p.brans;
+    var unvan = f.ucret === 'ders' ? 'Ders ücretli ' + (p.gorev || 'Öğretmen') : (f.ucret === 'aylik' ? 'Asıl görevli aylık ücretli ' + (p.gorev || 'Öğretmen') : (p.gorev || ''));
+    var dots = '………………………………';
+    var R = function(l, v) { return '<tr><td class="l">' + l + '</td><td class="c">:</td><td>' + (v == null || v === '' ? '&nbsp;' : v) + '</td></tr>'; };
+    var h = '<div class="szT">ÖZEL ÖĞRETİM KURUMLARINDA GÖREV ALAN EĞİTİM PERSONELİNE AİT İŞ SÖZLEŞMESİ FORMU</div>' +
+      '<div class="szH">1- İş Veren Kurumun</div><table>' + R('a) Adı veya unvanı', E(k.unvan)) + R('b) Adresi', E(k.adres)) + R('c) Kurucu veya kurucu temsilcisinin adı ve soyadı', E(k.kurucu)) + '</table>' +
+      '<div class="szH">2- Görev Alan Eğitim Personelinin</div><table>' + R('a) Adı ve soyadı', '<b>' + E(ad) + '</b>') + R('b) T.C. Kimlik No', E(p.tc || '')) + R('c) Ev adresi', E(p.adres || '')) + R('ç) Görev unvanı', E(unvan)) +
+      R('d) Varsa yöneticilik görevinin adı (Müdür-Md Yar)', E(mud ? p.gorev : '')) + R('e) Okutacağı derslerin adı', E(ders ? (p.brans || '') : '')) + R('f) Haftalık ders saati sayısı', E(f.hds || '')) + '</table>' +
+      '<div class="szH">g) Asıl görevli aylık ücretli ise :</div><table>' + R('Aylık ücret miktarı', 'Net (' + (f.aNet ? E(f.aNet) + ' TL' : '. . . . . . . . . . . . . . . . TL') + ') &nbsp; Brüt Ücret: (' + (f.aBrut ? E(f.aBrut) + ' TL' : '. . . . . . . . . . . . . . . TL') + ')') +
+      R('Bir ders saati ücreti', 'Net (' + (f.aDers ? E(f.aDers) + ' TL' : '. . . . . . . . . . . . . . . . TL') + ')') + R('Yöneticilik aylık ücreti', 'Net (' + (f.yon ? E(f.yon) + ' TL' : '. . . . . . . . . . . . . . . . TL') + ')') + '</table>' +
+      '<div class="szH">ğ) Ders saat ücretli ise;</div><table>' + R('Bir ders saati ücreti', 'Net (' + (f.dDers ? E(f.dDers) + ' TL' : '. . . . . . . . . . . . . . . . TL') + ')') + '</table>' +
+      '<table>' + R('<b>h)</b> İş güçlüğü zammı', 'Net (' + (f.zam ? E(f.zam) + ' TL' : '. . . . . . . . . . . . . . . . TL') + ')') + R('<b>ı)</b> Sosyal yardım kapsamındaki ek ödemeler', 'Net (' + (f.sy ? E(f.sy) + ' TL' : '. . . . . . . . . . . . . . . . TL') + ')') + '</table>' +
+      '<div class="szH">3- Süre:</div><table>' + R('a) Sözleşmenin (görevin) başlama tarihi', E(szFmt(p.baslama))) + R('b) Sözleşmenin bitim tarihi', E(szFmt(f.bitis))) + R('c) Sözleşmenin tanzim tarihi', E(szFmt(f.tanzim))) + '</table>' +
+      '<div class="szH">4- Fesih Şartları :</div><p>Kurucu veya kurucu temsilcisi veya görev alan eğitim personeli sözleşmeleri, 4857 sayılı İş Kanununun ilgili hükümlerine göre feshedilir.</p>' +
+      '<div class="szH">5- Genel Şartlar:</div>' +
+      '<p>a) Görev alan eğitim personeli, Özel Öğretim Kurumları Kanunu, ilgili yönetmelikler, Bakanlık emirleri ile benzeri dengi öğretim kurumları için yürürlükteki mevzuat hükümleri dâhilinde görev yapmayı taahhüt eder.</p>' +
+      '<p>b) Asıl görevli aylık ücretli eğitim personeli aylığı karşılığı haftada okutmakla yükümlü olduğu derslerin dışında ücretli ders okutuyorsa, okutulan bu dersler için ödenecek aylık ücret de aynı yoldan hesaplanır.</p>' +
+      '<p>c) Asıl görevli aylık ücretli eğitim personeli aylık ücreti, yönetmeliklere göre yükümlü bulundukları görevleri yapmaları şartı ile yılda 12 ay resmî okullardaki gibi ödenir.</p>' +
+      '<p>ç) Ders saati ücretli olarak görev alan eğitim personelinin aylık ders saati ücreti; bir ay zarfında okuttuğu ders saati sayısının, bu sözleşmede bir ders saati karşılığı gösterilen ders saati ücreti ile çarpımından elde edilen miktardır.</p>' +
+      '<p>d) Eğitim personelinin aylık ücreti, bordro ile her ay sonunda ödenir.</p>' +
+      '<p>e) Görev alan eğitim personelinin ilgili resmî makam tarafından çalışma izni geri alınırsa, işbu sözleşme feshedilmiş sayılır.</p>' +
+      '<p>f) Bu sözleşmede aksine hüküm bulunmayan hâllerde veya eksik kalan hususlarda 5580 sayılı Özel Öğretim Kurumları Kanunu, 4857 sayılı İş Kanunu, yönetmelikler, Bakanlık emirleri ve ilgili diğer kanunların hükümleri uygulanır.</p>' +
+      '<p>g) Bu sözleşmenin uygulanmasından doğacak anlaşmazlıklar için, ' + E(k.mahkeme || 'Manavgat') + ' mahkemelerinin yetkisi taraflarca kabul edilmiştir.</p>' +
+      '<p>Özel Şartlar: ' + (f.ozel ? E(f.ozel) : '.................................................................................................................................................') + '</p>' +
+      '<p style="margin-top:5px">Bu sözleşme 3 nüsha düzenlenerek bir nüshası çalışma izni düzenlenmek üzere ilgili makama, bir nüshası sözleşmeye taraf olan personele verilir. Diğer nüshası ise kurucu veya kurucu temsilcisinde kalır.</p>' +
+      '<table class="szS"><tr><td><b>İşveren (Kurucu) veya Temsilcisi</b><br>Adı-Soyadı ve İmzası<br><br>' + E(k.kurucu || '') + '</td><td><b>Görev Alan Eğitim Personeli</b><br>Adı-Soyadı ve İmzası<br><br>' + E(ad) + '</td></tr></table>' +
+      '<p style="text-align:center;margin-top:6px">Yukarıdaki imzaların kurucu ile görev alan eğitim personeline ait olduğu tasdik olunur.</p>' +
+      '<p style="text-align:center;margin-top:5px"><b>Müdür</b><br>Adı-Soyadı<br>İmzası ve Mührü<br><br>' + E(k.mudur || '') + '</p>';
+    return h;
+  }
+  var SZ_CSS = '.szDoc{font-family:"Times New Roman",serif;font-size:9.2pt;line-height:1.18;color:#000}.szDoc table{width:100%;border-collapse:collapse;font-size:inherit;font-family:inherit}.szDoc td{vertical-align:top;padding:0 2px}.szDoc td.l{width:46%}.szDoc td.c{width:2%}.szDoc .szT{text-align:center;font-weight:700;font-size:11pt;margin-bottom:5px}.szDoc .szH{font-weight:700;margin:4px 0 1px}.szDoc p{margin:2px 0;text-align:justify}.szDoc .szS td{text-align:center;width:50%;padding-top:8px}';
+  function szFields() {
+    var f = SZ.f, k = SZ.k, i = function(l, id, v, ph, ty) { return '<div class="ol-fr"><label>' + l + '</label><input class="ol-in" id="' + id + '" type="' + (ty || 'text') + '" value="' + E(v || '') + '" placeholder="' + (ph || '') + '" oninput="szSync()"></div>'; };
+    return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 12px">' + '<div class="ol-fr"><label>Ücret türü</label><select class="ol-in" id="sz_ucret" onchange="szSync()"><option value="aylik"' + (f.ucret === 'aylik' ? ' selected' : '') + '>Asıl görevli aylık ücretli</option><option value="ders"' + (f.ucret === 'ders' ? ' selected' : '') + '>Ders ücretli</option><option value=""' + (!f.ucret ? ' selected' : '') + '>Personel kaydındaki görev aynen</option></select></div>' +
+      i('Haftalık ders saati', 'sz_hds', f.hds) + i('Aylık net ücret (TL)', 'sz_aNet', f.aNet) + i('Aylık brüt ücret (TL)', 'sz_aBrut', f.aBrut) + i('Bir ders saati ücreti – asıl görevli (TL)', 'sz_aDers', f.aDers) + i('Yöneticilik aylık ücreti (TL)', 'sz_yon', f.yon) + i('Ders ücretli: bir ders saati (TL)', 'sz_dDers', f.dDers) + i('İş güçlüğü zammı (TL)', 'sz_zam', f.zam) + i('Sosyal yardım ek ödemeleri (TL)', 'sz_sy', f.sy) +
+      i('Bitim tarihi', 'sz_bitis', f.bitis, '', 'date') + i('Tanzim tarihi', 'sz_tanzim', f.tanzim, '', 'date') + '<div class="ol-fr" style="grid-column:1/-1"><label>Özel şartlar</label><input class="ol-in" id="sz_ozel" value="' + E(f.ozel || '') + '" oninput="szSync()"></div></div>' +
+      '<div style="margin-top:6px;padding:8px 10px;border:1px dashed #94a3b8;border-radius:8px;background:#f8fafc"><b style="font-size:12.5px">Kurum bilgileri</b> <small style="color:#64748b">(bu şube için bir kez yazın, bu cihazda hatırlanır)</small><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 12px">' + i('Kurum adı / unvanı', 'sz_unvan', k.unvan) + i('Kurum adresi', 'sz_adres', k.adres) + i('Kurucu / kurucu temsilcisi', 'sz_kurucu', k.kurucu) + i('Müdür adı soyadı', 'sz_mudur', k.mudur) + i('Yetkili mahkeme (şehir)', 'sz_mahkeme', k.mahkeme) + '</div></div>';
+  }
+  window.pkSozlesme = function(id) {
+    var p = O.pk.list[id]; if (!p) return; var k = szLoadK(p.kurum), pf = p.sozlesme || {};
+    if (!k.unvan) k.unvan = 'BKM Akademi ' + szTitle(p.kurum) + ' Şubesi'; if (!k.mahkeme) k.mahkeme = 'Manavgat';
+    SZ = { id: id, p: p, k: k, f: Object.assign({ ucret: /^(Öğretmen|Rehber Öğretmen)$/.test(p.gorev || '') ? 'aylik' : '', tanzim: today() }, pf), edit: false, dirty: false };
+    dlg('<i class="fa-solid fa-file-signature"></i> Personel İş Sözleşmesi — ' + E(p.ad + ' ' + p.soyad),
+      '<style>' + SZ_CSS + '#szPage{background:#fff;border:1px solid #cbd5e1;padding:16px 20px;max-width:760px;margin:10px auto 0;box-shadow:0 2px 8px rgba(0,0,0,.08)}#szPage[contenteditable=true]{outline:2px solid #f59e0b;background:#fffdf5}</style>' +
+      '<details style="margin-bottom:6px"><summary style="cursor:pointer;font-weight:700;color:#1e3a8a">Ücret, tarih ve kurum bilgileri (sözleşmeye otomatik yansır)</summary><div style="margin-top:6px">' + szFields() + '</div></details>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" class="ol-b o sm" id="szEditB" onclick="szEdit()">✎ Metni düzenle</button><span id="szHint" style="font-size:12px;color:#64748b">Personel kaydındaki bilgiler otomatik yerleştirildi. Yazdırmadan önce metni düzenleyebilirsiniz.</span></div>' +
+      '<div id="szPage" class="szDoc">' + szBuild() + '</div>',
+      '<button type="button" class="ol-b g" onclick="pkOpen()">‹ Personel listesi</button> <button type="button" class="ol-b o" onclick="szSave()">💾 Bilgileri kaydet</button> <button type="button" class="ol-b gr" onclick="szPrint()">🖨 Yazdır / PDF</button>', 900);
+  };
+  window.szSync = function() {
+    var g = function(i) { var e = $(i); return e ? e.value.trim() : ''; }, f = SZ.f, k = SZ.k;
+    ['hds', 'aNet', 'aBrut', 'aDers', 'yon', 'dDers', 'zam', 'sy', 'bitis', 'tanzim', 'ozel', 'ucret'].forEach(function(x) { f[x] = g('sz_' + x); });
+    ['unvan', 'adres', 'kurucu', 'mudur', 'mahkeme'].forEach(function(x) { k[x] = g('sz_' + x); });
+    if (SZ.dirty && !confirm('Metinde elle yaptığınız düzenlemeler var. Forma göre yeniden oluşturulursa kaybolur. Devam edilsin mi?')) return;
+    var pg = $('szPage'); pg.innerHTML = szBuild(); SZ.dirty = false;
+  };
+  window.szEdit = function() {
+    var pg = $('szPage'); SZ.edit = !SZ.edit; pg.contentEditable = SZ.edit ? 'true' : 'false'; if (SZ.edit) { pg.focus(); pg.oninput = function() { SZ.dirty = true; }; }
+    $('szEditB').textContent = SZ.edit ? '✔ Düzenlemeyi bitir' : '✎ Metni düzenle'; $('szHint').textContent = SZ.edit ? 'Sarı çerçeveli metne tıklayıp istediğiniz yeri değiştirin. Değişiklik yalnızca bu yazdırma içindir.' : 'Düzenleme kapalı.';
+  };
+  window.szSave = function() {
+    var p = SZ.p; p.sozlesme = Object.assign({}, SZ.f); put('kursPersonel/' + SZ.id, p); try { localStorage.setItem(szKey(p.kurum), JSON.stringify(SZ.k)); } catch (e) {}
+    $('szHint').textContent = 'Kaydedildi.';
+  };
+  window.szPrint = function() {
+    var pg = $('szPage'), was = pg.contentEditable; pg.contentEditable = 'false'; var html = pg.innerHTML; pg.contentEditable = was;
+    var fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
+    var d = fr.contentWindow.document; d.open(); d.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>İş Sözleşmesi - ' + E(SZ.p.ad + ' ' + SZ.p.soyad) + '</title><style>@page{size:A4;margin:9mm 14mm}body{margin:0}' + SZ_CSS + '</style></head><body><div class="szDoc">' + html + '</div></body></html>'); d.close();
+    setTimeout(function() { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { alert('Yazdırma açılamadı: ' + e.message); } setTimeout(function() { fr.remove(); }, 60000); }, 300);
+  };
   window.pkSave = function() {
     var d = PK.d, g = $('pk_gorev').value === 'Diğer' ? ($('pk_gorev2').value || '').trim() : $('pk_gorev').value, br = $('pk_brans').value === 'Diğer' ? ($('pk_brans2').value || '').trim() : $('pk_brans').value;
     d.ad = ($('pk_ad').value || '').trim(); d.soyad = ($('pk_soyad').value || '').trim(); d.tc = ($('pk_tc').value || '').replace(/\D/g, ''); d.tel = ($('pk_tel').value || '').trim(); d.eposta = ($('pk_ep').value || '').trim(); d.dogum = $('pk_dg').value; d.gorev = g; d.brans = (['Öğretmen', 'Rehber Öğretmen'].indexOf(g) > -1 || br) ? br : ''; d.kurum = $('pk_kurum').value; d.baslama = $('pk_bas').value; d.durum = $('pk_durum').value; d.adres = ($('pk_adres').value || '').trim(); d.not = ($('pk_not').value || '').trim();
@@ -21745,6 +21824,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
       return '<tr><td><details class="ol-dd"><summary><i class="fa-solid fa-gear"></i> İşlemler ▾</summary><div class="mn">' +
         '<a onclick="olOptEdit(\'' + o.id + '\')"><i class="fa-solid fa-pen-to-square" style="color:#f59e0b;width:20px"></i> Düzenle</a>' +
         '<a onclick="olOptKopya(\'' + o.id + '\')"><i class="fa-solid fa-copy" style="color:#7c3aed;width:20px"></i> Kopyala</a>' +
+        (!oGlobal(o) && anaK() ? '<a onclick="olOptOrtak(\'' + o.id + '\')"><i class="fa-solid fa-earth-europe" style="color:#0d9488;width:20px"></i> Ana Kurumda ortak yap</a>' : '') +
         '<a class="x" onclick="olOptDel(\'' + o.id + '\')"><i class="fa-solid fa-trash" style="width:20px"></i> Sil</a></div></details></td>' +
         '<td><b>' + E(o.ad) + '</b>' + (oGlobal(o) ? ' <span class="ol-chip g" title="Tüm kurumlarda geçerli">Ana Kurum · ortak</span>' : '') + '</td><td>' + E(o.tur) + '</td><td style="font-size:12px">' + E(oSpan(o)) + '</td><td class="c">' + (o.aktif ? '<span class="ol-chip g">Aktif</span>' : '<span class="ol-chip y">Pasif</span>') + '</td><td class="c"><span class="ol-chip">' + oUse(o.id) + '</span></td></tr>';
     }).join('');
@@ -21825,6 +21905,14 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
     if (put('olcOptik/' + o.id, o)) { O.optik[o.id] = o; OP = null; O.lock = false; olClose(); }
   };
   window.olOptKopya = function(id) { closeDD(); var s = O.optik[id]; if (!s) return; var o = oNorm(s); delete o.alan; delete o.bloklar; o.id = nid('o'); o.ad = s.ad + ' (kopya)'; o.created = Date.now(); if (oGlobal(s) && !anaK()) o.kurum = need(); if (!o.kurum && !anaK()) return; if (put('olcOptik/' + o.id, o)) { O.optik[o.id] = o; draw(); } };
+  // v418: şubeye ait optik formu Ana Kurum'da ortak (tüm kurumlarda geçerli) forma çevir — yeniden tanımlamaya gerek kalmaz
+  window.olOptOrtak = function(id) {
+    closeDD(); var s = O.optik[id]; if (!s) return; if (!anaK()) { alert('Bu işlem için üstteki Kurum alanından Ana Kurum (tüm kurumlar) görünümüne geçin.'); return; } if (oGlobal(s)) { alert('Bu form zaten Ana Kurum · ortak.'); return; }
+    var dup = Object.keys(O.optik || {}).map(function(k) { return O.optik[k]; }).filter(function(x) { return x && x.id !== id && oGlobal(x) && fold(x.ad) === fold(s.ad); })[0];
+    if (!confirm('"' + s.ad + '" optik formu (' + String(s.kurum).replace(/^BKM AKADEMİ\s*/i, '') + ') tüm kurumlarda ORTAK olsun mu?\n\nSınavlardaki bağlantısı korunur; form her şubede görünür. Ortak formu yalnızca Ana Kurum görünümünde değiştirebilirsiniz.' + (dup ? '\n\n⚠ Aynı adda bir ortak form zaten var; ikisi birlikte görünür.' : ''))) return;
+    var o = oNorm(s); delete o.alan; delete o.bloklar; delete o.kurum; o.upd = Date.now();
+    if (put('olcOptik/' + id, o)) { O.optik[id] = o; draw(); }
+  };
   window.olOptDel = function(id) { closeDD(); var s = O.optik[id]; if (!s || oLock(s)) return; var n = oUse(id); if (!confirm('"' + s.ad + '" optik formu silinsin mi?' + (n ? '\n(' + n + ' sınavda kullanılıyor; sınavlar etkilenmez ama form bağlantısı kalkar.)' : ''))) return; put('olcOptik/' + id, null); delete O.optik[id]; draw(); };
 
   // ---- metin dosyasını oku (UTF-8 değilse Windows-1254) ve optik forma göre ayrıştır
@@ -21927,6 +22015,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
   function txSlotRows(sl) { return TX.rows.map(function(r, i) { return { r: r, i: i }; }).filter(function(x) { return TX.files[x.r.fi] && TX.files[x.r.fi].slot === sl; }); }
   function txSlot(sl, title) {
     var sn = O.sinav[TX.sid], ol = oList().filter(function(x) { return oNorm(x).aktif; }), fi = -1; TX.files.forEach(function(f, i) { if (f.slot === sl) fi = i; });
+    if (TX.mode === 'cift') { /* v418: çift optikte sözel yuvası yalnız SÖZEL, sayısal yuvası yalnız SAYISAL yazan optik formları gösterir */ var re0 = sl ? /sayisal/ : /sozel/, ol0 = ol.filter(function(x) { return re0.test(fold(x.ad)) || x.id === TX.oids[sl]; }); if (ol0.length) ol = ol0; }
     var h = '<div class="ol-card" style="border:2px solid ' + (sl ? '#fdba74' : '#93c5fd') + ';padding:10px;margin-bottom:12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><b style="color:' + (sl ? '#c2410c' : '#1d4ed8') + '"><i class="fa-solid fa-file-lines"></i> ' + title + '</b><span style="flex:1"></span>' +
       '<select class="ol-in" style="max-width:300px" onchange="olTxtSlotOpt(' + sl + ',this.value)"><option value="">— optik form seçiniz —</option>' + ol.map(function(x) { return '<option value="' + x.id + '"' + (x.id === TX.oids[sl] ? ' selected' : '') + '>' + E(x.ad) + '</option>'; }).join('') + '</select>' +
       '<label class="ol-b gr" style="cursor:pointer"><i class="fa-solid fa-file-arrow-up"></i> ' + (fi > -1 ? 'Dosyayı Değiştir' : 'Dosya Seç') + '<input type="file" accept=".txt,.dat,.csv" style="display:none" onchange="olTxtFile(this,' + sl + ')"></label></div>';
@@ -29358,7 +29447,8 @@ return req("index"); })();
   function hm(d) { return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function dayKey(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function mins(t) { var m = /^(\d{1,2})[:.](\d{2})$/.exec(String(t || '').trim()); return m ? (+m[1]) * 60 + (+m[2]) : null; }
-  function ayarOf(b) { var a = T.ayar[sk(b)] || {}; return { aktif: !!a.aktif, sure: Math.max(5, Math.min(240, parseInt(a.sure, 10) || 40)), zil: a.zil != null ? a.zil : DEFZIL, gunSonu: a.gunSonu || '18:00', gsKapat: !!a.gsKapat }; }
+  function ayarKey(b) { var k = sk(b); if (T.ayar[k]) return k; var nz = function(x) { return String(x).replace(/(subesi|subeleri|kurumu|kurum|sube)$/, ''); }, n = nz(k), f = null; Object.keys(T.ayar || {}).some(function(x) { if (nz(x) === n && n) { f = x; return true; } }); return f || k; }
+  function ayarOf(b) { var a = T.ayar[ayarKey(b)] || {}; return { aktif: !!a.aktif, sure: Math.max(5, Math.min(240, parseInt(a.sure, 10) || 40)), zil: a.zil != null ? a.zil : DEFZIL, gunSonu: a.gunSonu || '18:00', gsKapat: !!a.gsKapat }; }
   function slots(b) { return String(ayarOf(b).zil).split(/\n+/).map(function(l) { var p = l.split('-'); var s = mins(p[0]), e = mins(p[1]); return s != null && e != null && e > s ? { s: s, e: e } : null; }).filter(Boolean).sort(function(a, b2) { return a.s - b2.s; }); }
   // şu an hangi ders / teneffüs
   function dersNow(b, now) { var d = now || new Date(), m = d.getHours() * 60 + d.getMinutes(), L = slots(b), i; for (i = 0; i < L.length; i++) { if (m >= L[i].s && m < L[i].e) return { tip: 'ders', n: i + 1, s: L[i].s, e: L[i].e }; if (m < L[i].s) return { tip: i === 0 ? 'oncesi' : 'teneffus', n: i + 1, s: L[i].s, e: L[i].e }; } return { tip: L.length ? 'sonrasi' : 'yok' }; }
@@ -29419,7 +29509,7 @@ return req("index"); })();
       }
       h += '</div>';
     });
-    if (!shown) h += '<div style="padding:30px;text-align:center;color:#64748b">Bu kurumda akıllı tahta modülü kapalı.' + (isAdm() ? ' "⚙ Yönetim" ekranından açabilirsiniz.' : '') + '</div>';
+    if (!shown) h += '<div style="padding:30px;text-align:center;color:#64748b">Bu kurumda akıllı tahta modülü kapalı.' + (isAdm() ? ' "⚙ Yönetim" ekranından açabilirsiniz.' : '<br><span style="font-size:12.5px">Kurumunuz için Tahta Yönetimi\'nden modülün açılması gerekiyor; yöneticinize bildirin.</span>') + '</div>';
     o.innerHTML = h + '</div>';
   }
   function card(c, yon) {
@@ -29520,7 +29610,7 @@ return req("index"); })();
     window.__thtPure = { dersNow: dersNow, sk: sk, mins: mins };
     setInterval(function() { try { if (!T.started && isStaff() && ready()) start(); } catch (e) {} }, 3000);
     setInterval(watch, 30000);
-    try { if (typeof canModule === 'function' && !window.__thCM) { window.__thCM = 1; var _cm = canModule; canModule = function(m) { if (m === 'tht') { if (!isStaff()) return false; try { return scopeB().some(function(b) { return ayarOf(b).aktif; }); } catch (e) { return false; } } if (m === 'thtY') return isAdm(); return _cm.apply(this, arguments); }; } } catch (e) {}
+    try { if (typeof canModule === 'function' && !window.__thCM) { window.__thCM = 1; var _cm = canModule; canModule = function(m) { if (m === 'tht') return isStaff(); if (m === 'thtY') return isAdm(); return _cm.apply(this, arguments); }; } } catch (e) {}
     var iv = setInterval(function() { try {
       if (typeof HUB_MENUS === 'undefined' || typeof BKM_C === 'undefined') return;
       if (!HUB_MENUS.some(function(m) { return m.id === 'tht'; })) { var at = HUB_MENUS.map(function(m) { return m.id; }).indexOf('burs'); HUB_MENUS.splice(at > -1 ? at + 1 : HUB_MENUS.length, 0, { id: 'tht', title: 'AKILLI TAHTA', icon: 'fa-chalkboard', color: '#0ea5e9', items: [
