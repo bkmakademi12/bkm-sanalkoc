@@ -3496,7 +3496,7 @@
   var cal = raw('bkm_yil_calisma'); if (!V.test(cal || '')) cal = '';
   var Y = cal || aktif;
   // Firebase kökleri: yıldan bağımsız
-  var GFB = /^(usersData|passwordOverrides|rolePerms|fcmTokens|parentPins|studentPhotos|kursKayit|kursKayitFoto|kurumAyar|bursPages|bursApp|bursKey|bursAyar|smsAyar|smsKuyruk|notifMig|booksMig|noSeed|kurumKodMig115|veriKullanim|notifications|notifById|pokes|yil|\.info|\.sv)$/;
+  var GFB = /^(usersData|passwordOverrides|rolePerms|fcmTokens|parentPins|studentPhotos|kursKayit|kursKayitFoto|kurumAyar|bursPages|bursApp|bursKey|bursAyar|bursSonuc|bursSinav|bursSnc|smsAyar|smsKuyruk|notifMig|booksMig|noSeed|kurumKodMig115|veriKullanim|notifications|notifById|pokes|yil|\.info|\.sv)$/;
   // Yerel depo: yıldan bağımsız anahtarlar
   var GLS = /^(bkm_(active_session_user|auto_login_user_v14|saved_accounts_v14|users_data_v14|pw_overrides_v1|role_perms_v1|push_key|view_mode|student_photos_v14|pins_migrated|kayit_|ai_|sms_tpl|kurumlar_v1|heal_ts_v1|yil_|no_seed_v14|books_restored_v2|notifications_v14|reports_cleared_seen|yuzdelik)|parent_pin_|bv_|dd_kurum|dd_sayfa|dd_oto|dd_yayin)/;
   function mapKey(k) { k = String(k); return (Y === LEG || GLS.test(k)) ? k : 'y:' + Y + ':' + k; }
@@ -27357,30 +27357,39 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   }
   function fdate(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '.' + p[1] + '.' + p[0] : (iso || ''); }
   function tsFmt(t) { if (!t) return ''; var d = new Date(t); return ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + d.getFullYear() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
-  function linkOf(id) { return location.origin + location.pathname.replace(/index\.html$/, '') + '?basvuru=' + id; }
+  var PROD = 'https://bkm-sanal-koc.web.app/';
+  function baseUrl() { return /^https?:$/.test(location.protocol) ? location.origin + location.pathname.replace(/index\.html$/, '') : PROD; }
+  function linkOf(id) { return baseUrl() + '?basvuru=' + id; }
   window.__bvPure = { tcOk: tcOk, phone10: phone10, parseDate: parseDate, fold: fold, linkOf: linkOf };
 
   // ------------------------------------------------------------------ HERKESE AÇIK BAŞVURU SAYFASI
   var PUB = null;
   function pubId() { try { return new URLSearchParams(location.search).get('basvuru'); } catch (e) { return null; } }
   function sncId() { try { return new URLSearchParams(location.search).get('sonuc'); } catch (e) { return null; } }
-  function linkSonuc(id) { return location.origin + location.pathname.replace(/index\.html$/, '') + '?sonuc=' + id; }
+  function linkSonuc(id) { return baseUrl() + '?sonuc=' + id; }
+  function titleOf(p, suf) { var a = String(p.ad || 'Başvuru'); return (/bkm/i.test(a) ? a : 'BKM Akademi ' + a) + (suf || ''); }
   function pubCss() {
-    return '#bvPub{position:fixed;inset:0;z-index:2147483000;background:linear-gradient(160deg,#eef2ff,#fff7ed);overflow:auto;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#0f172a}' +
-      '#bvPub .w{max-width:560px;margin:0 auto;padding:18px 14px 40px}#bvPub .hd{background:#0201E3;color:#fff;border-radius:16px 16px 0 0;padding:18px 18px 14px}' +
-      '#bvPub .hd small{opacity:.85;display:block;font-weight:600}#bvPub .hd h1{font-size:21px;margin:4px 0 0;font-weight:800}' +
-      '#bvPub .bd{background:#fff;border-radius:0 0 16px 16px;padding:16px 18px 20px;box-shadow:0 10px 30px rgba(15,23,42,.12)}' +
-      '#bvPub label.f{display:block;font-weight:700;font-size:13px;margin:12px 0 4px}#bvPub input[type=text],#bvPub input[type=tel],#bvPub input[type=number],#bvPub select{width:100%;box-sizing:border-box;padding:11px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:16px;background:#fff}' +
-      '#bvPub input:focus,#bvPub select:focus{outline:none;border-color:#0201E3}#bvPub .sb{display:flex;gap:10px;flex-wrap:wrap}#bvPub .sb label{flex:1;min-width:150px;display:flex;align-items:center;gap:8px;border:1.5px solid #cbd5e1;border-radius:10px;padding:11px 12px;cursor:pointer;font-weight:700}' +
-      '#bvPub .sb label.on{border-color:#0201E3;background:#eef2ff}#bvPub .er{color:#dc2626;font-size:12.5px;margin-top:3px;font-weight:600}#bvPub .bt{width:100%;margin-top:18px;padding:14px;border:0;border-radius:12px;background:#FF7F00;color:#fff;font-size:17px;font-weight:800;cursor:pointer}' +
-      '#bvPub .bt[disabled]{opacity:.55}#bvPub .nt{font-size:11.5px;color:#64748b;margin-top:10px;line-height:1.5}#bvPub .ok{text-align:center;padding:26px 6px}#bvPub .ok b{font-size:22px;display:block;margin:8px 0}';
+    return '#bvPub{position:fixed;inset:0;z-index:2147483000;background:radial-gradient(1200px 500px at 85% -10%,#ffe9d1 0,transparent 60%),radial-gradient(900px 500px at -10% 0,#dbe7ff 0,transparent 55%),linear-gradient(180deg,#f4f7ff,#fff);overflow:auto;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#14213D}' +
+      '#bvPub .w{max-width:580px;margin:0 auto;padding:22px 14px 40px}' +
+      '#bvPub .hd{position:relative;display:grid;grid-template-columns:auto 1fr;column-gap:15px;align-items:center;background:linear-gradient(135deg,#0201E3 0%,#1a2fb8 55%,#14213D 100%);color:#fff;border-radius:20px 20px 0 0;padding:24px 20px 18px;overflow:hidden}' +
+      '#bvPub .hd::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,#FF7F00 0 25%,#F00000 25% 50%,#4CA5FF 50% 75%,#fff 75%)}' +
+      '#bvPub .hd::after{content:"";position:absolute;right:-40px;bottom:-60px;width:170px;height:170px;border-radius:50%;background:rgba(76,165,255,.22)}' +
+      '#bvPub .hd .lg{grid-row:1/span 2;width:62px;height:62px;object-fit:contain;background:#fff;border-radius:16px;padding:6px;box-shadow:0 6px 16px rgba(0,0,0,.25);position:relative;z-index:1}' +
+      '#bvPub .hd small,#bvPub .hd h1{grid-column:2}#bvPub .hd.nl{grid-template-columns:1fr}#bvPub .hd.nl small,#bvPub .hd.nl h1{grid-column:1}#bvPub .hd small{display:block;font-weight:700;color:#bfdbff;letter-spacing:.2px;position:relative;z-index:1}#bvPub .hd h1{font-size:22px;line-height:1.25;margin:4px 0 0;font-weight:800;position:relative;z-index:1}' +
+      '#bvPub .bd{background:#fff;border-radius:0 0 20px 20px;padding:18px 20px 22px;box-shadow:0 18px 40px rgba(20,33,61,.14)}' +
+      '#bvPub label.f{display:block;font-weight:700;font-size:13px;margin:14px 0 5px;color:#14213D}#bvPub input[type=text],#bvPub input[type=tel],#bvPub input[type=number],#bvPub select{width:100%;box-sizing:border-box;padding:12px 13px;border:1.5px solid #cfd8e8;border-radius:12px;font-size:16px;background:#f9fbff;color:#14213D;transition:.15s}' +
+      '#bvPub input:focus,#bvPub select:focus{outline:none;border-color:#0201E3;background:#fff;box-shadow:0 0 0 4px rgba(76,165,255,.28)}#bvPub .sb{display:flex;gap:10px;flex-wrap:wrap}#bvPub .sb label{flex:1;min-width:150px;display:flex;align-items:center;gap:8px;border:1.5px solid #cfd8e8;border-radius:12px;padding:12px;cursor:pointer;font-weight:700;background:#f9fbff}' +
+      '#bvPub .sb label.on{border-color:#FF7F00;background:#fff4e8;color:#b45309}#bvPub .er{color:#dc2626;font-size:12.5px;margin-top:3px;font-weight:600}#bvPub .bt{width:100%;margin-top:20px;padding:15px;border:0;border-radius:14px;background:linear-gradient(135deg,#FF7F00,#ff9d3d);color:#fff;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 8px 18px rgba(255,127,0,.35)}' +
+      '#bvPub .bt[disabled]{opacity:.55}#bvPub .nt{font-size:11.5px;color:#64748b;margin-top:12px;line-height:1.5}#bvPub .ok{text-align:center;padding:26px 6px}#bvPub .ok b{font-size:22px;display:block;margin:8px 0;color:#0201E3}' +
+      '@media print{body>*:not(#bvPub){display:none!important}#bvPub{position:static!important;overflow:visible!important;background:#fff!important}#bvPub .hd,#bvPub .ft,#bvPub .noprint{display:none!important}#bvPub .w{max-width:none;padding:0}#bvPub .bd{box-shadow:none;padding:0}}#bvPub .ft{text-align:center;margin-top:16px;font-size:12px;color:#64748b}#bvPub .ft i{display:block;height:4px;width:120px;margin:0 auto 8px;border-radius:4px;background:linear-gradient(90deg,#FF7F00 0 25%,#F00000 25% 50%,#0201E3 50% 75%,#4CA5FF 75%)}';
   }
-  function pubShell(inner) { var o = document.getElementById('bvPub'); if (!o) { o = document.createElement('div'); o.id = 'bvPub'; document.body.appendChild(o); var st = document.createElement('style'); st.textContent = pubCss(); document.head.appendChild(st); } o.innerHTML = '<div class="w">' + inner + '</div>'; return o; }
+  function logoSrc() { try { var l = window.BKM_LOGO || ''; if (/^data:image\//.test(l)) return l; } catch (e) {} return './icon-192.png'; }
+  function pubShell(inner) { var o = document.getElementById('bvPub'); if (!o) { o = document.createElement('div'); o.id = 'bvPub'; document.body.appendChild(o); var st = document.createElement('style'); st.textContent = pubCss(); document.head.appendChild(st); } o.innerHTML = '<div class="w">' + inner + '<div class="ft"><i></i>BKM Akademi</div></div>'; [].slice.call(o.querySelectorAll('.hd')).forEach(function(h) { var im = document.createElement('img'); im.className = 'lg'; im.alt = 'BKM Akademi'; im.src = logoSrc(); im.onerror = function() { im.remove(); h.classList.add('nl'); }; h.insertBefore(im, h.firstChild); }); return o; }
   function pubMsg(t, sub) { pubShell('<div class="hd"><small>BKM Akademi</small><h1>' + esc(t) + '</h1></div><div class="bd"><div style="padding:6px 0;line-height:1.6">' + esc(sub || '') + '</div></div>'); }
   function startPublic(pid) {
     document.documentElement.style.overflow = 'hidden'; pubMsg('Yükleniyor…', 'Lütfen bekleyin.'); var tries = 0;
     (function wait() { if (!ready()) { if (++tries > 60) return pubMsg('Bağlantı kurulamadı', 'İnternet bağlantınızı kontrol edip sayfayı yenileyin.'); return setTimeout(wait, 500); }
-      fbDb.ref('bursPages/' + pid).once('value').then(function(s) { var p = s.val(); if (!p) return pubMsg('Başvuru sayfası bulunamadı', 'Bağlantı hatalı ya da sayfa kaldırılmış olabilir.'); if (p.aktif === false) return pubMsg(p.ad || 'Başvuru', 'Bu sınav için başvurular kapanmıştır. İlginiz için teşekkür ederiz.'); PUB = { id: pid, p: p, sube: '' }; pubForm(); }, function() { pubMsg('Sayfa açılamadı', 'Bir hata oluştu. Lütfen daha sonra tekrar deneyin.'); }); })();
+      fbDb.ref('bursPages/' + pid).once('value').then(function(s) { var p = s.val(); if (!p) return pubMsg('Başvuru sayfası bulunamadı', 'Bağlantı hatalı ya da sayfa kaldırılmış olabilir.'); if (p.aktif === false) return pubMsg(p.ad || 'Başvuru', 'Bu sınav için başvurular kapanmıştır. İlginiz için teşekkür ederiz.'); PUB = { id: pid, p: p, sube: '' }; document.title = titleOf(p, /ba[sş]vuru/i.test(p.ad || '') ? '' : ' Başvurusu'); pubForm(); }, function() { pubMsg('Sayfa açılamadı', 'Bir hata oluştu. Lütfen daha sonra tekrar deneyin.'); }); })();
   }
   function pubForm(errs, v) {
     errs = errs || {}; v = v || {}; var p = PUB.p, er = function(k) { return errs[k] ? '<div class="er">' + esc(errs[k]) + '</div>' : ''; };
@@ -27440,12 +27449,60 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   }
 
 
+  // ------------------------------------------------------------------ HERKESE AÇIK SINAV GİRİŞ BELGESİ SAYFASI (v397)
+  //  Yayınlanan belgeler: bursSonuc/<sayfa>/g_<sha256(tc|dogum|sayfa)>  (sonuç yayınıyla aynı, herkese açık okunan yol)
+  function grId() { try { return new URLSearchParams(location.search).get('giris'); } catch (e) { return null; } }
+  function linkGiris(id) { return baseUrl() + '?giris=' + id; }
+  function maskTc(t) { t = String(t || ''); return t.length === 11 ? t.slice(0, 3) + '••••••' + t.slice(9) : t; }
+  function grDoc(r) {
+    var row = function(k, v) { return '<tr><td style="padding:7px 10px;border:1px solid #cbd5e1;background:#f1f5f9;font-weight:700;width:34%;font-size:13px">' + k + '</td><td style="padding:7px 10px;border:1px solid #cbd5e1;font-size:14px">' + v + '</td></tr>'; };
+    return '<div id="grDoc" style="width:714px;max-width:100%;box-sizing:border-box;background:#fff;color:#14213D;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;border:2px solid #0201E3;border-radius:14px;overflow:hidden">' +
+      '<div style="height:7px;background:linear-gradient(90deg,#FF7F00 0 25%,#F00000 25% 50%,#0201E3 50% 75%,#4CA5FF 75%)"></div>' +
+      '<div style="display:flex;align-items:center;gap:14px;padding:14px 18px;background:#eef2ff"><img src="' + logoSrc() + '" alt="" onerror="this.style.display=\'none\'" style="width:64px;height:64px;object-fit:contain;background:#fff;border-radius:12px;padding:5px"><div style="flex:1"><div style="font-size:12px;font-weight:700;color:#0201E3;letter-spacing:.4px">BKM AKADEMİ</div><div style="font-size:22px;font-weight:800;line-height:1.2">SINAV GİRİŞ BELGESİ</div><div style="font-size:13px;color:#475569;margin-top:2px">' + esc(r.sinav || '') + '</div></div></div>' +
+      '<div style="padding:14px 18px"><table style="width:100%;border-collapse:collapse">' + row('Ad Soyad', '<b style="font-size:16px">' + esc(r.ad) + '</b>') + row('T.C. Kimlik No', esc(r.tc || '')) + row('Doğum Tarihi', esc(fdate(r.dogum))) + row('Sınıf Seviyesi', esc(r.sinif ? (r.sinif === 'Mezun' ? 'Mezun' : r.sinif + '. sınıf') : '')) + (r.no ? row('Başvuru No', esc(r.no)) : '') + '</table>' +
+      '<table style="width:100%;border-collapse:collapse;margin-top:12px">' + row('Sınav Tarihi', '<b>' + esc(fdate(r.tarih)) + '</b>' + (r.saat ? ' &nbsp;·&nbsp; <b>' + esc(r.saat) + '</b>' : '')) + row('Sınav Yeri', esc(String(r.sube || '').replace('ŞUBESİ', 'Şubesi')) + (r.yer ? '<div style="font-size:12.5px;color:#475569">' + esc(r.yer) + '</div>' : '')) +
+      '</table><div style="display:flex;gap:12px;margin-top:12px"><div style="flex:1;text-align:center;border:2px solid #FF7F00;border-radius:12px;padding:10px;background:#fff7ed"><div style="font-size:12px;font-weight:700;color:#9a3412">DERSLİK</div><div style="font-size:30px;font-weight:800;color:#c2410c">' + esc(r.derslik) + '</div></div><div style="flex:1;text-align:center;border:2px solid #0201E3;border-radius:12px;padding:10px;background:#eef2ff"><div style="font-size:12px;font-weight:700;color:#1e3a8a">SIRA NO</div><div style="font-size:30px;font-weight:800;color:#0201E3">' + esc(r.sira) + '</div></div></div>' +
+      (r.notlar ? '<div style="margin-top:12px;border:1px dashed #94a3b8;border-radius:10px;padding:9px 12px;font-size:12.5px;line-height:1.6;white-space:pre-wrap"><b>Önemli Bilgiler</b>\n' + esc(r.notlar) + '</div>' : '') + '</div>' +
+      '<div style="padding:8px 18px;background:#14213D;color:#fff;font-size:11.5px;text-align:center">BKM Akademi · Başarılar dileriz</div></div>';
+  }
+  function startGiris(pid) {
+    document.documentElement.style.overflow = 'hidden'; pubMsg('Yükleniyor…', 'Lütfen bekleyin.'); var tries = 0;
+    (function wait() { if (!ready()) { if (++tries > 60) return pubMsg('Bağlantı kurulamadı', 'İnternet bağlantınızı kontrol edip sayfayı yenileyin.'); return setTimeout(wait, 500); }
+      fbDb.ref('bursPages/' + pid).once('value').then(function(s) { var p = s.val(); if (!p) return pubMsg('Sayfa bulunamadı', 'Bağlantı hatalı ya da sayfa kaldırılmış olabilir.'); PUB = { id: pid, p: p }; document.title = titleOf(p, ' Sınav Giriş Belgesi'); grForm(); }, function() { pubMsg('Sayfa açılamadı', 'Bir hata oluştu. Lütfen daha sonra tekrar deneyin.'); }); })();
+  }
+  function grForm(err, v) {
+    v = v || {}; var p = PUB.p, fl = function(i, lab, ph, extra) { return '<label class="f">' + lab + '</label><input type="' + (i === 'gr_ad' ? 'text' : 'tel') + '" id="' + i + '" value="' + esc(v[i] || '') + '" placeholder="' + ph + '" autocomplete="off" ' + (extra || '') + '>'; };
+    pubShell('<div class="hd"><small>BKM Akademi · Sınav Giriş Belgesi</small><h1>' + esc(p.ad || 'Sınav Giriş Belgesi') + '</h1></div><div class="bd">' + (p.girisAcik ? '<div style="line-height:1.55;font-size:14px;color:#334155">Sınav giriş belgenizi indirmek için başvuruda kullandığınız bilgileri girin.</div>' +
+      fl('gr_tc', 'T.C. Kimlik No *', '11 haneli', 'inputmode="numeric" maxlength="11"') + fl('gr_dg', 'Doğum Tarihi (Gün.Ay.Yıl)', 'GG.AA.YYYY', 'inputmode="numeric" maxlength="10" oninput="bvDateMask(this)"') + fl('gr_ad', 'Öğrencinin Adı Soyadı', 'Örn. Ayşe Yılmaz') + '<div class="nt">Belgenizi bulmak için T.C. kimlik numarası yeterlidir; diğer bilgileri de yazmanızı rica ederiz.</div>' +
+      (err ? '<div class="er" style="font-size:14px;margin-top:12px;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:10px">' + esc(err) + '</div>' : '') + '<button type="button" class="bt" id="grGo" onclick="bvGrGo()">Belgemi Göster</button>' :
+      '<div style="padding:10px 0;line-height:1.6;font-size:15px">📄 Sınav giriş belgeleri henüz yayınlanmamıştır. Belgeler hazır olduğunda bu sayfadan T.C. kimlik numaranızla belgenizi indirebilirsiniz.</div>') + '</div>');
+  }
+  window.bvGrGo = function() {
+    if (!PUB) return; var g = function(i) { return document.getElementById(i).value.replace(/\s+/g, ' ').trim(); }, tc = g('gr_tc'), dg = g('gr_dg'), ad = g('gr_ad'), v = { gr_tc: tc, gr_dg: dg, gr_ad: ad };
+    if (!/^\d{11}$/.test(tc) || !tcOk(tc)) return grForm('T.C. kimlik numarasını doğru girin.', v);
+    var last = 0; try { last = +localStorage.getItem('bv_gr_last') || 0; } catch (x) {} if (Date.now() - last < 2500) return; try { localStorage.setItem('bv_gr_last', String(Date.now())); } catch (x) {}
+    var b = document.getElementById('grGo'); if (b) { b.disabled = true; b.textContent = 'Aranıyor…'; }
+    sha(tc + '|' + PUB.id).then(function(h) { return fbDb.ref('bursSonuc/' + PUB.id + '/g_' + h).once('value'); }).then(function(sn) {
+      var r = sn.val(); if (!r) return grForm('Bu T.C. kimlik numarasıyla yayınlanmış bir sınav giriş belgesi bulunamadı. Numarayı kontrol edin; başvurunuz yoksa ya da sorun sürerse okulumuzla iletişime geçin.', v);
+      grShow(r);
+    }).catch(function() { grForm('Belge alınamadı. Lütfen tekrar deneyin.', v); });
+  };
+  function grShow(r) {
+    PUB.r = r; pubShell('<div class="hd"><small>BKM Akademi · Sınav Giriş Belgesi</small><h1>' + esc(r.ad) + '</h1></div><div class="bd" style="overflow:auto">' + grDoc(r) +
+      '<div class="noprint" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button type="button" class="bt" style="flex:1;min-width:150px;margin:0" onclick="bvGrPdf()">⬇ PDF olarak indir</button><button type="button" class="bt" style="flex:1;min-width:150px;margin:0;background:#0201E3;box-shadow:none" onclick="window.print()">🖨 Yazdır</button></div><div class="nt noprint">Belgenin çıktısını sınav günü yanınızda getirmeniz gerekir.</div></div>');
+  }
+  window.bvGrPdf = function() {
+    var el = document.getElementById('grDoc'), r = PUB && PUB.r; if (!el || !r) return; var fn = 'Sinav-Giris-Belgesi-' + fold(r.ad).slice(0, 30) + '.pdf';
+    if (typeof window.html2pdf === 'function') { try { window.html2pdf().set({ margin: 10, filename: fn, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(el).save(); return; } catch (e) {} }
+    alert('PDF aracı yüklenemedi. Açılan yazdırma ekranında "PDF olarak kaydet" seçeneğini kullanın.'); window.print();
+  };
+
   // ------------------------------------------------------------------ HERKESE AÇIK SONUÇ SAYFASI
   function sha(str) { try { var b = new TextEncoder().encode(str); return crypto.subtle.digest('SHA-256', b).then(function(h) { return Array.prototype.map.call(new Uint8Array(h), function(x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }); } catch (e) { return Promise.reject(e); } }
   function startSonuc(pid) {
     document.documentElement.style.overflow = 'hidden'; pubMsg('Yükleniyor…', 'Lütfen bekleyin.'); var tries = 0;
     (function wait() { if (!ready()) { if (++tries > 60) return pubMsg('Bağlantı kurulamadı', 'İnternet bağlantınızı kontrol edip sayfayı yenileyin.'); return setTimeout(wait, 500); }
-      fbDb.ref('bursPages/' + pid).once('value').then(function(s) { var p = s.val(); if (!p) return pubMsg('Sayfa bulunamadı', 'Bağlantı hatalı ya da sayfa kaldırılmış olabilir.'); PUB = { id: pid, p: p }; sncForm(); }, function() { pubMsg('Sayfa açılamadı', 'Bir hata oluştu. Lütfen daha sonra tekrar deneyin.'); }); })();
+      fbDb.ref('bursPages/' + pid).once('value').then(function(s) { var p = s.val(); if (!p) return pubMsg('Sayfa bulunamadı', 'Bağlantı hatalı ya da sayfa kaldırılmış olabilir.'); PUB = { id: pid, p: p }; document.title = titleOf(p, ' Sonucu'); sncForm(); }, function() { pubMsg('Sayfa açılamadı', 'Bir hata oluştu. Lütfen daha sonra tekrar deneyin.'); }); })();
   }
   function sncForm(err, v) {
     v = v || {}; var p = PUB.p;
@@ -27474,7 +27531,7 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   }
 
   // ------------------------------------------------------------------ YÖNETİCİ EKRANI
-  var S = { pages: {}, apps: {}, open: {}, f: {}, started: false, tpl: '', tplS: '', sel: null, sx: {}, ft: {}, ftName: '' };
+  var S = { pages: {}, apps: {}, open: {}, f: {}, started: false, tpl: '', tplS: '', sel: null, sx: {}, ft: {}, ftName: '', sn: {}, sr: {}, txp: null, view: 'pages', gr: {}, tplG: '' };
   function isAdm() { try { return !!(currentUser && currentUser.role === 'admin'); } catch (e) { return false; } }
   function allBranches() { try { return isMainAdmin() || !currentUser.branch || currentUser.branch === 'Tümü'; } catch (e) { return false; } }
   function scopeB() { try { if (typeof scopeBranches === 'function') { var s = scopeBranches(); if (s && s.length) return s; } } catch (e) {} return allBranches() ? BR.slice() : [currentUser && currentUser.branch].filter(Boolean); }
@@ -27483,56 +27540,104 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
     if (S.started) return; if (!ready()) { setTimeout(start, 800); return; } S.started = true;
     fbDb.ref('bursPages').on('value', function(s) { S.pages = s.val() || {}; later(); });
     fbDb.ref('bursApp').on('value', function(s) { S.apps = s.val() || {}; later(); });
+    fbDb.ref('bursSinav').on('value', function(s) { S.sn = s.val() || {}; later(); });
+    fbDb.ref('bursSnc').on('value', function(s) { S.sr = s.val() || {}; later(); });
+    fbDb.ref('bursAyar/giris').on('value', function(s) { S.gr = s.val() || {}; later(); });
+    fbDb.ref('bursAyar/girisSablon').on('value', function(s) { S.tplG = s.val() || ''; });
+    fbDb.ref('bursAyar/txtProfil').on('value', function(s) { S.txp = s.val() || null; });
     fbDb.ref('bursAyar/formSablon').on('value', function(s) { S.ft = s.val() || {}; later(); });
     fbDb.ref('bursAyar/sablon').on('value', function(s) { S.tpl = s.val() || ''; });
     fbDb.ref('bursAyar/sonucSablon').on('value', function(s) { S.tplS = s.val() || ''; });
-    fbDb.ref('smsKuyruk').on('value', function(s) { S.q = s.val() || {}; });
+    fbDb.ref('smsKuyruk').on('value', function(s) { S.q = s.val() || {}; S.qOk = true; later(); });
+    fbDb.ref('bursAyar/otoMsg').on('value', function(s) { S.oto = s.val(); S.otoOk = true; later(); });
   }
-  var lt = null; function later() { clearTimeout(lt); lt = setTimeout(function() { if (document.getElementById('bvOv') && !S.busy) draw(); }, 150); }
+  var lt = null; function later() { clearTimeout(lt); lt = setTimeout(function() { autoQ(); if (document.getElementById('bvOv') && !S.busy) draw(); }, 150); }
+  // v399: başvuru yönetici ekranına düştüğünde "başvurunuz alınmıştır" mesajı otomatik olarak mesaj kuyruğuna eklenir
+  function autoQ() {
+    try {
+      if (S.aqBusy || !isAdm() || !ready() || !S.qOk || !S.otoOk) return;
+      if (!S.oto) { if (!S.otoInit) { S.otoInit = 1; fbDb.ref('bursAyar/otoMsg').set({ on: true, since: Date.now() }); } return; }
+      if (S.oto.on === false) return; var since = +S.oto.since || 0, u = {}, c = 0;
+      Object.keys(S.pages).forEach(function(pid) { appsOf(pid).forEach(function(a) {
+        if (c >= 30 || (a.ts || 0) < since || (a.msg && a.msg.durum !== 'bekliyor') || !phone10(a.velTel)) return; var key = 'bbasvuru_' + pid + '_' + a.id, ap = Object.assign({ id: a.id, pid: pid }, a);
+        if (!(S.q || {})[key]) u['smsKuyruk/' + key] = { tip: 'bursBasvuru', sabit: 1, ogr: a.ad, veli: a.veli, tel: '90' + phone10(a.velTel), kurum: String(a.sube || ''), mesaj: msgOf(ap), durum: 'bekliyor', ts: Date.now() };
+        u['bursApp/' + pid + '/' + a.id + '/msg'] = { durum: 'kuyrukta', kanal: 'mesaj kuyruğu', ts: Date.now() }; c++; }); });
+      if (!c) return; S.aqBusy = true; Promise.resolve(fbDb.ref().update(u)).then(function() { S.aqBusy = false; }, function() { S.aqBusy = false; S.oto = Object.assign({}, S.oto, { on: false }); });
+    } catch (e) { S.aqBusy = false; }
+  }
+  window.bvOtoToggle = function(on) { if (!isAdm()) return; fbDb.ref('bursAyar/otoMsg').set({ on: !!on, since: on ? Date.now() : ((S.oto && S.oto.since) || Date.now()) }); };
   function ov() { var o = document.getElementById('bvOv'); if (!o) { o = document.createElement('div'); o.id = 'bvOv'; o.style.cssText = 'position:fixed;inset:0;z-index:70000;background:rgba(20,33,61,.6);overflow:auto;padding:14px'; document.body.appendChild(o); } return o; }
   function box(id, html, w) { var o = document.getElementById(id); if (o) o.remove(); o = document.createElement('div'); o.id = id; o.style.cssText = 'position:fixed;inset:0;z-index:70100;background:rgba(15,23,42,.6);display:flex;align-items:flex-start;justify-content:center;padding:20px 10px;overflow:auto'; o.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:' + (w || 560) + 'px;width:100%;padding:16px 18px;box-shadow:0 20px 50px rgba(0,0,0,.35);font-size:13.5px">' + html + '</div>'; document.body.appendChild(o); return o; }
   function B(t, oc, c, x) { return '<button type="button" onclick="' + oc + '" style="padding:7px 12px;border:0;border-radius:8px;background:' + (c || '#0201E3') + ';color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;margin:2px;' + (x || '') + '">' + t + '</button>'; }
-  window.bvOpen = function() { if (!isAdm()) { alert('Bu ekran yalnızca yöneticiler içindir.'); return; } start(); ov(); draw(); };
+  window.bvOpen = function(v) { if (!isAdm()) { alert('Bu ekran yalnızca yöneticiler içindir.'); return; } S.view = (v === 'apps' || v === 'sonuc' || v === 'giris') ? v : 'pages'; start(); ov(); draw(); };
   window.bvClose = function() { var o = document.getElementById('bvOv'); if (o) o.remove(); };
-  function appsOf(pid) { var m = S.apps[pid] || {}, sc = scopeB(); return Object.keys(m).map(function(k) { return Object.assign({ id: k, pid: pid }, m[k]); }).filter(function(a) { return a && sc.indexOf(a.sube) > -1; }).sort(function(a, b) { return (b.ts || 0) - (a.ts || 0); }); }
+  function appsOf(pid) { if (pid === '__all') { var all = []; Object.keys(S.pages).forEach(function(k) { all = all.concat(appsOf(k)); }); return all.sort(function(a, b) { return (b.ts || 0) - (a.ts || 0); }); } var m = S.apps[pid] || {}, sc = scopeB(); return Object.keys(m).map(function(k) { return Object.assign({ id: k, pid: pid }, m[k]); }).filter(function(a) { return a && sc.indexOf(a.sube) > -1; }).sort(function(a, b) { return (b.ts || 0) - (a.ts || 0); }); }
   function fOf(pid) { return S.f[pid] || (S.f[pid] = { sev: '', sube: '', q: '', kayit: '' }); }
   function filtered(pid) {
     var f = fOf(pid), q = fold(f.q); return appsOf(pid).filter(function(a) { return (!f.sev || a.sinif === f.sev) && (!f.sube || a.sube === f.sube) && (!f.kayit || (f.kayit === 'y' ? !!a.kayit : !a.kayit)) && (!q || fold(a.ad + a.tc + a.okul + a.veli + a.velTel).indexOf(q) > -1); });
   }
-  function draw() {
-    var o = document.getElementById('bvOv'); if (!o) return; var P = Object.keys(S.pages).map(function(k) { return Object.assign({ id: k }, S.pages[k]); }).sort(function(a, b) { return (b.created || 0) - (a.created || 0); }), mg = canManage();
-    o.innerHTML = '<div style="background:#f8fafc;border-radius:16px;max-width:1180px;margin:0 auto;padding:14px 16px 20px;font-size:13.5px;color:#0f172a;font-family:inherit">' +
-      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b style="flex:1;font-size:19px;min-width:220px">🎓 Bursluluk / Tanışma Sınavı Başvuruları</b>' + (mg ? B('＋ Yeni Başvuru Sayfası', 'bvPageEdit(\'\')', '#16a34a') : '') + B('✉ Mesaj şablonu', 'bvTplOpen()', '#0f766e') + B('✕ Kapat', 'bvClose()', '#64748b') + '</div>' +
-      '<div style="background:#fff7ed;border:1px solid #fed7aa;border-left:5px solid #FF7F00;border-radius:12px;padding:9px 12px;font-size:12.5px;line-height:1.55;margin-bottom:12px">Her başvuru sayfası için bir <b>link</b> ve <b>karekod</b> oluşur; reklam ve mesajlarda kullanabilirsiniz. Başvurular, seçilen <b>şubeye</b> göre ilgili şube ekranına düşer; ana kurumda iki şube birlikte görünür (şube filtresiyle ayrılır). Aynı T.C. veya aynı ad soyad ile ikinci başvuru alınmaz.</div>' +
-      (P.length ? P.map(pageCard).join('') : '<div style="text-align:center;color:#64748b;padding:30px;background:#fff;border-radius:12px">Henüz başvuru sayfası yok.' + (mg ? ' Aşağıdaki <b>Başvuru Şablonları</b> bölümünden <b>⚡ Şablonla Sayfa Oluştur</b> ile tek tıkla oluşturun.' : '') + '</div>') + tplSection() + '</div>';
+  function pageSel(P, cur) {
+    return '<select onchange="bvSel(this.value)" style="flex:1;min-width:200px;max-width:460px;padding:7px 9px;border:1.5px solid #0201E3;border-radius:8px;font-size:14px;font-weight:700;background:#fff">' + P.map(function(p) { return '<option value="' + p.id + '"' + (p.id === cur.id ? ' selected' : '') + '>' + esc(p.ad) + '</option>'; }).join('') + '</select>';
   }
-  function pageCard(p) {
-    var mg = canManage(), A = appsOf(p.id), open = S.open[p.id] !== false, aktif = p.aktif !== false, pend = A.filter(function(a) { return !(a.msg && a.msg.durum === 'gonderildi'); }).length;
-    var h = '<div style="background:#fff;border:1px solid #d6e1f0;border-radius:14px;margin-bottom:14px;overflow:hidden"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;background:#eef2ff;border-bottom:1px solid #d6e1f0">' +
-      '<div style="flex:1;min-width:220px"><b style="font-size:15.5px">' + esc(p.ad) + '</b> <span style="background:#0201E3;color:#fff;border-radius:20px;padding:2px 9px;font-size:11.5px;font-weight:700">' + esc(p.tur || '') + '</span> <span style="background:#e2e8f0;border-radius:20px;padding:2px 9px;font-size:11.5px;font-weight:700">' + esc(p.yil || '') + '</span> ' + (aktif ? '<span style="background:#dcfce7;color:#166534;border-radius:20px;padding:2px 9px;font-size:11.5px;font-weight:700">● Başvuru açık</span>' : '<span style="background:#fee2e2;color:#991b1b;border-radius:20px;padding:2px 9px;font-size:11.5px;font-weight:700">● Kapalı</span>') + '</div>' +
-      B('🔗 Link / Karekod', 'bvQr(\'' + p.id + '\')', '#0201E3') + (mg ? B(aktif ? '⏸ Kapat' : '▶ Aç', 'bvToggle(\'' + p.id + '\')', '#d97706') + B('✏ Düzenle', 'bvPageEdit(\'' + p.id + '\')', '#64748b') + B('🗑', 'bvPageDel(\'' + p.id + '\')', '#dc2626') : '') + '</div>';
-    h += '<div style="padding:8px 12px"><div style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="bvTogg(\'' + p.id + '\')"><b>' + (open ? '▾' : '▸') + ' Başvurular (' + A.length + ')</b>' + (pend ? '<span style="color:#b45309;font-weight:700;font-size:12px">· ' + pend + ' kişiye bildirim gönderilmedi</span>' : '') + '</div>';
-    if (open) h += appsTable(p, A);
-    h += sonucBlock(p, A);
-    return h + '</div></div>';
+  function draw() {
+    var o = document.getElementById('bvOv'); if (!o) return; var P = Object.keys(S.pages).map(function(k) { return Object.assign({ id: k }, S.pages[k]); }).sort(function(a, b) { return (b.created || 0) - (a.created || 0); }), mg = canManage(), V = S.view || 'pages';
+    if (!S.sel || !S.pages[S.sel]) S.sel = P.length ? P[0].id : null; var cur = S.sel ? Object.assign({ id: S.sel }, S.pages[S.sel]) : null, sec = 'background:#fff;border:1px solid #d6e1f0;border-radius:14px;margin-bottom:14px;overflow:hidden', hd = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;background:#eef2ff;border-bottom:1px solid #d6e1f0';
+    var nav = [['pages', '📄 Başvuru Sayfaları'], ['apps', '📥 Başvurular'], ['giris', '🪪 Sınav Giriş Belgeleri'], ['sonuc', '📝 Sınav Sonuçları']].map(function(t) { return '<button type="button" onclick="bvView(\'' + t[0] + '\')" style="padding:7px 13px;border-radius:20px;border:1.5px solid #0201E3;font-weight:700;font-size:13px;cursor:pointer;background:' + (V === t[0] ? '#0201E3' : '#fff') + ';color:' + (V === t[0] ? '#fff' : '#0201E3') + '">' + t[1] + '</button>'; }).join(' ');
+    var h = '<div style="background:#f8fafc;border-radius:16px;max-width:1180px;margin:0 auto;padding:14px 16px 20px;font-size:13.5px;color:#0f172a;font-family:inherit">' +
+      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b style="flex:1;font-size:19px;min-width:200px">🎓 Bursluluk Modülü</b>' + (V === 'apps' ? B('✉ Başvuru mesajı şablonu', 'bvTplOpen()', '#0f766e') : '') + (V === 'sonuc' ? B('✉ Sonuç mesajı şablonu', 'bvTplS()', '#0f766e') : '') + B('✕ Kapat', 'bvClose()', '#64748b') + '</div><div style="margin-bottom:12px;display:flex;gap:6px;flex-wrap:wrap">' + nav + '</div>';
+    if (V === 'pages') {
+      h += '<div style="' + sec + '"><div style="' + hd + '"><b style="flex:1;font-size:15.5px;min-width:200px">📄 Başvuru Sayfaları</b>' + (mg ? B('＋ Yeni Başvuru Sayfası', 'bvPageEdit(\'\')', '#16a34a') : '') + '</div><div style="padding:6px 12px 10px">' +
+        (P.length ? P.map(pageRow).join('') : '<div style="text-align:center;color:#64748b;padding:22px">Henüz başvuru sayfası yok.' + (mg ? ' Aşağıdaki <b>Başvuru Şablonları</b> bölümünden tek tıkla oluşturabilirsiniz.' : '') + '</div>') + '</div></div>' + tplSection();
+    } else if (!cur) {
+      h += '<div style="text-align:center;color:#64748b;padding:30px;background:#fff;border-radius:12px">Önce <b>Başvuru Sayfaları</b> bölümünden bir başvuru sayfası oluşturun.</div>';
+    } else if (V === 'apps') {
+      var aid = S.selA && (S.selA === '__all' || S.pages[S.selA]) ? S.selA : '__all', ap = aid === '__all' ? { id: '__all', ad: 'Tüm başvuru sayfaları' } : Object.assign({ id: aid }, S.pages[aid]), raw = 0; (aid === '__all' ? Object.keys(S.pages) : [aid]).forEach(function(k) { raw += Object.keys(S.apps[k] || {}).length; });
+      var vis = appsOf(aid).length;
+      h += '<div style="' + sec + '"><div style="' + hd + '"><b style="font-size:15.5px">📥 Başvurular</b><select onchange="bvSelA(this.value)" style="flex:1;min-width:200px;max-width:460px;padding:7px 9px;border:1.5px solid #0201E3;border-radius:8px;font-size:14px;font-weight:700;background:#fff"><option value="__all"' + (aid === '__all' ? ' selected' : '') + '>Tüm başvuru sayfaları (' + appsOf('__all').length + ')</option>' + P.map(function(p) { return '<option value="' + p.id + '"' + (p.id === aid ? ' selected' : '') + '>' + esc(p.ad) + ' (' + appsOf(p.id).length + ')</option>'; }).join('') + '</select></div><div style="padding:6px 12px 12px">' +
+        '<label style="display:flex;gap:6px;align-items:center;margin:6px 0 2px;font-size:12.5px;cursor:pointer;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:6px 10px"><input type="checkbox" ' + (S.oto && S.oto.on === false ? '' : 'checked ') + 'onchange="bvOtoToggle(this.checked)"> <span><b>Başvuru yönetici ekranına düşünce "başvurunuz alınmıştır" mesajını otomatik mesaj kuyruğuna ekle.</b> Mesaj yalnızca başvuru bu ekrana gerçekten düştüğünde hazırlanır; veliye gitmeyen mesaj sorunun işaretidir. Gönderim "Veli Bilgilendirme Mesajları" ekranından yapılır.</span></label>' + (raw > vis ? '<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:6px 10px;font-size:12.5px;margin-top:6px">ℹ ' + (raw - vis) + ' başvuru başka şubeye ait olduğu için bu hesapta görünmüyor (şube yöneticisi yalnızca kendi şubesinin başvurularını görür).</div>' : '') + svCards(ap, aid) + appsTable(ap, appsOf(aid)) + '</div></div>';
+    } else if (V === 'giris') {
+      h += '<div style="' + sec + '"><div style="' + hd + '"><b style="font-size:15.5px">🪪 Sınav Giriş Belgeleri</b>' + pageSel(P, cur) + '</div><div style="padding:8px 12px 12px">' + grView(cur) + '</div></div>';
+    } else {
+      h += '<div style="' + sec + '"><div style="' + hd + '"><b style="font-size:15.5px">📝 Sınav Sonuçları</b>' + pageSel(P, cur) + '</div><div style="padding:8px 12px 12px">' + sonucView(cur, appsOf(cur.id)) + '</div></div>';
+    }
+    o.innerHTML = h + '</div>';
+  }
+  window.bvSel = function(id) { S.sel = id; draw(); };
+  window.bvView = function(v) { S.view = v; draw(); try { document.getElementById('bvOv').scrollTop = 0; } catch (e) {} };
+  function svCards(ap, aid) {
+    var A = appsOf(aid), cnt = {}, f = fOf(aid), allow = {}; A.forEach(function(a) { cnt[a.sinif] = (cnt[a.sinif] || 0) + 1; });
+    (aid === '__all' ? Object.keys(S.pages) : [aid]).forEach(function(k) { fcfg(S.pages[k]).sev.forEach(function(x) { allow[x] = 1; }); });
+    var lv = SEVS.filter(function(x) { return allow[x] || cnt[x]; }), card = function(val, lab, n) { var on = (f.sev || '') === val; return '<div onclick="bvF(\'' + aid + '\',\'sev\',\'' + val + '\')" style="cursor:pointer;min-width:92px;text-align:center;padding:8px 12px;border-radius:12px;border:2px solid ' + (on ? '#0201E3' : '#d6e1f0') + ';background:' + (on ? '#0201E3' : '#fff') + ';color:' + (on ? '#fff' : '#14213D') + ';box-shadow:0 1px 3px rgba(20,33,61,.08)"><div style="font-weight:800;font-size:14px">' + lab + '</div><div style="font-size:20px;font-weight:800;color:' + (on ? '#fff' : (n ? '#FF7F00' : '#94a3b8')) + '">' + n + '</div><div style="font-size:11px;opacity:.8">başvuru</div></div>'; };
+    return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px">' + card('', 'Tümü', A.length) + lv.map(function(x) { return card(x, x === 'Mezun' ? 'Mezun' : x + '. Sınıf', cnt[x] || 0); }).join('') + '</div>';
+  }
+  window.bvSelA = function(id) { S.selA = id; draw(); };
+  window.bvGo = function(id, v) { S.sel = id; S.selA = id; bvView(v); };
+  function pageRow(p) {
+    var mg = canManage(), A = appsOf(p.id), aktif = p.aktif !== false;
+    return '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;margin-top:6px;border:1px solid #e2e8f0;border-radius:10px;background:#fff"><div style="flex:1;min-width:220px"><b style="font-size:14.5px">' + esc(p.ad) + '</b> <span style="background:#e2e8f0;border-radius:20px;padding:1px 8px;font-size:11px;font-weight:700">' + esc(p.tur || '') + '</span> ' +
+      (aktif ? '<span style="background:#dcfce7;color:#166534;border-radius:20px;padding:1px 8px;font-size:11px;font-weight:700">başvurular açık</span>' : '<span style="background:#fee2e2;color:#991b1b;border-radius:20px;padding:1px 8px;font-size:11px;font-weight:700">kapalı</span>') + ' <span style="color:#64748b;font-size:12px">· ' + A.length + ' başvuru · ' + snOf(p.id).length + ' sınav' + (p.sonucAcik ? ' · sonuçlar yayında' : '') + '</span></div><div>' +
+      B('📥 Başvurular', 'bvGo(\'' + p.id + '\',\'apps\')', '#0201E3') + B('🪪 Giriş Belgeleri', 'bvGo(\'' + p.id + '\',\'giris\')', '#d97706') + B('📝 Sonuçlar', 'bvGo(\'' + p.id + '\',\'sonuc\')', '#0f766e') + B('🔗 Link / Karekod', 'bvQr(\'' + p.id + '\')', '#7c3aed') + (mg ? B(aktif ? '⏸ Kapat' : '▶ Aç', 'bvToggle(\'' + p.id + '\')', '#d97706') + B('✏', 'bvPageEdit(\'' + p.id + '\')', '#64748b') + B('🗑', 'bvPageDel(\'' + p.id + '\')', '#dc2626') : '') + '</div></div>';
   }
   function appsTable(p, A) {
     var f = fOf(p.id), L = filtered(p.id), sc = scopeB(), sel = 'padding:6px 8px;border:1px solid #9db4d6;border-radius:8px;font-size:13px';
     var h = '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0">' +
-      '<select style="' + sel + '" onchange="bvF(\'' + p.id + '\',\'sev\',this.value)"><option value="">Tüm sınıf seviyeleri</option>' + SEVS.map(function(s) { return '<option value="' + s + '"' + (f.sev === s ? ' selected' : '') + '>' + (s === 'Mezun' ? s : s + '. sınıf') + '</option>'; }).join('') + '</select>' +
+      
       (sc.length > 1 ? '<select style="' + sel + '" onchange="bvF(\'' + p.id + '\',\'sube\',this.value)"><option value="">Tüm şubeler</option>' + BR.map(function(b) { return '<option value="' + b + '"' + (f.sube === b ? ' selected' : '') + '>' + b + '</option>'; }).join('') + '</select>' : '') +
       '<select style="' + sel + '" onchange="bvF(\'' + p.id + '\',\'kayit\',this.value)"><option value="">Kayıt durumu: hepsi</option><option value="n"' + (f.kayit === 'n' ? ' selected' : '') + '>Kayıt yapılmadı</option><option value="y"' + (f.kayit === 'y' ? ' selected' : '') + '>Kayıt yapıldı</option></select>' +
       '<input id="bvq_' + p.id + '" style="' + sel + ';min-width:170px" placeholder="Ara: ad, TC, okul, veli…" value="' + esc(f.q) + '" oninput="bvQ(\'' + p.id + '\',this.value)">' +
-      '<span style="flex:1"></span><span style="color:#64748b;font-size:12px">' + L.length + ' / ' + A.length + ' kayıt</span>' + B('⬇ Excel', 'bvXlsx(\'' + p.id + '\')', '#16a34a') + B('💬 Sıradaki bildirimi gönder', 'bvNext(\'' + p.id + '\')', '#0f766e') + '</div>';
+      '<span style="flex:1"></span><span style="color:#64748b;font-size:12px">' + L.length + ' / ' + A.length + ' kayıt</span>' + (L.length < A.length && (f.sev || f.sube || f.kayit || f.q) ? B('✕ Filtreleri temizle', 'bvFClr(\'' + p.id + '\')', '#d97706') : '') + B('⬇ Excel', 'bvXlsx(\'' + p.id + '\')', '#16a34a') + B('💬 Sıradaki bildirimi gönder', 'bvNext(\'' + p.id + '\')', '#0f766e') + '</div>';
     if (!L.length) return h + '<div style="text-align:center;color:#64748b;padding:18px">' + (A.length ? 'Filtreye uyan başvuru yok.' : 'Henüz başvuru yok.') + '</div>';
-    var th = 'text-align:left;padding:6px 8px;background:#f1f5f9;border-bottom:2px solid #0201E3;font-size:12px;white-space:nowrap', td = 'padding:6px 8px;border-bottom:1px solid #e2e8f0;vertical-align:top';
-    h += '<div style="overflow:auto;max-height:520px"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr>' + ['#', 'Başv. No', 'Tarih', 'Ad Soyad', 'T.C.', 'Doğum', 'Okul', 'Okul No', 'Sınıf', 'Veli', 'Veli Tel', 'Şube', 'Bildirim', 'Sınav Sonucu', 'Kayıt', 'İşlem'].map(function(c) { return '<th style="' + th + '">' + c + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      L.map(function(a, i) { var sent = a.msg && a.msg.durum === 'gonderildi';
-        return '<tr><td style="' + td + '">' + (i + 1) + '</td><td style="' + td + '"><b>' + esc(a.no || '') + '</b></td><td style="' + td + ';white-space:nowrap">' + esc(tsFmt(a.ts)) + '</td><td style="' + td + '"><b>' + esc(a.ad) + '</b></td><td style="' + td + '">' + esc(a.tc) + '</td><td style="' + td + ';white-space:nowrap">' + esc(fdate(a.dogum)) + '</td><td style="' + td + '">' + esc(a.okul) + '</td><td style="' + td + '">' + esc(a.okulNo) + '</td><td style="' + td + '">' + esc(a.sinif) + '</td><td style="' + td + '">' + esc(a.veli) + '</td><td style="' + td + ';white-space:nowrap">' + esc(fmtPhone(a.velTel)) + '</td><td style="' + td + '">' + esc(String(a.sube || '').replace(' ŞUBESİ', '')) + '</td>' +
-          '<td style="' + td + ';white-space:nowrap">' + (sent ? '<span style="color:#16a34a;font-weight:700">✓ ' + esc(a.msg.kanal || 'gönderildi') + '</span>' : '<span style="color:#b45309;font-weight:700">bekliyor</span>') + '</td><td style="' + td + ';white-space:nowrap">' + (a.sonuc ? '<b>' + (a.sonuc.puan != null ? f2(a.sonuc.puan) + ' p' : f2(a.sonuc.net) + ' net') + '</b> · ' + esc(a.sonuc.sira) + '/' + esc(a.sonuc.katilim) + (a.msg2 && a.msg2.durum === 'gonderildi' ? ' <span title="Sonuç mesajı gönderildi" style="color:#16a34a">✓📢</span>' : '') : '—') + '</td><td style="' + td + ';white-space:nowrap">' + (a.kayit ? '<span style="color:#16a34a;font-weight:700">✓ kayıtlı</span>' : '—') + '</td>' +
+    var th = 'text-align:left;padding:6px 8px;background:#f1f5f9;border-bottom:2px solid #0201E3;font-size:12px;white-space:nowrap', td = 'padding:7px 8px;border-bottom:1px solid #e2e8f0;vertical-align:top', sm = 'color:#64748b;font-size:11.5px';
+    h += '<div style="overflow:auto;max-height:560px"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr>' + (p.id === '__all' ? ['#', 'Başvuru Sayfası', 'Öğrenci', 'Sınıf', 'Okul', 'Veli', 'Şube', 'Durum', 'İşlem'] : ['#', 'Öğrenci', 'Sınıf', 'Okul', 'Veli', 'Şube', 'Durum', 'İşlem']).map(function(c) { return '<th style="' + th + '">' + c + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      L.map(function(a, i) { var sent = a.msg && a.msg.durum === 'gonderildi', chip = function(t, bg, fg) { return '<div style="display:inline-block;background:' + bg + ';color:' + fg + ';border-radius:20px;padding:1px 8px;font-size:11.5px;font-weight:700;margin:1px 0">' + t + '</div><br>'; };
+        return '<tr><td style="' + td + '">' + (i + 1) + '</td>' + (p.id === '__all' ? '<td style="' + td + '">' + esc((S.pages[a.pid] || {}).ad || '') + '</td>' : '') + '<td style="' + td + '"><b>' + esc(a.ad) + '</b>' + (Date.now() - (a.ts || 0) < 864e5 ? ' <span style="background:#FF7F00;color:#fff;border-radius:20px;padding:0 7px;font-size:10.5px;font-weight:700">YENİ</span>' : '') + '<div style="' + sm + '">' + esc(a.tc) + (a.dogum ? ' · ' + esc(fdate(a.dogum)) : '') + '</div><div style="' + sm + '">' + (a.no ? 'No ' + esc(a.no) + ' · ' : '') + esc(tsFmt(a.ts)) + '</div></td>' +
+          '<td style="' + td + ';white-space:nowrap">' + (a.sinif ? esc(a.sinif) + (a.sinif === 'Mezun' ? '' : '. sınıf') : '—') + '</td><td style="' + td + '">' + (esc(a.okul) || '—') + (a.okulNo ? '<div style="' + sm + '">No ' + esc(a.okulNo) + '</div>' : '') + '</td>' +
+          '<td style="' + td + '">' + (esc(a.veli) || '—') + '<div style="' + sm + '">' + esc(fmtPhone(a.velTel)) + '</div></td><td style="' + td + '">' + esc(String(a.sube || '').replace(' ŞUBESİ', '')) + '</td>' +
+          '<td style="' + td + ';white-space:nowrap">' + (sent ? chip('✓ bildirim: ' + esc(a.msg.kanal || 'gönderildi'), '#dcfce7', '#166534') : (a.msg && a.msg.durum === 'kuyrukta') ? chip('📨 "alındı" mesajı sırada', '#dbeafe', '#1d4ed8') : !phone10(a.velTel) ? chip('⚠ telefon geçersiz, mesaj gitmedi', '#fee2e2', '#991b1b') : chip('bildirim bekliyor', '#fef3c7', '#92400e')) + (a.sonuc ? chip((a.sonuc.puan != null ? f2(a.sonuc.puan) + ' p' : f2(a.sonuc.net) + ' net') + ' · ' + esc(a.sonuc.sira) + '/' + esc(a.sonuc.katilim) + (a.msg2 && a.msg2.durum === 'gonderildi' ? ' ✓📢' : ''), '#ede9fe', '#5b21b6') : '') + (a.kayit ? chip('✓ kayıtlı', '#dbeafe', '#1d4ed8') : '') + '</td>' +
           '<td style="' + td + ';white-space:nowrap">' + B('💬', 'bvWa(\'' + a.pid + '\',\'' + a.id + '\')', '#16a34a', 'padding:4px 8px') + (a.sonuc ? B('📢', 'bvWaS(\'' + a.pid + '\',\'' + a.id + '\')', '#7c3aed', 'padding:4px 8px') : '') + (a.kayit ? '' : B('🎓 Kayda dönüştür', 'bvKayit(\'' + a.pid + '\',\'' + a.id + '\')', '#0201E3', 'padding:4px 8px')) + (canManage() ? B('🗑', 'bvAppDel(\'' + a.pid + '\',\'' + a.id + '\')', '#dc2626', 'padding:4px 8px') : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
     return h;
   }
+  window.bvFClr = function(pid) { S.f[pid] = { sev: '', sube: '', q: '', kayit: '' }; draw(); };
   window.bvTogg = function(pid) { S.open[pid] = S.open[pid] === false; draw(); };
   window.bvF = function(pid, k, v) { fOf(pid)[k] = v; draw(); };
   window.bvQ = function(pid, v) { fOf(pid).q = v; clearTimeout(window.__bvQt); window.__bvQt = setTimeout(function() { draw(); var e = document.getElementById('bvq_' + pid); if (e) { e.focus(); e.setSelectionRange(v.length, v.length); } }, 350); };
@@ -27562,7 +27667,7 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
     if (!canManage()) return; var t = tplById(id); if (!t) return; if (!ready()) { alert('Bulut bağlantısı yok.'); return; }
     var nm = String(S.ftName || '').replace(/\s+/g, ' ').trim(); if (!nm) { alert('Önce yukarıdaki kutuya sınavın adını yazın (örn. 2027 Bursluluk Sınavı).'); var e0 = document.getElementById('bvFtName'); if (e0) { e0.focus(); e0.scrollIntoView({ block: 'center' }); } return; }
     var o = newPageFrom(t), fl = fold(nm); o.ad = nm; if (fl.indexOf('tanis') > -1) o.tur = TURLER[0]; else if (fl.indexOf('burs') > -1) o.tur = TURLER[1]; var nid = uniqSlug(nm);
-    fbDb.ref('bursPages/' + nid).set(o).then(function() { S.pages[nid] = o; S.ftName = ''; draw(); bvQr(nid); }, function() { alert('Sayfa oluşturulamadı. Bağlantınızı kontrol edin.'); });
+    fbDb.ref('bursPages/' + nid).set(o).then(function() { S.pages[nid] = o; S.ftName = ''; S.sel = nid; draw(); bvQr(nid); }, function() { alert('Sayfa oluşturulamadı. Bağlantınızı kontrol edin.'); });
   };
   window.bvFtEdit = function(id) {
     if (!canManage()) return; var t = id ? tplById(id) : { ad: '', tur: TURLER[1], aciklama: '', pageAd: 'BKM Akademi {{YIL}} Bursluluk Sınavı Başvurusu', form: fcfg(null) }, C = fcfg(t), inp = 'width:100%;box-sizing:border-box;padding:7px;border:1px solid #9db4d6;border-radius:8px;font-size:13.5px;margin:3px 0 8px', th = 'text-align:left;padding:5px 6px;background:#f1f5f9;font-size:12px', td = 'padding:4px 6px;border-bottom:1px solid #e2e8f0';
@@ -27594,14 +27699,17 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
     fbDb.ref('bursAyar/formSablon/' + id).remove().then(function() { delete S.ft[id]; draw(); });
   };
   window.bvSlugAuto = function() { var sl = document.getElementById('bvp_sl'), ad = document.getElementById('bvp_ad'); if (!sl || !ad) return; if (!sl.dataset.d) sl.value = slugOf(ad.value); var pv = document.getElementById('bvp_slp'); if (pv) pv.textContent = linkOf(slugOf(sl.value)); };
+  function svBoxes(sel) { return SEVS.map(function(s2) { return '<label style="cursor:pointer"><input type="checkbox" class="pg_sv" value="' + s2 + '"' + (sel.indexOf(s2) > -1 ? ' checked' : '') + '> ' + (s2 === 'Mezun' ? s2 : s2 + '. sınıf') + '</label>'; }).join(''); }
+  window.bvPgSv = function(on) { [].slice.call(document.querySelectorAll('.pg_sv')).forEach(function(e) { e.checked = !!on; }); };
   window.bvPageTplPick = function(tid) {
-    var t = tplById(tid); if (!t) return; var g = function(i) { return document.getElementById(i); };
+    var t = tplById(tid); if (!t) return; var g = function(i) { return document.getElementById(i); }; if (g('pg_svw')) g('pg_svw').innerHTML = svBoxes(fcfg(t).sev);
     if (g('bvp_tur')) g('bvp_tur').value = t.tur || TURLER[1]; if (g('bvp_ac') && !g('bvp_ac').value.trim()) g('bvp_ac').value = t.aciklama || ''; if (g('bvp_ad') && !g('bvp_ad').value.trim()) g('bvp_ad').value = yilNow(t.pageAd) || t.ad; bvSlugAuto();
   };
   window.bvPageEdit = function(id) {
     if (!canManage()) return; var p = id ? S.pages[id] : null, v = p || { ad: yilNow((tplById('std') || {}).pageAd || ''), tur: TURLER[1], yil: curYil(), aciklama: '', aktif: true }, inp = 'width:100%;box-sizing:border-box;padding:8px;border:1px solid #9db4d6;border-radius:8px;font-size:14px;margin:3px 0 8px';
     box('bvPg', '<b style="font-size:16px">' + (id ? 'Başvuru Sayfasını Düzenle' : 'Yeni Başvuru Sayfası') + '</b><div style="margin-top:8px"><label><b>Form şablonu</b> <small style="color:#64748b">(form alanlarını belirler)</small></label><select id="bvp_sb" style="' + inp + '" onchange="bvPageTplPick(this.value)">' + (id ? '<option value="">Mevcut form ayarları korunsun</option>' : '') + tplAll().map(function(t) { return '<option value="' + t.id + '"' + (!id && t.id === 'std' ? ' selected' : '') + '>' + esc(t.ad) + '</option>'; }).join('') + '</select><label><b>Sayfa adı *</b></label><input id="bvp_ad" oninput="bvSlugAuto()" style="' + inp + '" value="' + esc(v.ad) + '" placeholder="Örn. BKM Akademi 2027 Bursluluk Sınavı Başvurusu">' + (id ? '<div style="font-size:12px;color:#64748b;margin:-4px 0 8px;word-break:break-all">Bağlantı: ' + esc(linkOf(id)) + '</div>' : '<label><b>Bağlantı adı</b> <small style="color:#64748b">(linkin sonunda görünür; otomatik oluşur, değiştirebilirsiniz)</small></label><input id="bvp_sl" oninput="this.dataset.d=1;bvSlugAuto()" style="' + inp + ';margin-bottom:2px" value="' + esc(slugOf(v.ad)) + '"><div id="bvp_slp" style="font-size:12px;color:#0201E3;margin:0 0 8px;word-break:break-all">' + esc(linkOf(slugOf(v.ad))) + '</div>') +
       '<div style="display:flex;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:180px"><label><b>Sınav türü</b></label><select id="bvp_tur" style="' + inp + '">' + TURLER.map(function(t) { return '<option' + (v.tur === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div><div style="flex:1;min-width:140px"><label><b>Eğitim yılı</b></label><input id="bvp_yil" style="' + inp + '" value="' + esc(v.yil) + '"></div></div>' +
+      '<label><b>Başvuruda seçilebilecek sınıf seviyeleri</b> <small style="color:#64748b">(öğrenci yalnızca işaretli sınıfları görür)</small></label><div id="pg_svw" style="margin:4px 0 4px;display:flex;flex-wrap:wrap;gap:4px 12px">' + svBoxes(fcfg(p || tplById('std')).sev) + '</div><div style="margin-bottom:8px">' + B('Tümünü seç', 'bvPgSv(1)', '#64748b', 'padding:3px 9px;font-size:11.5px') + B('Temizle', 'bvPgSv(0)', '#64748b', 'padding:3px 9px;font-size:11.5px') + '</div>' +
       '<label><b>Başvuru sayfasında görünecek açıklama</b> <small style="color:#64748b">(isteğe bağlı: sınav tarihi, ödül vb.)</small></label><textarea id="bvp_ac" rows="4" style="' + inp + '">' + esc(v.aciklama || '') + '</textarea><label style="cursor:pointer"><input type="checkbox" id="bvp_akt"' + (v.aktif !== false ? ' checked' : '') + '> Başvurular açık</label></div>' +
       '<div style="text-align:right;margin-top:10px">' + B('Kaydet', 'bvPageSave(\'' + (id || '') + '\')', '#16a34a') + B('Vazgeç', 'document.getElementById(\'bvPg\').remove()', '#64748b') + '</div>');
   };
@@ -27609,13 +27717,14 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
     var ad = document.getElementById('bvp_ad').value.trim(); if (!ad) { alert('Sayfa adı zorunludur.'); return; } if (!ready()) { alert('Bulut bağlantısı yok.'); return; }
     var old = id ? S.pages[id] : null, nid = id || uniqSlug((document.getElementById('bvp_sl') && document.getElementById('bvp_sl').value.trim()) || ad), o = { ad: ad, tur: document.getElementById('bvp_tur').value, yil: document.getElementById('bvp_yil').value.trim() || curYil(), aciklama: document.getElementById('bvp_ac').value.trim(), aktif: document.getElementById('bvp_akt').checked, created: (old && old.created) || Date.now() };
     var tsel = document.getElementById('bvp_sb') ? document.getElementById('bvp_sb').value : '', tt = tsel ? tplById(tsel) : null; if (tt) { o.sablon = tt.id; o.form = fcfg(tt); } else if (old) { if (old.sablon) o.sablon = old.sablon; if (old.form) o.form = old.form; }
-    fbDb.ref('bursPages/' + nid).set(o).then(function() { S.pages[nid] = o; var e = document.getElementById('bvPg'); if (e) e.remove(); draw(); if (!id) bvQr(nid); }, function() { alert('Kaydedilemedi. Bağlantınızı kontrol edin.'); });
+    var sv = [].slice.call(document.querySelectorAll('.pg_sv:checked')).map(function(e) { return e.value; }); if (!sv.length) { alert('En az bir sınıf seviyesi seçili olmalıdır.'); return; } o.form = Object.assign({}, o.form || fcfg(null), { sev: sv });
+    fbDb.ref('bursPages/' + nid).set(o).then(function() { S.pages[nid] = o; if (!id) S.sel = nid; var e = document.getElementById('bvPg'); if (e) e.remove(); draw(); if (!id) bvQr(nid); }, function() { alert('Kaydedilemedi. Bağlantınızı kontrol edin.'); });
   };
   window.bvToggle = function(id) { var p = S.pages[id]; if (!p || !canManage()) return; fbDb.ref('bursPages/' + id + '/aktif').set(p.aktif === false); };
   window.bvPageDel = function(id) {
     var p = S.pages[id]; if (!p || !canManage()) return; var n = Object.keys(S.apps[id] || {}).length;
     if (!confirm('"' + p.ad + '" başvuru sayfası silinsin mi?\n' + (n ? n + ' başvuru kaydı da silinecek. ' : '') + 'Bu işlem geri alınamaz.')) return; if (n) { var ans = prompt('Onaylamak için SİL yazın (büyük/küçük harf fark etmez):'); if (ans === null) return; if (fold(ans) !== 'sil') { alert('Onay yazısı eşleşmedi, sayfa silinmedi. Silmek için SİL yazın.'); return; } }
-    var up2 = {}; up2['bursPages/' + id] = null; up2['bursApp/' + id] = null; up2['bursKey/' + id] = null; fbDb.ref().update(up2).then(function() { delete S.pages[id]; delete S.apps[id]; draw(); });
+    var up2 = {}; up2['bursPages/' + id] = null; up2['bursApp/' + id] = null; up2['bursKey/' + id] = null; up2['bursSinav/' + id] = null; up2['bursSnc/' + id] = null; up2['bursAyar/giris/' + id] = null; up2['bursSonuc/' + id] = null; fbDb.ref().update(up2).then(function() { delete S.pages[id]; delete S.apps[id]; draw(); });
   };
   window.bvAppDel = function(pid, id) {
     var a = (S.apps[pid] || {})[id]; if (!a || !canManage()) return; if (!confirm(a.ad + ' başvurusu silinsin mi?\n(Aynı T.C. ile yeniden başvuru yapılabilir hale gelir.)')) return;
@@ -27653,8 +27762,8 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
 
   // ---- Excel
   window.bvXlsx = function(pid) {
-    var p = S.pages[pid], L = filtered(pid); if (!L.length) { alert('Aktarılacak başvuru yok.'); return; } if (typeof XLSX === 'undefined') { alert('Excel aracı yüklenemedi.'); return; }
-    var rows = L.slice().reverse().map(function(a, i) { return { 'Sıra': i + 1, 'Başvuru Tarihi': tsFmt(a.ts), 'Başvuru Sayfası': p.ad, 'Başvuru No': a.no || '', 'Ad Soyad': a.ad, 'T.C. Kimlik No': a.tc, 'Doğum Tarihi': fdate(a.dogum), 'Geldiği Okul': a.okul, 'Okul No': a.okulNo, 'Sınıf Seviyesi': a.sinif, 'Veli Adı': a.veli, 'Veli Telefon': fmtPhone(a.velTel), 'Şube': a.sube, 'Bildirim': (a.msg && a.msg.durum === 'gonderildi') ? 'Gönderildi (' + (a.msg.kanal || '') + ')' : 'Bekliyor', 'Sınav Puanı': a.sonuc && a.sonuc.puan != null ? a.sonuc.puan : '', 'Sınav Neti': a.sonuc ? a.sonuc.net : '', 'Genel Sıra': a.sonuc ? a.sonuc.sira + '/' + a.sonuc.katilim : '', 'Sınıf Sırası': a.sonuc && a.sonuc.svSira ? a.sonuc.svSira + '/' + a.sonuc.svKatilim : '', 'Sonuç Mesajı': (a.msg2 && a.msg2.durum === 'gonderildi') ? 'Gönderildi' : '', 'Kayıt Durumu': a.kayit ? 'Kayıt yapıldı' : 'Kayıt yapılmadı' }; });
+    var p = pid === '__all' ? { ad: 'Tüm sayfalar' } : S.pages[pid], L = filtered(pid); if (!L.length) { alert('Aktarılacak başvuru yok.'); return; } if (typeof XLSX === 'undefined') { alert('Excel aracı yüklenemedi.'); return; }
+    var rows = L.slice().reverse().map(function(a, i) { return { 'Sıra': i + 1, 'Başvuru Tarihi': tsFmt(a.ts), 'Başvuru Sayfası': (S.pages[a.pid] || p).ad, 'Başvuru No': a.no || '', 'Ad Soyad': a.ad, 'T.C. Kimlik No': a.tc, 'Doğum Tarihi': fdate(a.dogum), 'Geldiği Okul': a.okul, 'Okul No': a.okulNo, 'Sınıf Seviyesi': a.sinif, 'Veli Adı': a.veli, 'Veli Telefon': fmtPhone(a.velTel), 'Şube': a.sube, 'Bildirim': (a.msg && a.msg.durum === 'gonderildi') ? 'Gönderildi (' + (a.msg.kanal || '') + ')' : 'Bekliyor', 'Sınav Puanı': a.sonuc && a.sonuc.puan != null ? a.sonuc.puan : '', 'Sınav Neti': a.sonuc ? a.sonuc.net : '', 'Genel Sıra': a.sonuc ? a.sonuc.sira + '/' + a.sonuc.katilim : '', 'Sınıf Sırası': a.sonuc && a.sonuc.svSira ? a.sonuc.svSira + '/' + a.sonuc.svKatilim : '', 'Sonuç Mesajı': (a.msg2 && a.msg2.durum === 'gonderildi') ? 'Gönderildi' : '', 'Kayıt Durumu': a.kayit ? 'Kayıt yapıldı' : 'Kayıt yapılmadı' }; });
     var ws = XLSX.utils.json_to_sheet(rows), wb = XLSX.utils.book_new(); ws['!cols'] = [6, 17, 10, 28, 26, 14, 12, 26, 9, 9, 24, 15, 18, 18, 12, 12, 12, 12, 14, 16].map(function(w) { return { wch: w }; }); XLSX.utils.book_append_sheet(wb, ws, 'Başvurular');
     var d = new Date(), ds = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); XLSX.writeFile(wb, 'Basvurular - ' + String(p.ad).replace(/[\\\/:*?"<>|]/g, '') + ' - ' + ds + '.xlsx');
   };
@@ -27674,72 +27783,220 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   function msgSon(a) { var p = S.pages[a.pid] || {}, v = { VELI: a.veli || 'Veli', OGRENCI: a.ad || '', SINAV: p.ad || p.tur || 'sınav', SUBE: String(a.sube || '').replace('ŞUBESİ', 'Şubesi'), LINK: linkSonuc(a.pid) }; return tplSon().replace(/\{\{(\w+)\}\}/g, function(m, k) { return v[k] != null ? v[k] : m; }); }
   window.bvAppsOf = function(pid, kurum) { return appsOf(pid).filter(function(a) { return !kurum || a.sube === kurum; }).map(function(a) { return { id: 'b_' + a.id, aid: a.id, ad: a.ad, no: a.no || '', tc: a.tc, sube: a.sube, sinif: a.sinif }; }); };
   window.bvAppById = function(bid) { var id = String(bid).replace(/^b_/, ''), r = null; Object.keys(S.apps).forEach(function(pid) { if (!r && S.apps[pid][id]) r = Object.assign({ id: id, pid: pid }, S.apps[pid][id]); }); return r; };
-  function linked(p) { return Object.keys(p.sinavlar || {}).filter(function(sid) { return p.sinavlar[sid] && OL() && OL().sinav && OL().sinav[sid]; }); }
-  function sonucBlock(p, A) {
-    var O = OL(), open = !!S.sx[p.id], mg = canManage(), n = A.filter(function(a) { return a.sonuc; }).length;
-    var h = '<div style="border-top:1px dashed #cbd5e1;margin-top:10px;padding-top:8px"><div style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="bvSx(\'' + p.id + '\')"><b>' + (open ? '▾' : '▸') + ' 📝 Sınav Sonuçları</b><span style="color:#64748b;font-size:12px">· ' + n + ' / ' + A.length + ' başvuruya sonuç aktarıldı' + (p.sonucAcik ? ' · <b style="color:#16a34a">yayında</b>' : '') + '</span></div>';
-    if (!open) return h + '</div>';
-    if (!O || !O.sinav) return h + '<div style="padding:10px;color:#64748b">Sınav modülü henüz yüklenmedi, birkaç saniye sonra tekrar açın.</div></div>';
-    var L = linked(p), all = Object.keys(O.sinav).map(function(k) { return O.sinav[k]; }).filter(function(x) { return x && !x.dn && !(x.burs && x.burs !== p.id) && !(p.sinavlar || {})[x.id]; }).sort(function(a, b) { return String(b.tarih || '').localeCompare(String(a.tarih || '')); });
-    h += '<div style="font-size:12.5px;color:#475569;line-height:1.55;margin:6px 0">Akış: <b>1)</b> Sınavı <b>Kurum Sınavları</b>nda oluşturup cevap anahtarını Excel şablonuyla girin → <b>2)</b> Burada sınavı bu başvuru sayfasına bağlayın → <b>3)</b> Excel şablonunu indirip (başvuru no / ad soyad / cevaplar) doldurun ya da optik TXT yükleyin; öğrenciler başvuranlarla otomatik eşleşir → <b>4)</b> Sonuçları başvurulara aktarın → <b>5)</b> Sonuçları yayınlayıp öğrencilere bağlantıyı gönderin.</div>';
-    h += '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' + B('🔢 Başvuru numaralarını ata', 'bvNoAta(\'' + p.id + '\')', '#64748b') + B('📚 Kurum Sınavları\'nı aç', 'try{bvClose();pickModule(\'exam\')}catch(e){}', '#0f766e') + '<select id="bvSnSel_' + p.id + '" style="padding:6px 8px;border:1px solid #9db4d6;border-radius:8px;font-size:13px;max-width:280px"><option value="">Sınav seçin…</option>' + all.map(function(x) { return '<option value="' + x.id + '">' + esc(x.ad) + (x.tarih ? ' · ' + esc(fdate(x.tarih)) : '') + (x.kurum ? ' · ' + esc(String(x.kurum).replace(' ŞUBESİ', '')) : '') + '</option>'; }).join('') + '</select>' + B('＋ Sınavı bağla', 'bvSnBagla(\'' + p.id + '\')', '#0201E3') + '</div>';
-    if (!L.length) return h + '<div style="padding:10px;background:#f8fafc;border-radius:10px;color:#64748b">Henüz bağlı sınav yok.</div></div>';
-    L.forEach(function(sid) {
-      var sn = O.sinav[sid], rs = O.sonuc && O.sonuc[sid] ? Object.keys(O.sonuc[sid]).map(function(k) { return Object.assign({ _k: k }, O.sonuc[sid][k]); }) : [], ok = rs.filter(function(r) { return /^b_/.test(r.ogr || ''); }), un = rs.filter(function(r) { return !/^b_/.test(r.ogr || ''); });
-      h += '<div style="border:1px solid #d6e1f0;border-radius:10px;padding:8px 10px;margin-bottom:8px;background:#fafcff"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b style="flex:1;min-width:200px">' + esc(sn.ad) + (sn.kurum ? ' <small style="color:#64748b">· ' + esc(sn.kurum) + '</small>' : '') + '</b>' +
-        B('⬇ Excel şablonu', 'OLC_call(\'olSonucSablon\',\'' + sid + '\')', '#16a34a') + B('📥 Excel yükle', 'OLC_call(\'olSonucYukle\',\'' + sid + '\')', '#0201E3') + B('📄 Optik/TXT yükle', 'OLC_call(\'olTxtYukle\',\'' + sid + '\')', '#2563eb') + B('👁 Sonuçlar', 'OLC_call(\'olSinavGor\',\'' + sid + '\')', '#0f766e') + (mg ? B('✕ Bağı kaldır', 'bvSnUnbag(\'' + p.id + '\',\'' + sid + '\')', '#dc2626') : '') + '</div>' +
-        '<div style="font-size:12.5px;margin-top:6px">Yüklenen: <b>' + rs.length + '</b> · Başvuranla eşleşen: <b style="color:#16a34a">' + ok.length + '</b> · Eşleşmeyen: <b style="color:' + (un.length ? '#b45309' : '#64748b') + '">' + un.length + '</b></div>';
+  // ===================== v394: BAĞIMSIZ BURSLULUK SINAVLARI (Kurum Sınavları'ndan tamamen ayrı)
+  //   bursSinav/<sayfa>/<sınav> = {ad,tarih,sinif,yk,dersler:[{ad,n,k}]}   bursSnc/<sayfa>/<sınav>/<anahtar> = {ad,no,aid,a}
+  var LGSK = { t: 4.18192, i: 1.68155, d: 1.92583, y: 1.61567, m: 4.98119, f: 3.83471 }, LGSN = { t: 20, i: 10, d: 10, y: 10, m: 20, f: 20 }, LGSTAB = 187.81317;
+  var SBL = { lgs90: { ad: 'LGS · 90 soru (Türkçe 20, İnkılap 10, Din 10, İngilizce 10, Matematik 20, Fen 20)', d: [['Türkçe', 20], ['T.C. İnkılap Tarihi ve Atatürkçülük', 10], ['Din Kültürü ve Ahlak Bilgisi', 10], ['İngilizce', 10], ['Matematik', 20], ['Fen Bilimleri', 20]] },
+    lgs75: { ad: 'LGS · 75 soru (Türkçe 15, Sosyal Bilgiler 10, Din 10, İngilizce 10, Matematik 15, Fen 15)', d: [['Türkçe', 15], ['Sosyal Bilgiler', 10], ['Din Kültürü ve Ahlak Bilgisi', 10], ['İngilizce', 10], ['Matematik', 15], ['Fen Bilimleri', 15]] } };
+  function lgsKey(ad) { var f = fold(ad); if (f.indexOf('turkce') > -1) return 't'; if (f.indexOf('inkilap') > -1 || f.indexOf('sosyal') > -1) return 'i'; if (f.indexOf('din') > -1) return 'd'; if (f.indexOf('ingiliz') > -1 || f.indexOf('yabanci') > -1) return 'y'; if (f.indexOf('mat') > -1) return 'm'; if (f.indexOf('fen') > -1) return 'f'; return ''; }
+  function snOf(pid) { var m = S.sn[pid] || {}; return Object.keys(m).filter(function(k) { return m[k]; }).map(function(k) { return Object.assign({ id: k, pid: pid }, m[k]); }).sort(function(a, b) { return (a.created || 0) - (b.created || 0); }); }
+  function snById(pid, sid) { var x = (S.sn[pid] || {})[sid]; return x ? Object.assign({ id: sid, pid: pid }, x) : null; }
+  function dersOf(sn) { var d = sn.dersler || []; return Array.isArray(d) ? d : Object.keys(d).map(function(k) { return d[k]; }); }
+  function totQ(sn) { return dersOf(sn).reduce(function(a, d) { return a + (+d.n || 0); }, 0); }
+  function cleanAns(s) { return String(s || '').toLocaleUpperCase('en').replace(/\s+/g, '').replace(/[^A-E]/g, '-'); }
+  function calc(sn, ans) {
+    var a = cleanAns(ans), off = 0, den = +sn.yk || 0, o = { dersler: [], d: 0, y: 0, b: 0, net: 0, puan: null };
+    dersOf(sn).forEach(function(ds) {
+      var n = +ds.n || 0, k = String(ds.k || '').toUpperCase(), d = 0, y = 0, b = 0;
+      for (var i = 0; i < n; i++) { var kc = k.charAt(i), ch = a.charAt(off + i) || '-'; if (kc === 'X') { d++; continue; } if (!kc) continue; if (ch === '-') b++; else if (ch === kc) d++; else y++; }
+      off += n; var net = d - (den ? y / den : 0); o.dersler.push({ ad: ds.ad, d: d, y: y, b: b, net: net }); o.d += d; o.y += y; o.b += b; o.net += net;
+    });
+    var tq = totQ(sn); o.puan = tq ? Math.max(0, Math.round(o.net / tq * 10000) / 100) : null;
+    if (sn.sablon && SBL[sn.sablon]) { var p2 = LGSTAB, ds = dersOf(sn); o.dersler.forEach(function(d, i) { var k = lgsKey(d.ad), n = +ds[i].n || 1; if (k) p2 += LGSK[k] * LGSN[k] / n * d.net; }); o.puan = Math.round(Math.min(500, Math.max(100, p2)) * 100) / 100; }
+    return o;
+  }
+  function rowsOf(pid, sid) { var m = ((S.sr[pid] || {})[sid]) || {}; return Object.keys(m).filter(function(k) { return m[k]; }).map(function(k) { return Object.assign({ _k: k }, m[k]); }); }
+  function rankedRows(sn) {
+    var L = rowsOf(sn.pid, sn.id).map(function(r) { var s = calc(sn, r.a); return { r: r, s: s, m: s.puan != null ? s.puan : s.net }; });
+    L.sort(function(a, b) { return b.m - a.m || b.s.net - a.s.net || String(a.r.ad || '').localeCompare(String(b.r.ad || ''), 'tr'); }); return L;
+  }
+  function rankOf(arr, x) { var i = 0; while (i < arr.length && arr[i].m > x.m + 1e-9) i++; return i + 1; }
+  function sinifOk(sn, a) { return !sn.sinif || a.sinif === sn.sinif; }
+  function snStat(sn) { var rs = rowsOf(sn.pid, sn.id); return { n: rs.length, ok: rs.filter(function(r) { return r.aid; }).length, un: rs.filter(function(r) { return !r.aid; }).length }; }
+  function sonucView(p, A) {
+    var mg = canManage(), L = snOf(p.id), h = '', n = A.filter(function(a) { return a.sonuc; }).length;
+    h += '<div style="font-size:12.5px;color:#475569;line-height:1.6;background:#f8fafc;border-radius:10px;padding:8px 10px;margin-bottom:10px">Akış: <b>1)</b> Sınavı oluşturun (ders sayıları + cevap anahtarı) → <b>2)</b> Excel şablonunu indirip öğrencilerin cevaplarını yazın (ya da optik TXT yükleyin) → <b>3)</b> Sonuçlar başvuranlarla eşleşir → <b>4)</b> Aşağıdan başvurulara aktarıp <b>yayınlayın</b>, veliye bağlantıyı gönderin. Bu bölüm Kurum Sınavları\'ndan <b>bağımsızdır</b>.</div>';
+    h += '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b style="flex:1;font-size:15px">📚 Sınavlar (' + L.length + ')</b>' + (mg ? B('🔢 Başvuru numaralarını ata', 'bvNoAta(\'' + p.id + '\')', '#64748b') + B('＋ Sınav Oluştur', 'bvSnEdit(\'' + p.id + '\',\'\')', '#16a34a') : '') + '</div>';
+    if (!L.length) h += '<div style="padding:16px;background:#f8fafc;border-radius:10px;color:#64748b;text-align:center">Bu başvuru sayfası için henüz sınav oluşturulmadı.' + (mg ? ' <b>＋ Sınav Oluştur</b> ile başlayın.' : '') + '</div>';
+    L.forEach(function(sn) {
+      var st = snStat(sn), rs = rowsOf(p.id, sn.id), un = rs.filter(function(r) { return !r.aid; });
+      h += '<div style="border:1px solid #d6e1f0;border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fafcff"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><div style="flex:1;min-width:220px"><b style="font-size:15px">' + esc(sn.ad) + '</b><div style="font-size:12px;color:#64748b">' + (sn.tarih ? esc(fdate(sn.tarih)) + ' · ' : '') + (sn.sinif ? esc(sn.sinif) + '. sınıf · ' : 'tüm sınıflar · ') + (sn.sablon ? 'LGS puanlı · ' : '') + totQ(sn) + ' soru (' + dersOf(sn).map(function(d) { return esc(d.ad) + ' ' + d.n; }).join(', ') + ')</div></div>' +
+        B('⬇ Excel şablonu', 'bvSnSablon(\'' + p.id + '\',\'' + sn.id + '\')', '#16a34a') + B('📥 Excel yükle', 'bvSnYukle(\'' + p.id + '\',\'' + sn.id + '\')', '#0201E3') + B('📄 Optik/TXT yükle', 'bvSnTxt(\'' + p.id + '\',\'' + sn.id + '\')', '#2563eb') + B('👁 Sonuçlar / Sıralama', 'bvSnGor(\'' + p.id + '\',\'' + sn.id + '\')', '#0f766e') + (mg ? B('✏', 'bvSnEdit(\'' + p.id + '\',\'' + sn.id + '\')', '#64748b') + B('🗑', 'bvSnDel(\'' + p.id + '\',\'' + sn.id + '\')', '#dc2626') : '') + '</div>' +
+        '<div style="font-size:12.5px;margin-top:6px">Yüklenen: <b>' + st.n + '</b> · Başvuranla eşleşen: <b style="color:#16a34a">' + st.ok + '</b> · Eşleşmeyen: <b style="color:' + (st.un ? '#b45309' : '#64748b') + '">' + st.un + '</b></div>';
       if (un.length) {
-        var free = appsOf(p.id).filter(function(a) { return (!sn.kurum || a.sube === sn.kurum) && !rs.some(function(r) { return r.ogr === 'b_' + a.id; }); });
+        var used = {}; rs.forEach(function(r) { if (r.aid) used[r.aid] = 1; });
+        var free = A.filter(function(a) { return sinifOk(sn, a) && !used[a.id]; });
         h += '<div style="margin-top:6px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:6px 8px"><div style="font-size:12px;font-weight:700;color:#92400e;margin-bottom:4px">Eşleşmeyen satırları başvuran öğrenciyle eşleştirin</div>' + un.slice(0, 40).map(function(r) {
-          return '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:3px 0;font-size:12.5px"><span style="min-width:200px"><b>' + esc(r.ad || '(adsız)') + '</b>' + (r.no ? ' <small>no ' + esc(r.no) + '</small>' : '') + '</span><select id="bvM_' + sid + '_' + esc(r._k) + '" style="padding:4px 6px;border:1px solid #cbd5e1;border-radius:6px;max-width:260px"><option value="">Başvuran seç…</option>' + free.map(function(a) { return '<option value="' + a.id + '">' + esc(a.ad) + (a.no ? ' (' + esc(a.no) + ')' : '') + '</option>'; }).join('') + '</select>' + B('Eşleştir', 'bvMatch(\'' + sid + '\',\'' + esc(r._k) + '\')', '#d97706') + '</div>'; }).join('') + (un.length > 40 ? '<div style="font-size:11.5px;color:#92400e">… ve ' + (un.length - 40) + ' satır daha (önce bunları eşleştirin).</div>' : '') + '</div>';
+          return '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:3px 0;font-size:12.5px"><span style="min-width:200px"><b>' + esc(r.ad || '(adsız)') + '</b>' + (r.no ? ' <small>no ' + esc(r.no) + '</small>' : '') + '</span><select id="bvM_' + sn.id + '_' + esc(r._k) + '" style="padding:4px 6px;border:1px solid #cbd5e1;border-radius:6px;max-width:260px"><option value="">Başvuran seç…</option>' + free.map(function(a) { return '<option value="' + a.id + '">' + esc(a.ad) + (a.no ? ' (' + esc(a.no) + ')' : '') + '</option>'; }).join('') + '</select>' + B('Eşleştir', 'bvMatch(\'' + p.id + '\',\'' + sn.id + '\',\'' + esc(r._k) + '\')', '#d97706') + '</div>'; }).join('') + (un.length > 40 ? '<div style="font-size:12px;color:#92400e">… ve ' + (un.length - 40) + ' satır daha (önce yukarıdakileri eşleştirin).</div>' : '') + '</div>';
       }
       h += '</div>';
     });
     var bekle = A.filter(function(a) { return a.sonuc && !(a.msg2 && a.msg2.durum === 'gonderildi') && phone10(a.velTel); }).length;
-    h += '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;padding:8px;background:#eef2ff;border-radius:10px">' + B('🔄 Sonuçları başvurulara aktar', 'bvAktar(\'' + p.id + '\')', '#0201E3') +
+    h += '<div style="margin-top:6px;padding:10px;background:#eef2ff;border-radius:12px"><div style="font-weight:700;margin-bottom:6px">📢 Yayın <span style="color:#64748b;font-weight:500;font-size:12px">· ' + n + ' / ' + A.length + ' başvuruya sonuç aktarıldı' + (p.sonucAcik ? ' · <b style="color:#16a34a">yayında</b>' : ' · yayında değil') + '</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + B('🔄 Sonuçları başvurulara aktar', 'bvAktar(\'' + p.id + '\')', '#0201E3') +
       (mg ? (p.sonucAcik ? B('⏹ Yayından kaldır', 'bvYayin(\'' + p.id + '\',0)', '#dc2626') : B('📢 Sonuçları yayınla', 'bvYayin(\'' + p.id + '\',1)', '#16a34a')) : '') + B('🔗 Sonuç bağlantısı / karekod', 'bvSncQr(\'' + p.id + '\')', '#7c3aed') +
-      B('💬 Sıradaki sonuç mesajı (' + bekle + ')', 'bvNextS(\'' + p.id + '\')', '#0f766e') + B('📨 Mesaj kuyruğuna ekle', 'bvQueue(\'' + p.id + '\')', '#0f766e') + B('✉ Sonuç mesajı şablonu', 'bvTplS()', '#64748b') + '</div></div>';
+      B('💬 Sıradaki sonuç mesajı (' + bekle + ')', 'bvNextS(\'' + p.id + '\')', '#0f766e') + B('📨 Mesaj kuyruğuna ekle', 'bvQueue(\'' + p.id + '\')', '#0f766e') + '</div></div>';
     return h;
   }
-  window.OLC_call = function(fn, sid) { try { bvClose(); var m = document.getElementById('examModule'); try { pickModule('exam'); } catch (e) {} setTimeout(function() { if (typeof window[fn] === 'function') window[fn](sid); else alert('İşlev bulunamadı: ' + fn); }, 400); } catch (e) { alert('Açılamadı: ' + e.message); } };
-  window.bvSx = function(pid) { S.sx[pid] = !S.sx[pid]; draw(); };
-  window.bvSnBagla = function(pid) { var e = document.getElementById('bvSnSel_' + pid), sid = e && e.value; if (!sid) { alert('Önce bir sınav seçin.'); return; } if (!canManage()) return;
-    var u = {}; u['bursPages/' + pid + '/sinavlar/' + sid] = true; u['olcSinav/' + sid + '/burs'] = pid; Promise.resolve(fbDb.ref().update(u)).then(function() { var O = OL(); if (O && O.sinav[sid]) O.sinav[sid].burs = pid; S.pages[pid].sinavlar = Object.assign({}, S.pages[pid].sinavlar, (function() { var x = {}; x[sid] = true; return x; })()); draw(); }, function() { alert('Bağlanamadı (yetki/bağlantı).'); }); };
-  window.bvSnUnbag = function(pid, sid) { if (!canManage() || !confirm('Bu sınavın başvuru sayfasıyla bağlantısı kaldırılsın mı? (Yüklenen sonuçlar silinmez.)')) return; var u = {}; u['bursPages/' + pid + '/sinavlar/' + sid] = null; u['olcSinav/' + sid + '/burs'] = null; Promise.resolve(fbDb.ref().update(u)).then(function() { var O = OL(); if (O && O.sinav[sid]) delete O.sinav[sid].burs; if (S.pages[pid].sinavlar) delete S.pages[pid].sinavlar[sid]; draw(); }); };
+  // ---- sınav oluştur / düzenle / sil
+  function snRowHtml(d, i) {
+    var st = 'padding:6px;border:1px solid #9db4d6;border-radius:6px;font-size:13px;box-sizing:border-box';
+    return '<div class="sn_r" style="display:flex;gap:6px;align-items:center;margin-bottom:5px;flex-wrap:wrap"><input class="sn_ad" style="' + st + ';width:150px" placeholder="Ders adı" value="' + esc(d.ad || '') + '"><input class="sn_n" type="number" min="1" max="200" style="' + st + ';width:70px" placeholder="Soru" value="' + esc(d.n || '') + '" oninput="bvSnCnt(this)"><input class="sn_k" style="' + st + ';flex:1;min-width:200px;font-family:monospace;text-transform:uppercase" placeholder="Cevap anahtarı: ABCDABCD… (iptal soru için X)" value="' + esc(d.k || '') + '" oninput="bvSnCnt(this)"><span class="sn_c" style="font-size:11.5px;color:#64748b;min-width:46px"></span><button type="button" onclick="this.parentNode.remove()" style="border:0;background:#fee2e2;color:#b91c1c;border-radius:6px;padding:4px 8px;cursor:pointer">✕</button></div>';
+  }
+  window.bvSnCnt = function(el) { var r = el.parentNode, n = +r.querySelector('.sn_n').value || 0, k = r.querySelector('.sn_k').value.replace(/\s+/g, '').length, c = r.querySelector('.sn_c'); c.textContent = k + '/' + n; c.style.color = k === n && n ? '#16a34a' : '#b45309'; };
+  window.bvSnTpl = function(k) {
+    var rows = document.querySelectorAll('#sn_rows .sn_r'), has = [].slice.call(document.querySelectorAll('#sn_rows .sn_k')).some(function(e) { return e.value.trim(); }); if (has && !confirm('Girdiğiniz dersler ve anahtarlar şablona göre değiştirilecek. Devam edilsin mi?')) { document.getElementById('sn_tpl').value = ''; return; }
+    var d = k && SBL[k] ? SBL[k].d : [['Türkçe', 20], ['Matematik', 20], ['Fen Bilimleri', 20]]; document.getElementById('sn_rows').innerHTML = d.map(function(x) { return snRowHtml({ ad: x[0], n: x[1] }, 0); }).join(''); if (k) document.getElementById('sn_yk').value = '3';
+    document.getElementById('sn_tpi').textContent = k ? 'LGS puanı: taban 187,81 · tümü doğru = 500 (LGS ders katsayıları, soru sayısına göre orantılı).' : ''; [].slice.call(document.querySelectorAll('#sn_rows .sn_n')).forEach(bvSnCnt); bvSnSplit();
+  };
+  window.bvSnSplit = function() {
+    var el = document.getElementById('sn_all'), c = document.getElementById('sn_allc'); if (!el) return; var v = el.value.replace(/\s+/g, '').toUpperCase(), rs = [].slice.call(document.querySelectorAll('#sn_rows .sn_r')), tot = rs.reduce(function(a, r) { return a + (+r.querySelector('.sn_n').value || 0); }, 0);
+    c.textContent = v ? v.length + ' / ' + tot : ''; c.style.color = v.length === tot ? '#16a34a' : '#b45309'; if (v && v.length === tot) { var off = 0; rs.forEach(function(r) { var n = +r.querySelector('.sn_n').value || 0, k = r.querySelector('.sn_k'); k.value = v.substr(off, n); off += n; bvSnCnt(k); }); }
+  };
+  window.bvSnAdd = function() { var h = document.getElementById('sn_rows'); if (h) h.insertAdjacentHTML('beforeend', snRowHtml({}, 0)); };
+  window.bvSnEdit = function(pid, sid) {
+    if (!canManage()) return; var sn = sid ? snById(pid, sid) : null, v = sn || { ad: '', tarih: '', sinif: '', yk: 3, dersler: [{ ad: 'Türkçe', n: 20 }, { ad: 'Matematik', n: 20 }, { ad: 'Fen Bilimleri', n: 20 }] }, inp = 'width:100%;box-sizing:border-box;padding:8px;border:1px solid #9db4d6;border-radius:8px;font-size:14px;margin:3px 0 8px';
+    box('bvSn', '<b style="font-size:16px">' + (sid ? 'Sınavı Düzenle' : 'Yeni Sınav') + '</b><div style="margin-top:8px"><label><b>Sınav adı *</b></label><input id="sn_ad" style="' + inp + '" value="' + esc(v.ad) + '" placeholder="Örn. 2027 Bursluluk Sınavı – 8. Sınıf">' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:140px"><label><b>Sınav tarihi</b></label><input id="sn_tarih" type="date" style="' + inp + '" value="' + esc(v.tarih || '') + '"></div><div style="flex:1;min-width:140px"><label><b>Sınıf seviyesi</b></label><select id="sn_sinif" style="' + inp + '"><option value="">Tüm sınıflar</option>' + SEVS.map(function(s2) { return '<option value="' + s2 + '"' + (v.sinif === s2 ? ' selected' : '') + '>' + (s2 === 'Mezun' ? s2 : s2 + '. sınıf') + '</option>'; }).join('') + '</select></div>' +
+      '<div style="flex:1;min-width:180px"><label><b>Yanlış cezası</b></label><select id="sn_yk" style="' + inp + '"><option value="3"' + (+v.yk === 3 ? ' selected' : '') + '>4 şık: 3 yanlış 1 doğruyu götürür</option><option value="4"' + (+v.yk === 4 ? ' selected' : '') + '>5 şık: 4 yanlış 1 doğruyu götürür</option><option value="0"' + (+v.yk === 0 ? ' selected' : '') + '>Ceza yok</option></select></div></div>' +
+      '<label><b>Sınav şablonu</b> <small style="color:#64748b">(dersleri ve LGS puanlamasını otomatik kurar)</small></label><select id="sn_tpl" style="' + inp + '" onchange="bvSnTpl(this.value)"><option value="">Boş — dersleri kendim gireceğim (puan = 100 üzerinden)</option>' + Object.keys(SBL).map(function(k) { return '<option value="' + k + '"' + (v.sablon === k ? ' selected' : '') + '>' + esc(SBL[k].ad) + '</option>'; }).join('') + '</select><div id="sn_tpi" style="font-size:11.5px;color:#0f766e;margin:-4px 0 8px">' + (v.sablon ? 'LGS puanı: taban 187,81 · tümü doğru = 500 (LGS ders katsayıları, soru sayısına göre orantılı).' : '') + '</div>' +
+      '<b>Dersler ve cevap anahtarı</b><div style="font-size:11.5px;color:#64748b;margin:2px 0 6px">Her ders için soru sayısını ve cevap anahtarını bitişik yazın (örn. ABCDDABC…). Sayaç yeşil olunca anahtar tamamdır. Soru iptal edildiyse o sorunun yerine X yazın (herkese doğru sayılır). Dersler optikteki sırayla dizilmelidir.</div><div id="sn_rows">' + dersOf(v).map(snRowHtml).join('') + '</div>' + B('＋ Ders ekle', 'bvSnAdd()', '#0f766e') + '<div style="margin-top:8px"><label><b>Tüm cevap anahtarını tek seferde yapıştır</b> <small style="color:#64748b">(dersler sırayla otomatik dağıtılır)</small></label><textarea id="sn_all" rows="2" oninput="bvSnSplit()" style="' + inp + ';font-family:monospace;text-transform:uppercase" placeholder="Örn. ABCDDABC… (toplam soru sayısı kadar)"></textarea><div id="sn_allc" style="font-size:11.5px;color:#64748b;margin-top:-4px"></div></div></div>' +
+      '<div style="text-align:right;margin-top:10px">' + B('Kaydet', 'bvSnSave(\'' + pid + '\',\'' + (sid || '') + '\')', '#16a34a') + B('Vazgeç', 'document.getElementById(\'bvSn\').remove()', '#64748b') + '</div>', 700);
+    [].slice.call(document.querySelectorAll('#sn_rows .sn_n')).forEach(bvSnCnt);
+  };
+  window.bvSnSave = function(pid, sid) {
+    var ad = document.getElementById('sn_ad').value.trim(); if (!ad) { alert('Sınav adı zorunludur.'); return; } if (!ready()) { alert('Bulut bağlantısı yok.'); return; }
+    var ds = [], bad = ''; [].slice.call(document.querySelectorAll('#sn_rows .sn_r')).forEach(function(r) { var da = r.querySelector('.sn_ad').value.trim(), n = +r.querySelector('.sn_n').value || 0, k = r.querySelector('.sn_k').value.replace(/\s+/g, '').toUpperCase(); if (!da && !n && !k) return; if (!da || n < 1) bad = bad || 'Her dersin adı ve soru sayısı olmalıdır.'; else if (!/^[A-EX]*$/.test(k)) bad = bad || '"' + da + '" cevap anahtarında yalnızca A-E (ve iptal için X) kullanın.'; else if (k.length !== n) bad = bad || '"' + da + '": cevap anahtarı ' + k.length + ' karakter, soru sayısı ' + n + '. Eşit olmalı.'; ds.push({ ad: da, n: n, k: k }); });
+    if (bad) { alert(bad); return; } if (!ds.length) { alert('En az bir ders ekleyin.'); return; }
+    var old = sid ? snById(pid, sid) : null, nid = sid || ('sn' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4)), o = { ad: ad, tarih: document.getElementById('sn_tarih').value || '', sinif: document.getElementById('sn_sinif').value || '', yk: +document.getElementById('sn_yk').value, sablon: document.getElementById('sn_tpl').value || '', dersler: ds, created: (old && old.created) || Date.now() };
+    if (old && rowsOf(pid, sid).length && JSON.stringify(dersOf(old).map(function(d) { return d.n; })) !== JSON.stringify(ds.map(function(d) { return d.n; })) && !confirm('Ders/soru sayıları değişti. Yüklenmiş öğrenci cevapları yeni yapıya göre yeniden hesaplanacak. Devam edilsin mi?')) return;
+    fbDb.ref('bursSinav/' + pid + '/' + nid).set(o).then(function() { (S.sn[pid] = S.sn[pid] || {})[nid] = o; var e = document.getElementById('bvSn'); if (e) e.remove(); draw(); }, function() { alert('Sınav kaydedilemedi. Firebase kurallarında bursSinav yoluna yazma izni olduğundan emin olun.'); });
+  };
+  window.bvSnDel = function(pid, sid) {
+    var sn = snById(pid, sid); if (!sn || !canManage()) return; var n = rowsOf(pid, sid).length;
+    if (!confirm('"' + sn.ad + '" sınavı silinsin mi?' + (n ? '\n' + n + ' öğrencinin yüklenmiş cevapları da silinecek.' : '') + '\n(Başvurulara aktarılmış sonuçlar kalır.)')) return;
+    if (n) { var ans = prompt('Onaylamak için SİL yazın (büyük/küçük harf fark etmez):'); if (ans === null) return; if (fold(ans) !== 'sil') { alert('Onay yazısı eşleşmedi, sınav silinmedi.'); return; } }
+    var u = {}; u['bursSinav/' + pid + '/' + sid] = null; u['bursSnc/' + pid + '/' + sid] = null; Promise.resolve(fbDb.ref().update(u)).then(function() { if (S.sn[pid]) delete S.sn[pid][sid]; if (S.sr[pid]) delete S.sr[pid][sid]; draw(); });
+  };
+  // ---- numara ata / şablon / yükleme
+  function assignNos(pid) {
+    var m = S.apps[pid] || {}, ids = Object.keys(m).sort(function(a, b) { return (m[a].ts || 0) - (m[b].ts || 0); }), mx = 1000; ids.forEach(function(k) { var n = parseInt(m[k].no, 10); if (n > mx) mx = n; });
+    var u = {}, c = 0; ids.forEach(function(k) { if (!m[k].no) { mx++; u['bursApp/' + pid + '/' + k + '/no'] = String(mx); m[k].no = String(mx); c++; } });
+    return c ? Promise.resolve(fbDb.ref().update(u)).then(function() { return c; }) : Promise.resolve(0);
+  }
+  window.bvSnSablon = function(pid, sid) {
+    var sn = snById(pid, sid); if (!sn) return; if (typeof XLSX === 'undefined') { alert('Excel aracı yüklenemedi.'); return; }
+    var go = function() {
+      var A = Object.keys(S.apps[pid] || {}).map(function(k) { return Object.assign({ id: k }, S.apps[pid][k]); }).filter(function(a) { return sinifOk(sn, a); }).sort(function(a, b) { return (parseInt(a.no, 10) || 99999) - (parseInt(b.no, 10) || 99999); });
+      if (!A.length) { alert('Bu sınav için başvuru yok.'); return; }
+      var rows = [['Başvuru No', 'Ad Soyad', 'Sınıf', 'Şube', 'Cevaplar']]; A.forEach(function(a) { rows.push([a.no || '', a.ad, a.sinif || '', String(a.sube || '').replace(' ŞUBESİ', ''), '']); });
+      var off = 0, info = [['Cevaplar sütununa öğrencinin işaretlediği tüm cevapları soru sırasıyla BİTİŞİK yazın (örn. ABCDDABC…). Boş bırakılan soru için - (tire) yazın.'], ['Toplam soru: ' + totQ(sn)], ['']]; dersOf(sn).forEach(function(d) { info.push([d.ad + ': ' + (off + 1) + '. - ' + (off + d.n) + '. sorular (' + d.n + ' soru)']); off += +d.n; });
+      var ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = [{ wch: 11 }, { wch: 30 }, { wch: 8 }, { wch: 14 }, { wch: 60 }]; var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Cevaplar'); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(info), 'Açıklama');
+      XLSX.writeFile(wb, 'Cevap-Sablonu - ' + String(sn.ad).replace(/[\\\/:*?"<>|]/g, '') + '.xlsx');
+    };
+    var eksik = Object.keys(S.apps[pid] || {}).some(function(k) { return !S.apps[pid][k].no; });
+    if (eksik && canManage()) assignNos(pid).then(function(c) { if (c) draw(); go(); }); else go();
+  };
+  function matchRow(pid, no, ad) {
+    var m = S.apps[pid] || {}, ks = Object.keys(m), nn = String(no || '').trim(), i;
+    if (nn) for (i = 0; i < ks.length; i++) if (String(m[ks[i]].no || '') === nn) return ks[i];
+    var f = fold(ad); if (f) for (i = 0; i < ks.length; i++) if (fold(m[ks[i]].ad) === f) return ks[i];
+    return '';
+  }
+  function saveRows(pid, sid, list, label) {
+    var ex = ((S.sr[pid] || {})[sid]) || {}, byAid = {}; Object.keys(ex).forEach(function(k) { if (ex[k] && ex[k].aid) byAid[ex[k].aid] = k; });
+    var u = {}, ok = list.filter(function(r) { return r.aid; }).length, now = Date.now().toString(36), i = 0;
+    list.forEach(function(r) { var key = r.aid ? r.aid : 'r' + now + (i++); if (r.aid && byAid[r.aid] && byAid[r.aid] !== r.aid) u['bursSnc/' + pid + '/' + sid + '/' + byAid[r.aid]] = null; u['bursSnc/' + pid + '/' + sid + '/' + key] = { ad: r.ad || '', no: r.no || '', aid: r.aid || '', a: cleanAns(r.a), ts: Date.now() }; });
+    if (!confirm(label + '\n' + list.length + ' öğrenci okundu: ' + ok + ' tanesi başvuranla eşleşti, ' + (list.length - ok) + ' tanesi eşleşmedi (sonradan elle eşleştirebilirsiniz).\n\nYüklensin mi? (Aynı öğrencinin önceki cevapları güncellenir.)')) return;
+    Promise.resolve(fbDb.ref().update(u)).then(function() { var sr = (S.sr[pid] = S.sr[pid] || {}); sr[sid] = sr[sid] || {}; Object.keys(u).forEach(function(p2) { var k = p2.split('/')[3]; if (u[p2] === null) delete sr[sid][k]; else sr[sid][k] = u[p2]; }); draw(); alert('Sonuçlar yüklendi.'); }, function() { alert('Yüklenemedi. Firebase kurallarında bursSnc yoluna yazma izni olduğundan emin olun.'); });
+  }
+  window.bvSnYukle = function(pid, sid) {
+    var sn = snById(pid, sid); if (!sn) return; if (typeof XLSX === 'undefined') { alert('Excel aracı yüklenemedi.'); return; }
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls'; inp.style.display = 'none'; document.body.appendChild(inp);
+    inp.onchange = function() {
+      var f = inp.files && inp.files[0]; inp.remove(); if (!f) return; var rd = new FileReader();
+      rd.onload = function() {
+        try {
+          var wb = XLSX.read(new Uint8Array(rd.result), { type: 'array' }), ws = wb.Sheets[wb.SheetNames[0]], aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }), hr = -1, c = { no: -1, ad: -1, a: -1 };
+          for (var i = 0; i < Math.min(aoa.length, 15) && hr < 0; i++) { var fl = aoa[i].map(fold); if (fl.some(function(x) { return x.indexOf('cevap') > -1; })) { hr = i; c.a = fl.findIndex(function(x) { return x.indexOf('cevap') > -1; }); c.no = fl.findIndex(function(x) { return /^(basvuru)?(no|numara)$|basvurno|ogrencino/.test(x); }); c.ad = fl.findIndex(function(x) { return /adsoyad|adisoyadi|^isim$|^ad$|^adi$|ogrenci$/.test(x); }); } }
+          if (hr < 0) { alert('"Cevaplar" başlıklı sütun bulunamadı. Lütfen indirdiğiniz Excel şablonunu kullanın.'); return; }
+          var list = [], tq = totQ(sn), kisa = 0; for (var r = hr + 1; r < aoa.length; r++) { var row = aoa[r], a = cleanAns(row[c.a]); if (!a.replace(/-/g, '')) continue; var no = c.no > -1 ? String(row[c.no]).trim() : '', ad = c.ad > -1 ? String(row[c.ad]).trim() : ''; if (a.length !== tq) kisa++; list.push({ no: no, ad: ad, a: a, aid: matchRow(pid, no, ad) }); }
+          if (!list.length) { alert('Cevabı yazılmış satır bulunamadı.'); return; }
+          list.forEach(function(x) { if (x.aid && !x.ad) x.ad = S.apps[pid][x.aid].ad; });
+          saveRows(pid, sid, list, '"' + sn.ad + '" — Excel' + (kisa ? '\n⚠ ' + kisa + ' satırın cevap uzunluğu ' + tq + ' soruyla uyuşmuyor (eksik/fazla karakter); o satırlar mevcut haliyle değerlendirilir.' : ''));
+        } catch (e) { alert('Excel okunamadı: ' + e.message); }
+      };
+      rd.readAsArrayBuffer(f);
+    };
+    inp.click();
+  };
+  // ---- optik / TXT (sabit sütun konumları)
+  var TXP_DEF = { no: [1, 6], ad: [7, 30], a: [40, 0] };
+  window.bvSnTxt = function(pid, sid) {
+    var sn = snById(pid, sid); if (!sn) return; var P = Object.assign({}, TXP_DEF, S.txp || {}), n = function(k, i) { return +(P[k] || TXP_DEF[k])[i] || 0; }, inp = 'width:70px;padding:6px;border:1px solid #9db4d6;border-radius:6px;font-size:13px';
+    box('bvTx', '<b style="font-size:16px">📄 Optik / TXT yükle — ' + esc(sn.ad) + '</b><div style="font-size:12.5px;color:#475569;line-height:1.55;margin:6px 0">Optik okuyucunun verdiği TXT dosyasında her satır bir öğrencidir. Alanların satırdaki <b>başlangıç sütununu</b> ve <b>uzunluğunu</b> girin (sütunlar 1\'den başlar). Cevaplar için uzunluk 0 bırakılırsa toplam soru sayısı (<b>' + totQ(sn) + '</b>) alınır. Ayarlar bir sonraki yüklemeler için kaydedilir.</div>' +
+      '<table style="font-size:13px;border-collapse:collapse"><tr><th></th><th style="padding:3px 8px">Başlangıç</th><th style="padding:3px 8px">Uzunluk</th></tr>' +
+      [['no', 'Başvuru / öğrenci no'], ['ad', 'Ad Soyad (isteğe bağlı)'], ['a', 'Cevaplar']].map(function(x) { return '<tr><td style="padding:3px 8px"><b>' + x[1] + '</b></td><td><input id="tx_' + x[0] + '0" type="number" min="1" style="' + inp + '" value="' + n(x[0], 0) + '"></td><td><input id="tx_' + x[0] + '1" type="number" min="0" style="' + inp + '" value="' + n(x[0], 1) + '"></td></tr>'; }).join('') + '</table>' +
+      '<div style="margin:10px 0"><input type="file" id="tx_f" accept=".txt,.dat,.csv,text/plain"></div><div id="tx_pv" style="font-size:12px;color:#334155;background:#f8fafc;border-radius:8px;padding:6px 8px;display:none;white-space:pre-wrap;word-break:break-all"></div>' +
+      '<div style="text-align:right;margin-top:10px">' + B('Oku ve Yükle', 'bvSnTxtGo(\'' + pid + '\',\'' + sid + '\')', '#16a34a') + B('Vazgeç', 'document.getElementById(\'bvTx\').remove()', '#64748b') + '</div>', 600);
+  };
+  window.bvSnTxtGo = function(pid, sid) {
+    var sn = snById(pid, sid), f = document.getElementById('tx_f').files[0]; if (!f) { alert('Önce TXT dosyasını seçin.'); return; }
+    var g = function(i) { return Math.max(0, parseInt(document.getElementById(i).value, 10) || 0); }, P = { no: [g('tx_no0') || 1, g('tx_no1')], ad: [g('tx_ad0') || 1, g('tx_ad1')], a: [g('tx_a0') || 1, g('tx_a1')] }, tq = totQ(sn); if (!P.a[1]) P.a[1] = tq;
+    var rd = new FileReader(); rd.onload = function() {
+      var buf = new Uint8Array(rd.result), txt; try { txt = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { try { txt = new TextDecoder('windows-1254').decode(buf); } catch (e2) { txt = new TextDecoder().decode(buf); } }
+      var cut = function(l, k) { var z = P[k]; return z[1] ? l.substr(z[0] - 1, z[1]).trim() : ''; }, list = [], kisa = 0;
+      txt.split(/\r?\n/).forEach(function(l) { if (!l.trim()) return; var a = cleanAns(l.substr(P.a[0] - 1, P.a[1])); if (!a.replace(/-/g, '')) return; var no = cut(l, 'no'), ad = cut(l, 'ad'); if (a.length !== tq) kisa++; list.push({ no: no.replace(/^0+(?=\d)/, ''), ad: ad, a: a, aid: matchRow(pid, no.replace(/^0+(?=\d)/, ''), ad) }); });
+      var pv = document.getElementById('tx_pv'); if (!list.length) { if (pv) { pv.style.display = 'block'; pv.textContent = 'Hiç öğrenci okunamadı. Konumları kontrol edin. İlk satır: ' + (txt.split(/\r?\n/)[0] || '').slice(0, 120); } return; }
+      list.forEach(function(x) { if (x.aid && !x.ad) x.ad = S.apps[pid][x.aid].ad; });
+      S.txp = { no: P.no, ad: P.ad, a: [P.a[0], +document.getElementById('tx_a1').value || 0] }; fbDb.ref('bursAyar/txtProfil').set(S.txp).catch(function() {});
+      var e = document.getElementById('bvTx'); if (e) e.remove();
+      saveRows(pid, sid, list, '"' + sn.ad + '" — TXT\nÖrnek satır 1: no=' + list[0].no + ' · ' + (list[0].ad || '-') + ' · ' + list[0].a.slice(0, 30) + '…' + (kisa ? '\n⚠ ' + kisa + ' satırın cevap uzunluğu ' + tq + ' soruyla uyuşmuyor.' : ''));
+    }; rd.readAsArrayBuffer(f);
+  };
+  // ---- sonuç / sıralama görünümü
+  window.bvSnGor = function(pid, sid) {
+    var sn = snById(pid, sid); if (!sn) return; var L = rankedRows(sn), mg = canManage(), td = 'padding:5px 7px;border-bottom:1px solid #e2e8f0;white-space:nowrap', th = 'text-align:left;padding:6px 7px;background:#f1f5f9;border-bottom:2px solid #0201E3;font-size:12px;position:sticky;top:0';
+    box('bvSr', '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1;font-size:16px;min-width:200px">👁 ' + esc(sn.ad) + ' — Sıralama (' + L.length + ' öğrenci)</b>' + B('⬇ Excel', 'bvSnXls(\'' + pid + '\',\'' + sid + '\')', '#16a34a') + B('Kapat', 'document.getElementById(\'bvSr\').remove()', '#64748b') + '</div>' +
+      (L.length ? '<div style="overflow:auto;max-height:70vh;margin-top:8px"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr>' + ['Sıra', 'No', 'Ad Soyad', 'Sınıf'].concat(dersOf(sn).map(function(d) { return esc(d.ad) + ' net'; })).concat(['D', 'Y', 'B', 'Net', 'Puan', 'Eşleşme', '']).map(function(c) { return '<th style="' + th + '">' + c + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        L.map(function(x, i) { var a = x.r.aid ? (S.apps[pid] || {})[x.r.aid] : null; return '<tr><td style="' + td + '"><b>' + rankOf(L, x) + '</b></td><td style="' + td + '">' + esc((a && a.no) || x.r.no || '') + '</td><td style="' + td + '"><b>' + esc((a && a.ad) || x.r.ad || '(adsız)') + '</b></td><td style="' + td + '">' + esc((a && a.sinif) || '') + '</td>' + x.s.dersler.map(function(d) { return '<td style="' + td + '">' + f2(d.net) + '</td>'; }).join('') + '<td style="' + td + '">' + x.s.d + '</td><td style="' + td + '">' + x.s.y + '</td><td style="' + td + '">' + x.s.b + '</td><td style="' + td + '"><b>' + f2(x.s.net) + '</b></td><td style="' + td + '"><b>' + f2(x.s.puan) + '</b></td><td style="' + td + '">' + (a ? '<span style="color:#16a34a;font-weight:700">✓</span>' : '<span style="color:#b45309;font-weight:700">yok</span>') + '</td><td style="' + td + '">' + (mg ? B('🗑', 'bvSnRowDel(\'' + pid + '\',\'' + sid + '\',\'' + esc(x.r._k) + '\')', '#dc2626', 'padding:3px 7px') : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div style="padding:20px;text-align:center;color:#64748b">Henüz sonuç yüklenmedi.</div>'), 1100);
+  };
+  window.bvSnRowDel = function(pid, sid, key) { if (!canManage() || !confirm('Bu öğrencinin cevapları silinsin mi?')) return; Promise.resolve(fbDb.ref('bursSnc/' + pid + '/' + sid + '/' + key).remove()).then(function() { if (S.sr[pid] && S.sr[pid][sid]) delete S.sr[pid][sid][key]; bvSnGor(pid, sid); draw(); }); };
+  window.bvSnXls = function(pid, sid) {
+    var sn = snById(pid, sid); if (!sn || typeof XLSX === 'undefined') return; var L = rankedRows(sn); if (!L.length) { alert('Sonuç yok.'); return; }
+    var rows = L.map(function(x) { var a = x.r.aid ? (S.apps[pid] || {})[x.r.aid] : null, o = { 'Sıra': rankOf(L, x), 'Başvuru No': (a && a.no) || x.r.no || '', 'Ad Soyad': (a && a.ad) || x.r.ad || '', 'Sınıf': (a && a.sinif) || '', 'Şube': a ? a.sube : '' }; x.s.dersler.forEach(function(d) { o[d.ad + ' D'] = d.d; o[d.ad + ' Y'] = d.y; o[d.ad + ' Net'] = Math.round(d.net * 100) / 100; }); o['Toplam Net'] = Math.round(x.s.net * 100) / 100; o['Puan'] = x.s.puan; o['Eşleşme'] = a ? 'Başvuran' : 'Eşleşmedi'; return o; });
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Sıralama'); XLSX.writeFile(wb, 'Siralama - ' + String(sn.ad).replace(/[\\\/:*?"<>|]/g, '') + '.xlsx');
+  };
+  window.bvMatch = function(pid, sid, key) {
+    var sel = document.getElementById('bvM_' + sid + '_' + key), aid = sel && sel.value; if (!aid) { alert('Başvuran seçin.'); return; } var row = ((S.sr[pid] || {})[sid] || {})[key]; if (!row) return;
+    var ex = ((S.sr[pid] || {})[sid] || {})[aid]; if (ex && !confirm('Bu başvuranın zaten bir sonucu var; üzerine yazılsın mı?')) return; var a = S.apps[pid][aid], nr = { ad: row.ad || a.ad, no: row.no || a.no || '', aid: aid, a: row.a, ts: Date.now() }, u = {}; u['bursSnc/' + pid + '/' + sid + '/' + aid] = nr; if (key !== aid) u['bursSnc/' + pid + '/' + sid + '/' + key] = null;
+    Promise.resolve(fbDb.ref().update(u)).then(function() { S.sr[pid][sid][aid] = nr; if (key !== aid) delete S.sr[pid][sid][key]; draw(); }, function() { alert('Kaydedilemedi.'); });
+  };
+  // sonuçları hesapla (başvurulara yazılacak kayıtlar)
+  function hesap(p) {
+    var out = {}, PID = p.id || Object.keys(S.pages).filter(function(k) { return S.pages[k] === p; })[0];
+    snOf(PID).forEach(function(sn) {
+      var L = rankedRows(sn), tarih = sn.tarih || '';
+      L.forEach(function(x) {
+        var a = x.r.aid ? (S.apps[PID] || {})[x.r.aid] : null; if (!a || out[x.r.aid]) return; var sv = L.filter(function(y) { var b = y.r.aid ? (S.apps[PID] || {})[y.r.aid] : null; return b && b.sinif === a.sinif; });
+        out[x.r.aid] = { sinav: sn.ad, tarih: tarih, puan: x.s.puan, net: Math.round(x.s.net * 100) / 100, d: x.s.d, y: x.s.y, b: x.s.b, dersler: x.s.dersler.map(function(d) { return { ad: d.ad, d: d.d, y: d.y, b: d.b, net: Math.round(d.net * 100) / 100 }; }), sira: rankOf(L, x), katilim: L.length, svSira: rankOf(sv, x), svKatilim: sv.length, ts: Date.now() };
+      });
+    });
+    return out;
+  }
   window.bvNoAta = function(pid) {
     if (!canManage()) { alert('Başvuru numaralarını ana yönetici atar.'); return; } var m = S.apps[pid] || {}, ids = Object.keys(m).sort(function(a, b) { return (m[a].ts || 0) - (m[b].ts || 0); }), mx = 1000; ids.forEach(function(k) { var n = parseInt(m[k].no, 10); if (n > mx) mx = n; });
     var u = {}, c = 0; ids.forEach(function(k) { if (!m[k].no) { mx++; u['bursApp/' + pid + '/' + k + '/no'] = String(mx); m[k].no = String(mx); c++; } }); if (!c) { alert('Tüm başvurulara zaten numara verilmiş.'); return; }
     Promise.resolve(fbDb.ref().update(u)).then(function() { draw(); alert(c + ' başvuruya numara verildi (1001\'den başlar). Optik formlara/öğrenci giriş belgesine bu numarayı yazabilirsiniz; sonuç yüklerken numara ile eşleşir.'); });
   };
-  window.bvMatch = function(sid, key) {
-    var O = OL(), sel = document.getElementById('bvM_' + sid + '_' + key), aid = sel && sel.value; if (!aid) { alert('Başvuran seçin.'); return; } var res = JSON.parse(JSON.stringify(O.sonuc[sid] || {})), row = res[key]; if (!row) return; var nk = 'b_' + aid;
-    if (res[nk] && !confirm('Bu öğrencinin zaten bir sonucu var; üzerine yazılsın mı?')) return; row.ogr = nk; row.id = nk; var a = window.bvAppById(nk); if (a) { row.ad = row.ad || a.ad; row.no = row.no || a.no; } res[nk] = row; delete res[key];
-    Promise.resolve(fbDb.ref('olcSonuc/' + sid).set(res)).then(function() { O.sonuc[sid] = res; draw(); }, function() { alert('Kaydedilemedi.'); });
-  };
-  // sonuçları hesapla ve başvurulara yaz
-  function hesap(p) {
-    var O = OL(), out = {}; if (!O || !O.stats) return out; var PID = p.id || Object.keys(S.pages).filter(function(k) { return S.pages[k] === p; })[0];
-    linked(p).forEach(function(sid) {
-      var sn = O.sinav[sid], rs = O.sonuc && O.sonuc[sid] ? Object.keys(O.sonuc[sid]).map(function(k) { return O.sonuc[sid][k]; }) : [], hp = !!(sn.hesap && +sn.hesap.tavan > 0);
-      var L = rs.map(function(r) { return { r: r, s: O.stats(sn, r) }; }); L.forEach(function(x) { x.m = hp && x.s.puan != null ? x.s.puan : x.s.net; }); L.sort(function(a, b) { return b.m - a.m || b.s.net - a.s.net; });
-      var rank = function(arr, x) { var i = 0; while (i < arr.length && arr[i].m > x.m + 1e-9) i++; return i + 1; };
-      L.forEach(function(x) {
-        if (!/^b_/.test(x.r.ogr || '')) return; var a = window.bvAppById(x.r.ogr); if (!a || a.pid !== PID || out[a.id]) return; var sv = L.filter(function(y) { var b = /^b_/.test(y.r.ogr || '') ? window.bvAppById(y.r.ogr) : null; return b && b.sinif === a.sinif; });
-        out[a.id] = { sinav: sn.ad, tarih: sn.tarih || '', puan: x.s.puan != null ? Math.round(x.s.puan * 100) / 100 : null, net: Math.round(x.s.net * 100) / 100, d: x.s.d, y: x.s.y, b: x.s.b, dersler: x.s.dersler.map(function(d) { return { ad: d.ad, d: d.d, y: d.y, b: d.b, net: Math.round(d.net * 100) / 100 }; }), sira: rank(L, x), katilim: L.length, svSira: rank(sv, x), svKatilim: sv.length, ts: Date.now() };
-      });
-    });
-    return out;
-  }
   window.bvAktar = function(pid) {
-    var p = S.pages[pid]; if (!p) return; var r = hesap(p), ks = Object.keys(r); if (!linked(p).length) { alert('Önce bir sınav bağlayın.'); return; }
+    var p = S.pages[pid]; if (!p) return; var r = hesap(p), ks = Object.keys(r); if (!snOf(pid).length) { alert('Önce Sınav Sonuçları sayfasında bir sınav oluşturun.'); return; }
     if (!ks.length) { alert('Başvuranlarla eşleşmiş sonuç bulunamadı. Sonuç yükledikten ve eşleştirdikten sonra tekrar deneyin.'); return; }
     var u = {}; ks.forEach(function(k) { u['bursApp/' + pid + '/' + k + '/sonuc'] = r[k]; if (S.apps[pid][k]) S.apps[pid][k].sonuc = r[k]; });
     Promise.resolve(fbDb.ref().update(u)).then(function() { draw(); var kal = appsOf(pid).filter(function(a) { return !r[a.id]; }).length; alert(ks.length + ' başvurana sınav sonucu aktarıldı.' + (kal ? '\n' + kal + ' başvuranın sonucu yok (sınava girmemiş ya da eşleşmemiş).' : '') + (p.sonucAcik ? '\n\nSonuçlar şu an yayında; yayındaki sonuçları güncellemek için "Sonuçları yayınla"ya yeniden basın.' : '')); }, function() { alert('Aktarılamadı (yetki/bağlantı).'); });
   };
   window.bvYayin = function(pid, on) {
     if (!canManage()) return; var p = S.pages[pid]; if (!p) return;
-    if (!on) { if (!confirm('Sonuçlar yayından kaldırılsın mı? Öğrenciler sonuç sayfasında sonuçları göremez.')) return; var u0 = {}; u0['bursSonuc/' + pid] = null; u0['bursPages/' + pid + '/sonucAcik'] = false; Promise.resolve(fbDb.ref().update(u0)).then(function() { p.sonucAcik = false; draw(); }); return; }
+    if (!on) { if (!confirm('Sonuçlar yayından kaldırılsın mı? Öğrenciler sonuç sayfasında sonuçları göremez.')) return; Promise.resolve(fbDb.ref('bursSonuc/' + pid).once('value')).then(function(s) { var u0 = {}, v = s.val() || {}; Object.keys(v).forEach(function(k) { if (k.indexOf('g_') !== 0) u0['bursSonuc/' + pid + '/' + k] = null; }); u0['bursPages/' + pid + '/sonucAcik'] = false; return fbDb.ref().update(u0); }).then(function() { p.sonucAcik = false; draw(); }); return; }
     var r = hesap(p), ks = Object.keys(r); if (!ks.length) { alert('Yayınlanacak sonuç yok. Önce sonuçları yükleyip "Sonuçları başvurulara aktar"ın.'); return; }
     if (!confirm(ks.length + ' öğrencinin sonucu yayınlanacak. Öğrenciler T.C. kimlik numarası ve doğum tarihi ile sonuçlarına bakabilecek.\n\nDevam edilsin mi?')) return;
     var jobs = ks.map(function(k) { var a = S.apps[pid][k]; return sha(a.tc + '|' + a.dogum + '|' + pid).then(function(h) { var o = JSON.parse(JSON.stringify(r[k])); o.ad = a.ad; o.sinif = a.sinif; o.sube = String(a.sube || '').replace(' ŞUBESİ', ''); o.okul = a.okul; delete o.ts; return [h, o, k]; }); });
@@ -27766,15 +28023,168 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   };
   window.bvTplSSave = function() { var v = document.getElementById('bvTt').value.trim(); if (!v) { alert('Mesaj boş olamaz.'); return; } fbDb.ref('bursAyar/sonucSablon').set(v).then(function() { S.tplS = v; var e = document.getElementById('bvT'); if (e) e.remove(); alert('Sonuç mesajı şablonu kaydedildi.'); }, function() { alert('Kaydedilemedi.'); }); };
 
+  // ===================== v397: SINAV GİRİŞ BELGELERİ (yönetici)
+  //   bursAyar/giris/<sayfa> = {ad,tarih,saat,yer:{şube:adres},notlar,karma,derslikler:[{id,ad,sube,kap,kol,sev}],plan:{başvuruId:{d,s}}}
+  var GR_NOT = '• Sınava, T.C. kimlik numaranızın yazılı olduğu kimlik belgesiyle (nüfus cüzdanı / kimlik kartı) gelin.\n• Bu belgenin çıktısını yanınızda getirin.\n• Sınav başlamadan en az 30 dakika önce sınav yerinde hazır bulunun.\n• Kurşun kalem, silgi ve kalemtraş getirin; cep telefonu ve hesap makinesi getirmeyin.\n• Sınav sırasında belgede yazılı derslik ve sıra numaranızda oturun.';
+  function grDefMsg() { return 'Sayın {{VELI}}, {{OGRENCI}} adlı öğrencimizin {{SINAV}} sınav giriş belgesi hazırlanmıştır. Aşağıdaki bağlantıya girip T.C. kimlik numarası, doğum tarihi ve ad soyad bilgilerini yazarak belgeyi indirebilir, çıktısını sınav günü yanınızda getirebilirsiniz:\n{{LINK}}\nBKM Akademi'; }
+  function arrOf2(x) { return !x ? [] : Array.isArray(x) ? x.filter(Boolean) : Object.keys(x).map(function(k) { return x[k]; }).filter(Boolean); }
+  function grOf(pid) {
+    var g = S.gr[pid] || {}, p = S.pages[pid] || {};
+    return { ad: g.ad || p.ad || '', tarih: g.tarih || '', saat: g.saat || '', yer: g.yer || {}, notlar: g.notlar != null ? g.notlar : GR_NOT, karma: g.karma !== false, plan: g.plan || {},
+      derslikler: arrOf2(g.derslikler).map(function(r) { return { id: r.id, ad: r.ad || '', sube: r.sube || BR[0], kap: +r.kap || 0, kol: +r.kol || 4, sev: arrOf2(r.sev) }; }) };
+  }
+  function grApps(pid) { var m = S.apps[pid] || {}; return Object.keys(m).map(function(k) { return Object.assign({ id: k, pid: pid }, m[k]); }).sort(function(a, b) { return (parseInt(a.no, 10) || 99999) - (parseInt(b.no, 10) || 99999) || String(a.ad).localeCompare(String(b.ad), 'tr'); }); }
+  function grPlan(pid, keep) {
+    var g = grOf(pid), apps = grApps(pid), plan = {}, used = {}, byId = {}; g.derslikler.forEach(function(r) { byId[r.id] = r; used[r.id] = {}; });
+    if (keep) Object.keys(g.plan).forEach(function(aid) { var e = g.plan[aid], r = byId[e && e.d]; if (r && S.apps[pid] && S.apps[pid][aid] && e.s >= 1 && e.s <= r.kap && !used[r.id][e.s]) { plan[aid] = { d: e.d, s: +e.s }; used[r.id][e.s] = 1; } });
+    var bySube = {}; apps.forEach(function(a) { if (!plan[a.id]) (bySube[a.sube] = bySube[a.sube] || []).push(a); });
+    Object.keys(bySube).forEach(function(sb) {
+      g.derslikler.filter(function(r) { return r.sube === sb; }).forEach(function(r) {
+        var free = []; for (var i = 1; i <= r.kap; i++) if (!used[r.id][i]) free.push(i); if (!free.length) return;
+        var cand = bySube[sb].filter(function(a) { return !plan[a.id] && r.sev.indexOf(a.sinif) > -1; }), take = [];
+        if (g.karma && r.sev.length > 1) { var gr = {}; r.sev.forEach(function(l) { gr[l] = cand.filter(function(a) { return a.sinif === l; }); }); var more = true; while (take.length < free.length && more) { more = false; r.sev.forEach(function(l) { if (gr[l].length && take.length < free.length) { take.push(gr[l].shift()); more = true; } }); } }
+        else take = cand.sort(function(a, b) { return SEVS.indexOf(a.sinif) - SEVS.indexOf(b.sinif); }).slice(0, free.length);
+        take.forEach(function(a, i) { plan[a.id] = { d: r.id, s: free[i] }; used[r.id][free[i]] = 1; });
+      });
+    });
+    return { plan: plan, left: apps.filter(function(a) { return !plan[a.id]; }) };
+  }
+  function grSave(pid, patch) { var u = {}; Object.keys(patch).forEach(function(k) { u['bursAyar/giris/' + pid + '/' + k] = patch[k]; }); return Promise.resolve(fbDb.ref().update(u)).then(function() { S.gr[pid] = Object.assign({}, S.gr[pid] || {}, patch); }); }
+  function grView(p) {
+    var pid = p.id, g = grOf(pid), mg = canManage(), apps = grApps(pid), placed = apps.filter(function(a) { return g.plan[a.id] && g.derslikler.some(function(r) { return r.id === g.plan[a.id].d; }); }), left = apps.length - placed.length;
+    var h = '<div style="font-size:12.5px;color:#475569;line-height:1.6;background:#f8fafc;border-radius:10px;padding:8px 10px;margin-bottom:10px">Akış: <b>1)</b> Sınav bilgilerini ve derslikleri girin (hangi sınıflar hangi derslikte, kaç sıra) → <b>2)</b> Otomatik yerleştirin, gerekirse elle düzeltin → <b>3)</b> Belgeleri <b>yayınlayın</b> → <b>4)</b> Bağlantıyı veliye gönderin; öğrenci T.C. kimlik numarasıyla (doğum tarihi ve adı da istenir) belgesini indirir.</div>';
+    h += '<div style="border:1px solid #d6e1f0;border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fafcff"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b style="flex:1;font-size:15px;min-width:200px">⚙ 1) Sınav bilgileri ve derslikler</b>' + (mg ? B('✏ Düzenle', 'bvGrSet(\'' + pid + '\')', '#0201E3') : '') + '</div>' +
+      '<div style="font-size:12.5px;margin-top:6px;line-height:1.7">' + (g.tarih ? '<b>' + esc(fdate(g.tarih)) + '</b>' + (g.saat ? ' · ' + esc(g.saat) : '') : '<span style="color:#b45309">Sınav tarihi girilmedi</span>') + ' · Belge başlığı: <b>' + esc(g.ad) + '</b><br>' +
+      (g.derslikler.length ? g.derslikler.map(function(r) { return '<span style="display:inline-block;background:#eef2ff;border-radius:8px;padding:2px 8px;margin:2px 4px 2px 0"><b>' + esc(r.ad) + '</b> · ' + esc(r.sube.replace(' ŞUBESİ', '')) + ' · ' + r.kap + ' sıra · ' + r.sev.map(function(x) { return x + '.'; }).join('+') + ' sınıf</span>'; }).join('') : '<span style="color:#b45309">Henüz derslik tanımlanmadı. ✏ Düzenle ile ekleyin.</span>') + '</div></div>';
+    h += '<div style="border:1px solid #d6e1f0;border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fafcff"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b style="flex:1;font-size:15px;min-width:200px">🪑 2) Oturma düzeni <span style="font-weight:500;font-size:12px;color:#64748b">· ' + placed.length + ' / ' + apps.length + ' öğrenci yerleşti' + (left ? ' · <b style="color:#b45309">' + left + ' yerleşmedi</b>' : '') + '</span></b>' +
+      (mg ? B('🪄 Otomatik yerleştir (baştan)', 'bvGrAuto(\'' + pid + '\',0)', '#16a34a') + B('➕ Yerleşmeyenleri ekle', 'bvGrAuto(\'' + pid + '\',1)', '#0f766e') : '') + B('🖨 Derslik listeleri', 'bvGrLists(\'' + pid + '\')', '#64748b') + '</div>';
+    if (!g.derslikler.length) h += '<div style="padding:10px;color:#64748b">Önce derslikleri tanımlayın.</div>';
+    g.derslikler.forEach(function(r) {
+      var occ = {}; placed.forEach(function(a) { if (g.plan[a.id].d === r.id) occ[g.plan[a.id].s] = a; }); var cnt = Object.keys(occ).length, cells = '';
+      for (var i = 1; i <= r.kap; i++) { var a = occ[i]; cells += '<div title="' + (a ? esc(a.ad) : 'boş') + '" style="border:1px solid ' + (a ? '#0201E3' : '#cbd5e1') + ';border-radius:6px;padding:3px 4px;min-height:38px;background:' + (a ? '#eef2ff' : '#f8fafc') + ';font-size:10.5px;line-height:1.25;overflow:hidden"><b style="color:#64748b">' + i + '</b>' + (a ? ' <span style="background:#FF7F00;color:#fff;border-radius:8px;padding:0 4px;font-size:9.5px">' + esc(a.sinif) + '</span><div style="word-break:break-word">' + esc(a.ad) + '</div>' : '') + '</div>'; }
+      h += '<div style="margin-top:8px"><div style="font-weight:700;font-size:13px">Derslik ' + esc(r.ad) + ' <span style="font-weight:500;color:#64748b">· ' + esc(r.sube.replace(' ŞUBESİ', '')) + ' · ' + cnt + '/' + r.kap + ' dolu</span></div><div style="display:grid;grid-template-columns:repeat(' + Math.max(1, r.kol) + ',minmax(90px,1fr));gap:4px;margin-top:4px">' + cells + '</div></div>';
+    });
+    if (apps.length && g.derslikler.length) {
+      h += '<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;font-size:13px">Öğrenci listesi ve elle düzeltme (' + apps.length + ')</summary><div style="overflow:auto;max-height:420px;margin-top:6px"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr>' + ['Başv. No', 'Ad Soyad', 'Sınıf', 'Şube', 'Derslik', 'Sıra'].map(function(c) { return '<th style="text-align:left;padding:5px 7px;background:#f1f5f9;border-bottom:2px solid #0201E3;position:sticky;top:0">' + c + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        apps.map(function(a) { var e = g.plan[a.id], rooms = g.derslikler.filter(function(r) { return r.sube === a.sube; });
+          return '<tr><td style="padding:4px 7px;border-bottom:1px solid #e2e8f0">' + esc(a.no || '') + '</td><td style="padding:4px 7px;border-bottom:1px solid #e2e8f0"><b>' + esc(a.ad) + '</b></td><td style="padding:4px 7px;border-bottom:1px solid #e2e8f0">' + esc(a.sinif) + '</td><td style="padding:4px 7px;border-bottom:1px solid #e2e8f0">' + esc(a.sube.replace(' ŞUBESİ', '')) + '</td>' +
+            '<td style="padding:4px 7px;border-bottom:1px solid #e2e8f0"><select id="grd_' + a.id + '" onchange="bvGrAsg(\'' + pid + '\',\'' + a.id + '\')" style="padding:3px;border:1px solid #cbd5e1;border-radius:6px"' + (mg ? '' : ' disabled') + '><option value="">— yok —</option>' + rooms.map(function(r) { return '<option value="' + r.id + '"' + (e && e.d === r.id ? ' selected' : '') + '>' + esc(r.ad) + '</option>'; }).join('') + '</select></td>' +
+            '<td style="padding:4px 7px;border-bottom:1px solid #e2e8f0"><input id="grs_' + a.id + '" type="number" min="1" value="' + (e ? e.s : '') + '" onchange="bvGrAsg(\'' + pid + '\',\'' + a.id + '\')" style="width:64px;padding:3px;border:1px solid #cbd5e1;border-radius:6px"' + (mg ? '' : ' disabled') + '></td></tr>'; }).join('') + '</tbody></table></div></details>';
+    }
+    h += '</div>';
+    var bekle = placed.filter(function(a) { return !(a.msg3 && a.msg3.durum === 'gonderildi') && phone10(a.velTel); }).length;
+    h += '<div style="padding:10px;background:#eef2ff;border-radius:12px"><div style="font-weight:700;margin-bottom:6px">📢 3) Yayın <span style="color:#64748b;font-weight:500;font-size:12px">· ' + (p.girisAcik ? '<b style="color:#16a34a">belgeler yayında</b>' : 'yayında değil') + '</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
+      B('👁 Örnek belge', 'bvGrPrev(\'' + pid + '\')', '#64748b') + B('🖨 Tüm belgeler (yazdır/PDF)', 'bvGrAll(\'' + pid + '\')', '#64748b') + (mg ? (p.girisAcik ? B('⏹ Yayından kaldır', 'bvGrYayin(\'' + pid + '\',0)', '#dc2626') + B('🔄 Yayını güncelle', 'bvGrYayin(\'' + pid + '\',1)', '#16a34a') : B('📢 Giriş belgelerini yayınla', 'bvGrYayin(\'' + pid + '\',1)', '#16a34a')) : '') + B('🔗 Link / karekod', 'bvGrQr(\'' + pid + '\')', '#7c3aed') +
+      B('💬 Sıradaki mesaj (' + bekle + ')', 'bvGrNext(\'' + pid + '\')', '#0f766e') + B('📨 Mesaj kuyruğuna ekle', 'bvGrQueue(\'' + pid + '\')', '#0f766e') + B('✉ Mesaj şablonu', 'bvGrTpl()', '#0f766e') + '</div></div>';
+    return h;
+  }
+  // ---- ayarlar penceresi
+  function grRoomRow(r, sevAllow) {
+    var st = 'padding:5px;border:1px solid #9db4d6;border-radius:6px;font-size:13px;box-sizing:border-box';
+    return '<div class="gr_r" data-id="' + esc(r.id || '') + '" style="border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;margin-bottom:6px;background:#fafcff"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input class="gr_rad" style="' + st + ';width:90px" placeholder="Derslik" value="' + esc(r.ad || '') + '"><select class="gr_rsb" style="' + st + '">' + BR.map(function(b) { return '<option' + (r.sube === b ? ' selected' : '') + '>' + b + '</option>'; }).join('') + '</select>' +
+      '<label style="font-size:12px">Sıra sayısı <input class="gr_rkp" type="number" min="1" max="200" style="' + st + ';width:62px" value="' + (r.kap || '') + '"></label><label style="font-size:12px">Yan yana <input class="gr_rkl" type="number" min="1" max="12" style="' + st + ';width:52px" value="' + (r.kol || 4) + '"> sıra</label><button type="button" onclick="this.closest(\'.gr_r\').remove()" style="border:0;background:#fee2e2;color:#b91c1c;border-radius:6px;padding:4px 8px;cursor:pointer;margin-left:auto">✕</button></div>' +
+      '<div style="margin-top:4px;font-size:12.5px"><b>Bu derslikte sınava girecek sınıflar:</b> ' + sevAllow.map(function(s2) { return '<label style="margin-right:8px;cursor:pointer"><input type="checkbox" class="gr_rsv" value="' + s2 + '"' + (arrOf2(r.sev).indexOf(s2) > -1 ? ' checked' : '') + '> ' + s2 + '.</label>'; }).join('') + '</div></div>';
+  }
+  window.bvGrSet = function(pid) {
+    if (!canManage()) return; var g = grOf(pid), p = S.pages[pid], sevAllow = fcfg(p).sev, inp = 'width:100%;box-sizing:border-box;padding:8px;border:1px solid #9db4d6;border-radius:8px;font-size:14px;margin:3px 0 8px';
+    box('bvGs', '<b style="font-size:16px">⚙ Sınav bilgileri ve derslikler</b><div style="margin-top:8px"><label><b>Belgede görünecek sınav adı</b></label><input id="gr_ad" style="' + inp + '" value="' + esc(g.ad) + '">' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:150px"><label><b>Sınav tarihi *</b></label><input id="gr_tarih" type="date" style="' + inp + '" value="' + esc(g.tarih) + '"></div><div style="flex:1;min-width:200px"><label><b>Saat / hazır bulunma</b></label><input id="gr_saat" style="' + inp + '" value="' + esc(g.saat) + '" placeholder="Örn. 10:00 (09:30\'da hazır bulunun)"></div></div>' +
+      BR.map(function(b, i) { return '<label><b>' + esc(b) + ' — sınav yeri / adres</b></label><input id="gr_y' + i + '" style="' + inp + '" value="' + esc(g.yer[b] || '') + '" placeholder="Örn. BKM Akademi Çarşı Şubesi, … Mah. … Sok. No: …">'; }).join('') +
+      '<label><b>Belgede görünecek önemli bilgiler</b></label><textarea id="gr_not" rows="5" style="' + inp + '">' + esc(g.notlar) + '</textarea>' +
+      '<b>Derslikler</b><div style="font-size:11.5px;color:#64748b;margin:2px 0 6px">Birden fazla sınıfı aynı dersliğe işaretleyebilirsiniz (örn. 5. ve 6. sınıflar birlikte). Sıralar 1\'den başlayarak numaralanır; "yan yana" sayısı yalnızca ekrandaki oturma düzeni görünümünü belirler.</div><div id="gr_rooms">' + g.derslikler.map(function(r) { return grRoomRow(r, sevAllow); }).join('') + '</div>' + B('＋ Derslik ekle', 'bvGrAddRoom(\'' + pid + '\')', '#0f766e') +
+      '<label style="display:block;margin-top:10px;cursor:pointer"><input type="checkbox" id="gr_karma"' + (g.karma ? ' checked' : '') + '> Aynı dersliğe birden fazla sınıf düşünce sınıflar karışık otursun (yan yana aynı sınıf olmasın)</label></div>' +
+      '<div style="text-align:right;margin-top:10px">' + B('Kaydet', 'bvGrSetSave(\'' + pid + '\')', '#16a34a') + B('Vazgeç', 'document.getElementById(\'bvGs\').remove()', '#64748b') + '</div>', 760);
+  };
+  window.bvGrAddRoom = function(pid) { var h = document.getElementById('gr_rooms'); if (h) h.insertAdjacentHTML('beforeend', grRoomRow({ ad: '', sube: BR[0], kap: 20, kol: 4, sev: [] }, fcfg(S.pages[pid]).sev)); };
+  window.bvGrSetSave = function(pid) {
+    var tarih = document.getElementById('gr_tarih').value; if (!tarih) { alert('Sınav tarihi zorunludur.'); return; } if (!ready()) { alert('Bulut bağlantısı yok.'); return; }
+    var rooms = [], bad = '', seen = {}; [].slice.call(document.querySelectorAll('#gr_rooms .gr_r')).forEach(function(r, i) { var ad = r.querySelector('.gr_rad').value.trim(), kap = +r.querySelector('.gr_rkp').value || 0, sev = [].slice.call(r.querySelectorAll('.gr_rsv:checked')).map(function(e) { return e.value; }); if (!ad && !kap && !sev.length) return; if (!ad || kap < 1) bad = bad || 'Her dersliğin adı ve sıra sayısı olmalıdır.'; else if (!sev.length) bad = bad || '"' + ad + '" dersliği için en az bir sınıf seçin.'; var sb = r.querySelector('.gr_rsb').value; if (seen[sb + '|' + ad]) bad = bad || '"' + ad + '" derslik adı aynı şubede iki kez kullanılmış.'; seen[sb + '|' + ad] = 1; rooms.push({ id: r.getAttribute('data-id') || ('d' + Date.now().toString(36) + i), ad: ad, sube: sb, kap: kap, kol: +r.querySelector('.gr_rkl').value || 4, sev: sev }); });
+    if (bad) { alert(bad); return; } var old = grOf(pid), ids = {}; rooms.forEach(function(r) { ids[r.id] = r; }); var plan = {}; Object.keys(old.plan).forEach(function(aid) { var e = old.plan[aid]; if (ids[e.d] && e.s <= ids[e.d].kap) plan[aid] = e; });
+    var yer = {}; BR.forEach(function(b, i) { yer[b] = document.getElementById('gr_y' + i).value.trim(); });
+    grSave(pid, { ad: document.getElementById('gr_ad').value.trim(), tarih: tarih, saat: document.getElementById('gr_saat').value.trim(), yer: yer, notlar: document.getElementById('gr_not').value.trim(), karma: document.getElementById('gr_karma').checked, derslikler: rooms, plan: plan }).then(function() { var e = document.getElementById('bvGs'); if (e) e.remove(); draw(); }, function() { alert('Kaydedilemedi. Firebase kurallarında bursAyar yoluna yazma izni olduğundan emin olun.'); });
+  };
+  // ---- yerleştirme
+  window.bvGrAuto = function(pid, keep) {
+    if (!canManage()) return; var g = grOf(pid); if (!g.derslikler.length) { alert('Önce derslikleri tanımlayın.'); return; } if (!grApps(pid).length) { alert('Bu sayfada başvuru yok.'); return; }
+    if (!keep && Object.keys(g.plan).length && !confirm('Mevcut oturma düzeni silinip tüm öğrenciler baştan yerleştirilecek (elle yaptığınız değişiklikler kaybolur). Devam edilsin mi?')) return;
+    var r = grPlan(pid, !!keep); grSave(pid, { plan: r.plan }).then(function() { draw(); if (r.left.length) alert(r.left.length + ' öğrenci yerleştirilemedi (sınıfı hiçbir dersliğe atanmamış ya da kapasite dolu):\n' + r.left.slice(0, 15).map(function(a) { return '• ' + a.ad + ' (' + a.sinif + '. sınıf, ' + a.sube.replace(' ŞUBESİ', '') + ')'; }).join('\n') + (r.left.length > 15 ? '\n…' : '') + '\n\nDerslik/kapasite ekleyip "Yerleşmeyenleri ekle"ye basın.'); }, function() { alert('Kaydedilemedi.'); });
+  };
+  window.bvGrAsg = function(pid, aid) {
+    if (!canManage()) return; var g = grOf(pid), d = document.getElementById('grd_' + aid).value, s = parseInt(document.getElementById('grs_' + aid).value, 10), plan = Object.assign({}, g.plan);
+    if (!d) { delete plan[aid]; } else { var r = g.derslikler.filter(function(x) { return x.id === d; })[0]; if (!s) { var used = {}; Object.keys(plan).forEach(function(k) { if (k !== aid && plan[k].d === d) used[plan[k].s] = 1; }); for (var i = 1; i <= r.kap && !s; i++) if (!used[i]) s = i; } if (!s || s < 1 || s > r.kap) { alert('Sıra numarası 1 ile ' + r.kap + ' arasında olmalıdır.'); draw(); return; }
+      var clash = Object.keys(plan).filter(function(k) { return k !== aid && plan[k].d === d && plan[k].s === s; })[0]; if (clash) { alert('Bu sıra dolu (' + (S.apps[pid][clash] || {}).ad + '). Boş bir sıra seçin.'); draw(); return; } plan[aid] = { d: d, s: s }; }
+    grSave(pid, { plan: plan }).then(function() { draw(); });
+  };
+  // ---- belge kayıtları, önizleme, toplu çıktı
+  function grRec(pid, a) {
+    var g = grOf(pid), e = g.plan[a.id], r = e && g.derslikler.filter(function(x) { return x.id === e.d; })[0]; if (!r) return null;
+    return { ad: a.ad, no: a.no || '', tc: maskTc(a.tc), dogum: a.dogum, sinif: a.sinif, sube: a.sube, sinav: g.ad || (S.pages[pid] || {}).ad, tarih: g.tarih, saat: g.saat, yer: g.yer[a.sube] || '', derslik: r.ad, sira: e.s, notlar: g.notlar };
+  }
+  window.bvGrPrev = function(pid) {
+    var a = grApps(pid).filter(function(x) { return grRec(pid, x); })[0]; if (!a) { alert('Önce öğrencileri yerleştirin; örnek belge yerleşmiş ilk öğrenciden hazırlanır.'); return; }
+    box('bvGp', '<div style="overflow:auto">' + grDoc(grRec(pid, a)) + '</div><div style="text-align:right;margin-top:8px">' + B('Kapat', 'document.getElementById(\'bvGp\').remove()', '#64748b') + '</div>', 780);
+  };
+  function printWin(title, body) {
+    var w = window.open('', '_blank'); if (!w) { alert('Açılır pencere engellendi.'); return; }
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>body{margin:0;font-family:system-ui,Arial,sans-serif}.pg{padding:18px;page-break-after:always}.pg:last-child{page-break-after:auto}.bar{position:sticky;top:0;background:#14213D;color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center}.bar button{padding:6px 14px;border:0;border-radius:8px;background:#FF7F00;color:#fff;font-weight:700;cursor:pointer}@media print{.bar{display:none}}table{border-collapse:collapse}</style></head><body><div class="bar"><b style="flex:1">' + esc(title) + '</b><button onclick="window.print()">🖨 Yazdır / PDF olarak kaydet</button></div>' + body + '</body></html>'); w.document.close();
+  }
+  window.bvGrAll = function(pid) {
+    var L = grApps(pid).map(function(a) { return grRec(pid, a); }).filter(Boolean); if (!L.length) { alert('Yerleşmiş öğrenci yok.'); return; }
+    L.sort(function(a, b) { return String(a.derslik).localeCompare(String(b.derslik), 'tr', { numeric: true }) || a.sira - b.sira; }); printWin('Sınav Giriş Belgeleri (' + L.length + ')', L.map(function(r) { return '<div class="pg">' + grDoc(r) + '</div>'; }).join(''));
+  };
+  window.bvGrLists = function(pid) {
+    var g = grOf(pid), apps = grApps(pid); if (!g.derslikler.length) { alert('Derslik tanımlı değil.'); return; }
+    printWin('Derslik Yoklama Listeleri', g.derslikler.map(function(r) {
+      var L = apps.filter(function(a) { return g.plan[a.id] && g.plan[a.id].d === r.id; }).sort(function(a, b) { return g.plan[a.id].s - g.plan[b.id].s; });
+      return '<div class="pg"><h2 style="margin:0 0 4px">' + esc(g.ad) + '</h2><div style="margin-bottom:10px;color:#334155"><b>Derslik: ' + esc(r.ad) + '</b> · ' + esc(r.sube) + ' · ' + esc(fdate(g.tarih)) + ' ' + esc(g.saat) + ' · ' + L.length + ' öğrenci</div><table style="width:100%;font-size:13px"><tr>' + ['Sıra', 'Başv. No', 'Ad Soyad', 'Sınıf', 'İmza'].map(function(c) { return '<th style="border:1px solid #475569;padding:6px;background:#f1f5f9;text-align:left">' + c + '</th>'; }).join('') + '</tr>' +
+        L.map(function(a) { return '<tr><td style="border:1px solid #475569;padding:6px">' + g.plan[a.id].s + '</td><td style="border:1px solid #475569;padding:6px">' + esc(a.no || '') + '</td><td style="border:1px solid #475569;padding:6px"><b>' + esc(a.ad) + '</b></td><td style="border:1px solid #475569;padding:6px">' + esc(a.sinif) + '</td><td style="border:1px solid #475569;padding:6px;width:28%"></td></tr>'; }).join('') + '</table></div>';
+    }).join(''));
+  };
+  // ---- yayın
+  window.bvGrYayin = function(pid, on) {
+    if (!canManage()) return; var p = S.pages[pid]; if (!p) return;
+    if (!on) { if (!confirm('Giriş belgeleri yayından kaldırılsın mı? Öğrenciler belgelerini indiremez.')) return; Promise.resolve(fbDb.ref('bursSonuc/' + pid).once('value')).then(function(s) { var u = {}, v = s.val() || {}; Object.keys(v).forEach(function(k) { if (k.indexOf('g_') === 0) u['bursSonuc/' + pid + '/' + k] = null; }); u['bursPages/' + pid + '/girisAcik'] = false; return fbDb.ref().update(u); }).then(function() { p.girisAcik = false; draw(); }, function() { alert('Kaldırılamadı.'); }); return; }
+    var g = grOf(pid); if (!g.tarih) { alert('Önce ⚙ Sınav bilgilerinde sınav tarihini girin.'); return; } var apps = grApps(pid), recs = apps.map(function(a) { return { a: a, r: grRec(pid, a) }; }).filter(function(x) { return x.r; }), left = apps.length - recs.length;
+    if (!recs.length) { alert('Yerleşmiş öğrenci yok. Önce oturma düzenini oluşturun.'); return; }
+    if (!confirm(recs.length + ' öğrencinin sınav giriş belgesi yayınlanacak.' + (left ? '\n⚠ ' + left + ' öğrenci yerleşmediği için belge alamayacak.' : '') + '\n\nÖğrenciler T.C. kimlik numaralarıyla belgelerini indirebilecek (doğum tarihi ve ad soyad istenir ama eşleşmesi aranmaz). Devam edilsin mi?')) return;
+    Promise.all(recs.map(function(x) { return sha(x.a.tc + '|' + pid).then(function(h) { return [h, x.r]; }); })).then(function(L) { return Promise.resolve(fbDb.ref('bursSonuc/' + pid).once('value')).then(function(s) { var u = {}, now = {}, v = s.val() || {}; L.forEach(function(x) { u['bursSonuc/' + pid + '/g_' + x[0]] = x[1]; now['g_' + x[0]] = 1; }); Object.keys(v).forEach(function(k) { if (k.indexOf('g_') === 0 && !now[k]) u['bursSonuc/' + pid + '/' + k] = null; }); u['bursPages/' + pid + '/girisAcik'] = true; return fbDb.ref().update(u); }); })
+      .then(function() { p.girisAcik = true; draw(); bvGrQr(pid); }, function(e) { alert('Yayınlanamadı: ' + (e && e.message || 'yetki/bağlantı') + '\nFirebase kurallarında bursSonuc yoluna yazma izni gerekir.'); });
+  };
+  window.bvGrQr = function(id) {
+    var p = S.pages[id]; if (!p) return; var link = linkGiris(id);
+    box('bvQ', '<b style="font-size:16px">📄 Sınav Giriş Belgesi Sayfası — ' + esc(p.ad) + '</b>' + (p.girisAcik ? '' : '<div style="margin-top:6px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:6px 8px;font-size:12.5px">Belgeler henüz yayında değil; öğrenci bağlantıyı açarsa "belgeler henüz yayınlanmamıştır" görür.</div>') + '<div style="text-align:center;margin:12px 0"><img id="bvQi" alt="QR" style="width:240px;height:240px;border:1px solid #e2e8f0;border-radius:10px;padding:6px;background:#fff"></div><input id="bvQl" readonly value="' + esc(link) + '" onclick="this.select()" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #9db4d6;border-radius:8px;font-size:13px"><div style="text-align:center;margin-top:8px">' + B('📋 Linki kopyala', 'bvCopy()', '#0201E3') + B('🔎 Sayfayı aç', 'window.open(\'' + link + '\',\'_blank\')', '#64748b') + '</div><div style="text-align:right;margin-top:6px">' + B('Kapat', 'document.getElementById(\'bvQ\').remove()', '#64748b') + '</div>', 460);
+    qrUrl(link, function(u) { var i = document.getElementById('bvQi'); if (i) i.src = u; });
+  };
+  // ---- mesajlar
+  function tplG() { return S.tplG || grDefMsg(); }
+  function msgGr(a) { var p = S.pages[a.pid] || {}, g = grOf(a.pid), v = { VELI: a.veli || 'Veli', OGRENCI: a.ad || '', SINAV: g.ad || p.ad || 'sınav', SUBE: String(a.sube || '').replace('ŞUBESİ', 'Şubesi'), TARIH: fdate(g.tarih), SAAT: g.saat, LINK: linkGiris(a.pid) }; return tplG().replace(/\{\{(\w+)\}\}/g, function(m, k) { return v[k] != null ? v[k] : m; }); }
+  function markG(a, kanal) { var m = { durum: 'gonderildi', kanal: kanal, ts: Date.now() }; fbDb.ref('bursApp/' + a.pid + '/' + a.id + '/msg3').set(m); if (S.apps[a.pid] && S.apps[a.pid][a.id]) S.apps[a.pid][a.id].msg3 = m; }
+  function grPlaced(pid) { var g = grOf(pid); return appsOf(pid).filter(function(a) { return g.plan[a.id] && g.derslikler.some(function(r) { return r.id === g.plan[a.id].d; }) && phone10(a.velTel); }); }
+  window.bvGrNext = function(pid) {
+    var p = S.pages[pid]; if (!p) return; if (!p.girisAcik && !confirm('Belgeler henüz yayında değil; öğrenci bağlantıyı açınca belge göremez. Yine de devam edilsin mi?')) return;
+    var L = grPlaced(pid).filter(function(a) { return !(a.msg3 && a.msg3.durum === 'gonderildi'); }); if (!L.length) { alert('Mesaj bekleyen öğrenci yok.'); return; } var a = L[0]; window.open('https://wa.me/90' + phone10(a.velTel) + '?text=' + encodeURIComponent(msgGr(a)), '_blank'); markG(a, 'WhatsApp'); draw();
+  };
+  window.bvGrQueue = function(pid) {
+    var p = S.pages[pid]; if (!p) return; var L = grPlaced(pid); if (!L.length) { alert('Yerleşmiş ve telefonu geçerli öğrenci yok.'); return; }
+    if (!confirm(L.length + ' öğrencinin giriş belgesi mesajı "Veli Bilgilendirme Mesajları" kuyruğuna eklenecek (WhatsApp / SMS / CSV ile oradan gönderilir). Daha önce eklenenler tekrar eklenmez. Devam?')) return; var u = {}, c = 0;
+    L.forEach(function(a) { var key = 'bgiris_' + pid + '_' + a.id; if ((S.q || {})[key]) return; u['smsKuyruk/' + key] = { tip: 'bursGiris', sabit: 1, ogr: a.ad, veli: a.veli, tel: '90' + phone10(a.velTel), kurum: String(a.sube || ''), mesaj: msgGr(a), durum: 'bekliyor', ts: Date.now() }; c++; });
+    if (!c) { alert('Hepsi zaten kuyrukta.'); return; } Promise.resolve(fbDb.ref().update(u)).then(function() { alert(c + ' mesaj kuyruğa eklendi.'); }, function() { alert('Eklenemedi.'); });
+  };
+  window.bvGrTpl = function() {
+    box('bvT', '<b style="font-size:16px">✉ Giriş belgesi mesajı</b><div style="font-size:12px;color:#64748b;margin:6px 0">Alanlar: {{VELI}} {{OGRENCI}} {{SINAV}} {{SUBE}} {{TARIH}} {{SAAT}} {{LINK}}</div><textarea id="bvTt" rows="8" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #9db4d6;border-radius:8px;font-size:14px">' + esc(tplG()) + '</textarea><div style="text-align:right;margin-top:8px">' + B('Kaydet', 'bvGrTplSave()', '#16a34a') + B('Varsayılan', 'document.getElementById(\'bvTt\').value=' + JSON.stringify(grDefMsg()).replace(/"/g, '&quot;'), '#64748b') + B('Kapat', 'document.getElementById(\'bvT\').remove()', '#64748b') + '</div>', 560);
+  };
+  window.bvGrTplSave = function() { var v = document.getElementById('bvTt').value.trim(); if (!v) { alert('Mesaj boş olamaz.'); return; } fbDb.ref('bursAyar/girisSablon').set(v).then(function() { S.tplG = v; var e = document.getElementById('bvT'); if (e) e.remove(); alert('Mesaj şablonu kaydedildi.'); }, function() { alert('Kaydedilemedi.'); }); };
+
   // ---- başlangıç: herkese açık sayfa mı, hub kartı
-  var pid = pubId(), sncp = sncId();
+  var pid = pubId(), sncp = sncId(), grp = grId();
   if (pid) startPublic(pid);
   else if (sncp) startSonuc(sncp);
+  else if (grp) startGiris(grp);
   else {
     setInterval(function() { try { if (!S.started && isAdm() && ready()) start(); } catch (e) {} }, 3000);
     // Bursluluk: ayrı modül (kendi kartı, yalnızca yönetici)
     try { if (typeof canModule === 'function' && !window.__bvCM) { window.__bvCM = 1; var _cmB = canModule; canModule = function(m) { if (m === 'burs') return !!(currentUser && currentUser.role === 'admin'); return _cmB.apply(this, arguments); }; } } catch (e) {}
-    window.bvOpenSonuc = function() { Object.keys(S.pages).forEach(function(k) { S.sx[k] = true; }); bvOpen(); setTimeout(function() { Object.keys(S.pages).forEach(function(k) { S.sx[k] = true; }); draw(); }, 600); };
+    window.bvOpenSonuc = function() { bvOpen('sonuc'); };
     var iv = setInterval(function() {
       try {
         if (typeof HUB_MENUS === 'undefined') return;
@@ -27783,8 +28193,10 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
         if (!HUB_MENUS.some(function(m) { return m.id === 'burs'; })) {
           var at = HUB_MENUS.map(function(m) { return m.id; }).indexOf('kayit'), col = '#7c3aed'; try { if (typeof BKM_C !== 'undefined' && BKM_C.orange) col = BKM_C.orange; } catch (e) {}
           HUB_MENUS.splice(at > -1 ? at + 1 : HUB_MENUS.length, 0, { id: 'burs', title: 'BURSLULUK MODÜLÜ', icon: 'fa-award', color: col, items: [
-            { name: 'Başvuru Sayfaları ve Başvurular', key: 'burs', desc: 'Tanışma ve bursluluk sınavı başvuru sayfaları (link + karekod), gelen başvurular, filtre, Excel, kursa kayıt', go: function() { bvOpen(); } },
-            { name: 'Sınav Sonuçları', key: 'burs', desc: 'Sınavı bağla, sonuç yükle, başvuranlarla eşleştir, sonuçları yayınla, veliye bağlantı gönder', go: function() { bvOpenSonuc(); } } ] });
+            { name: 'Başvuru Sayfaları', key: 'burs', desc: 'Tanışma ve bursluluk başvuru sayfaları: şablondan oluştur, link ve karekod', go: function() { bvOpen('pages'); } },
+            { name: 'Başvurular', key: 'burs', desc: 'Gelen başvurular, filtre, Excel, WhatsApp bildirimi, kursa kayıt', go: function() { bvOpen('apps'); } },
+            { name: 'Sınav Giriş Belgeleri', key: 'burs', desc: 'Derslik ve oturma düzeni, öğrenci giriş belgeleri, yayın ve veliye indirme bağlantısı', go: function() { bvOpen('giris'); } },
+            { name: 'Sınav Sonuçları', key: 'burs', desc: 'Bursluluk sınavını oluştur, sonuç yükle, başvuranlarla eşleştir, yayınla (Kurum Sınavları\'ndan bağımsız)', go: function() { bvOpen('sonuc'); } } ] });
         }
         clearInterval(iv); try { hubRender(); } catch (e) {}
       } catch (e) {}
