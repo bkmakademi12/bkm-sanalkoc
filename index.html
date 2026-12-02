@@ -27474,7 +27474,7 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   }
 
   // ------------------------------------------------------------------ YÖNETİCİ EKRANI
-  var S = { pages: {}, apps: {}, open: {}, f: {}, started: false, tpl: '', tplS: '', sel: null, sx: {}, ft: {} };
+  var S = { pages: {}, apps: {}, open: {}, f: {}, started: false, tpl: '', tplS: '', sel: null, sx: {}, ft: {}, ftName: '' };
   function isAdm() { try { return !!(currentUser && currentUser.role === 'admin'); } catch (e) { return false; } }
   function allBranches() { try { return isMainAdmin() || !currentUser.branch || currentUser.branch === 'Tümü'; } catch (e) { return false; } }
   function scopeB() { try { if (typeof scopeBranches === 'function') { var s = scopeBranches(); if (s && s.length) return s; } } catch (e) {} return allBranches() ? BR.slice() : [currentUser && currentUser.branch].filter(Boolean); }
@@ -27549,7 +27549,7 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   function tplSection() {
     var mg = canManage(), L = tplAll();
     return '<div style="background:#fff;border:1px solid #d6e1f0;border-radius:14px;margin-top:6px;overflow:hidden"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;background:#f0fdf4;border-bottom:1px solid #d6e1f0"><b style="flex:1;font-size:15.5px;min-width:200px">📋 Başvuru Şablonları</b>' + (mg ? B('＋ Yeni Şablon', 'bvFtEdit(\'\')', '#16a34a') : '') + '</div>' +
-      '<div style="padding:8px 12px;font-size:12.5px;color:#475569;line-height:1.5">Şablon, başvuru formundaki alanları (ad soyad, T.C., doğum tarihi, okul, okul no, sınıf, veli, veli telefonu, şube…) ve varsayılan sayfa bilgilerini tek seferde belirler. <b>Şablonla Sayfa Oluştur</b> dediğinizde başvuru sayfası, link ve karekod hemen hazır olur. Şablonu istediğiniz zaman düzenleyebilirsiniz; düzenleme yalnızca bundan sonra oluşturulacak sayfalara uygulanır.</div>' +
+      (mg ? '<div style="padding:10px 12px 0"><label style="font-weight:700">Oluşturulacak sınavın adı</label><input id="bvFtName" value="' + esc(S.ftName) + '" oninput="bvFtNm(this.value)" placeholder="Örn. 2027 Bursluluk Sınavı  /  2026 Tanışma Sınavı" style="width:100%;box-sizing:border-box;padding:9px;border:1.5px solid #0201E3;border-radius:8px;font-size:14px;margin-top:4px"><div id="bvFtNmP" style="font-size:12px;color:#64748b;margin-top:3px;word-break:break-all">' + (S.ftName.trim() ? 'Bağlantı: ' + esc(linkOf(slugOf(S.ftName))) : 'Önce sınavın adını yazın, sonra aşağıdan bir şablon seçip <b>Şablonla Sayfa Oluştur</b>\'a basın.') + '</div></div>' : '') + '<div style="padding:8px 12px;font-size:12.5px;color:#475569;line-height:1.5">Şablon, başvuru formundaki alanları (ad soyad, T.C., doğum tarihi, okul, okul no, sınıf, veli, veli telefonu, şube…) ve varsayılan sayfa bilgilerini tek seferde belirler. <b>Şablonla Sayfa Oluştur</b> dediğinizde başvuru sayfası, link ve karekod hemen hazır olur. Şablonu istediğiniz zaman düzenleyebilirsiniz; düzenleme yalnızca bundan sonra oluşturulacak sayfalara uygulanır.</div>' +
       '<div style="padding:0 12px 12px">' + L.map(function(t) {
         return '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:9px 11px;margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><div style="flex:1;min-width:240px"><b>' + esc(t.ad) + '</b> <span style="background:#e2e8f0;border-radius:20px;padding:1px 8px;font-size:11px;font-weight:700">' + esc(t.tur || '') + '</span>' + (t.builtin ? ' <span style="background:#dbeafe;color:#1d4ed8;border-radius:20px;padding:1px 8px;font-size:11px;font-weight:700">varsayılan</span>' : '') + '<div style="font-size:12px;margin-top:3px;line-height:1.5">' + tplSummary(t) + '</div></div><div>' +
           (mg ? B('⚡ Şablonla Sayfa Oluştur', 'bvFtUse(\'' + t.id + '\')', '#0201E3') + B('✏ Düzenle', 'bvFtEdit(\'' + t.id + '\')', '#64748b') + B('⧉ Kopyala', 'bvFtCopy(\'' + t.id + '\')', '#0f766e') + (t.builtin ? (S.ft.std ? B('↺ Varsayılana dön', 'bvFtDel(\'std\')', '#d97706') : '') : B('🗑', 'bvFtDel(\'' + t.id + '\')', '#dc2626')) : '') + '</div></div>';
@@ -27557,10 +27557,12 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   }
   function yilNow(t) { return String(t || '').replace(/\{\{YIL\}\}/g, curYil().split('-')[0]); }
   function newPageFrom(t) { var C = fcfg(t); return { ad: yilNow(t.pageAd) || t.ad, tur: t.tur || TURLER[1], yil: curYil(), aciklama: t.aciklama || '', aktif: true, sablon: t.id, form: C, created: Date.now() }; }
+  window.bvFtNm = function(v) { S.ftName = v; var e = document.getElementById('bvFtNmP'); if (e) e.textContent = v.trim() ? 'Bağlantı: ' + linkOf(slugOf(v)) : ''; };
   window.bvFtUse = function(id) {
     if (!canManage()) return; var t = tplById(id); if (!t) return; if (!ready()) { alert('Bulut bağlantısı yok.'); return; }
-    var o = newPageFrom(t), nid = uniqSlug(o.ad);
-    fbDb.ref('bursPages/' + nid).set(o).then(function() { S.pages[nid] = o; draw(); bvQr(nid); }, function() { alert('Sayfa oluşturulamadı. Bağlantınızı kontrol edin.'); });
+    var nm = String(S.ftName || '').replace(/\s+/g, ' ').trim(); if (!nm) { alert('Önce yukarıdaki kutuya sınavın adını yazın (örn. 2027 Bursluluk Sınavı).'); var e0 = document.getElementById('bvFtName'); if (e0) { e0.focus(); e0.scrollIntoView({ block: 'center' }); } return; }
+    var o = newPageFrom(t), fl = fold(nm); o.ad = nm; if (fl.indexOf('tanis') > -1) o.tur = TURLER[0]; else if (fl.indexOf('burs') > -1) o.tur = TURLER[1]; var nid = uniqSlug(nm);
+    fbDb.ref('bursPages/' + nid).set(o).then(function() { S.pages[nid] = o; S.ftName = ''; draw(); bvQr(nid); }, function() { alert('Sayfa oluşturulamadı. Bağlantınızı kontrol edin.'); });
   };
   window.bvFtEdit = function(id) {
     if (!canManage()) return; var t = id ? tplById(id) : { ad: '', tur: TURLER[1], aciklama: '', pageAd: 'BKM Akademi {{YIL}} Bursluluk Sınavı Başvurusu', form: fcfg(null) }, C = fcfg(t), inp = 'width:100%;box-sizing:border-box;padding:7px;border:1px solid #9db4d6;border-radius:8px;font-size:13.5px;margin:3px 0 8px', th = 'text-align:left;padding:5px 6px;background:#f1f5f9;font-size:12px', td = 'padding:4px 6px;border-bottom:1px solid #e2e8f0';
@@ -27612,7 +27614,7 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   window.bvToggle = function(id) { var p = S.pages[id]; if (!p || !canManage()) return; fbDb.ref('bursPages/' + id + '/aktif').set(p.aktif === false); };
   window.bvPageDel = function(id) {
     var p = S.pages[id]; if (!p || !canManage()) return; var n = Object.keys(S.apps[id] || {}).length;
-    if (!confirm('"' + p.ad + '" başvuru sayfası silinsin mi?\n' + (n ? n + ' başvuru kaydı da silinecek. ' : '') + 'Bu işlem geri alınamaz.')) return; if (n && prompt('Onaylamak için SİL yazın:') !== 'SİL') return;
+    if (!confirm('"' + p.ad + '" başvuru sayfası silinsin mi?\n' + (n ? n + ' başvuru kaydı da silinecek. ' : '') + 'Bu işlem geri alınamaz.')) return; if (n) { var ans = prompt('Onaylamak için SİL yazın (büyük/küçük harf fark etmez):'); if (ans === null) return; if (fold(ans) !== 'sil') { alert('Onay yazısı eşleşmedi, sayfa silinmedi. Silmek için SİL yazın.'); return; } }
     var up2 = {}; up2['bursPages/' + id] = null; up2['bursApp/' + id] = null; up2['bursKey/' + id] = null; fbDb.ref().update(up2).then(function() { delete S.pages[id]; delete S.apps[id]; draw(); });
   };
   window.bvAppDel = function(pid, id) {
