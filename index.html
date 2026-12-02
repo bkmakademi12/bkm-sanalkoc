@@ -724,9 +724,50 @@
   // --- müsait saat ayarı
   function cfgOf(un) {
     var a = R.ayar || {}, d = Object.assign({}, DEF, a.def || {}), t = (a.t || {})[key(un)];
-    if (t && t.off) return null; if (t && t.custom) { if (t.days) d.days = t.days; if (t.start) d.start = t.start; if (t.end) d.end = t.end; d.h = t.h || null; } return d;
+    if (t && t.off) return null; d.x = null; if (t && t.custom) { if (t.days) d.days = t.days; if (t.start) d.start = t.start; if (t.end) d.end = t.end; d.h = t.h || null; d.x = t.x || null; } return d;
   }
-  function slotsOf(c, dow) { var r = (c.h && c.h[dow]) || [c.start, c.end], o = [], s = tmin(r[0]), e = tmin(r[1]), l = +c.slot || 20; for (var m = s; m + l <= e; m += l) o.push([hm(m), hm(m + l)]); return o; }
+  function slotsOf(c, dow) {
+    var o = [], seen = {}, l = +c.slot || 20, add = function (r) { if (!r || !r[0] || !r[1]) return; for (var m = tmin(r[0]), e = tmin(r[1]); m + l <= e; m += l) { var k = hm(m); if (!seen[k]) { seen[k] = 1; o.push([k, hm(m + l)]); } } };
+    if (c.days.indexOf(dow) > -1) add((c.h && c.h[dow]) || [c.start, c.end]);
+    var x = c.x && c.x[dow]; if (x) Object.keys(x).forEach(function (i) { add(x[i]); });
+    return o.sort(function (a, b) { return tmin(a[0]) - tmin(b[0]); });
+  }
+  // v407: ders programına göre öğretmenin boş saatleri
+  function freeOf(name) {
+    var busy = {}, win = {}, found = false;
+    (R.prog || []).forEach(function (v) {
+      if (!v || !v.meta) return; var M = v.meta, gun = M.gunler || [], saat = M.saatler || [], og = v.ogretmenler || {}, rec = null;
+      Object.keys(og).forEach(function (k) { if (!rec && og[k] && sameName(og[k].ad, name)) rec = og[k]; }); if (!rec) return; found = true;
+      var iv = function (x, si) { var z = (x && x.bas && x.bit) ? x : saat[si]; return z && z.bas && z.bit ? [tmin(z.bas), tmin(z.bit)] : null; };
+      gun.forEach(function (gn, g) {
+        var dow = DN.indexOf(gn); if (dow < 0) return; var lo = 1e9, hi = -1;
+        saat.forEach(function (z, si) { var r = iv(null, si); if (r) { lo = Math.min(lo, r[0]); hi = Math.max(hi, r[1]); } });
+        if (M.gunSaat) { ['siniflar', 'ogretmenler'].forEach(function (t) { var G = v[t] || {}; Object.keys(G).forEach(function (k) { var dd = (G[k] && G[k].dersler) || {}; Object.keys(dd).forEach(function (c) { if (c.split('_')[0] == g) { var r = iv(dd[c], +c.split('_')[1]); if (r) { lo = Math.min(lo, r[0]); hi = Math.max(hi, r[1]); } } }); }); }); }
+        if (hi < 0) return; var w = win[dow] || (win[dow] = [1e9, -1]); w[0] = Math.min(w[0], lo); w[1] = Math.max(w[1], hi);
+        var dd2 = rec.dersler || {}; Object.keys(dd2).forEach(function (c) { var p = c.split('_'); if (+p[0] !== g) return; var r = iv(dd2[c], +p[1]); if (r) (busy[dow] = busy[dow] || []).push(r); });
+      });
+    });
+    if (!found) return null; var out = {};
+    Object.keys(win).forEach(function (d) {
+      var b = (busy[d] || []).sort(function (a, c) { return a[0] - c[0]; }), cur = win[d][0], res = [];
+      b.forEach(function (r) { if (r[0] - cur >= 15) res.push([hm(cur), hm(r[0])]); cur = Math.max(cur, r[1]); }); if (win[d][1] - cur >= 15) res.push([hm(cur), hm(win[d][1])]);
+      if (res.length) out[d] = res;
+    });
+    return out;
+  }
+  function freeHtml(name) {
+    var f = freeOf(name); if (!R.prog || !R.prog.some(Boolean)) return '<div style="font-size:12px;color:#94a3b8;margin-top:6px">Ders programı verisi okunamadı.</div>';
+    if (!f) return '<div style="font-size:12px;color:#94a3b8;margin-top:6px">Ders programında bu öğretmen bulunamadı.</div>';
+    return '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#0f766e">📆 Ders programına göre boş saatleri gör (tıklayınca ekstra saat olarak eklenir)</summary><div style="margin-top:6px">' + [1, 2, 3, 4, 5, 6, 0].filter(function (n) { return f[n]; }).map(function (n) {
+      return '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:4px"><b style="width:90px;font-size:12px">' + DN[n] + '</b>' + f[n].map(function (r) { return '<button type="button" onclick="rdvFreeAdd(this,' + n + ',\'' + r[0] + '\',\'' + r[1] + '\')" style="border:1px solid #99f6e4;background:#f0fdfa;color:#0f766e;border-radius:8px;padding:3px 9px;font-size:12px;font-weight:700;cursor:pointer">' + r[0] + '–' + r[1] + '</button>'; }).join('') + '</div>'; }).join('') + '</div></details>';
+  }
+  function xRow(dow, a, b) { return '<div class="rdvXr" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><select class="qs-in rdvXd" style="width:auto">' + [1, 2, 3, 4, 5, 6, 0].map(function (n) { return '<option value="' + n + '"' + (n === +dow ? ' selected' : '') + '>' + DN[n] + '</option>'; }).join('') + '</select><input type="time" class="qs-in rdvXs" value="' + (a || '') + '" style="width:auto"> – <input type="time" class="qs-in rdvXe" value="' + (b || '') + '" style="width:auto"><button type="button" onclick="this.parentNode.remove()" style="color:#dc2626;font-weight:800;border:0;background:none;cursor:pointer">✕</button></div>'; }
+  window.rdvXAdd = function (btn) { btn.parentNode.querySelector('.rdvXl').insertAdjacentHTML('beforeend', xRow(1, '', '')); };
+  window.rdvFreeAdd = function (btn, dow, a, b) { var row = btn.closest('.rdvT'); var cu = row.querySelector('.rdvCu'); if (!cu.checked) { cu.checked = true; row.querySelector('.rdvX').style.display = 'block'; } row.querySelector('.rdvXl').insertAdjacentHTML('beforeend', xRow(dow, a, b)); btn.style.background = '#bbf7d0'; };
+  function readX(root, slot) {
+    var x = {}, bad = false; root.querySelectorAll('.rdvXr').forEach(function (r) { var d = r.querySelector('.rdvXd').value, a = r.querySelector('.rdvXs').value, b = r.querySelector('.rdvXe').value; if (!a && !b) return; if (!a || !b || tmin(b) - tmin(a) < slot) { bad = true; return; } (x[d] = x[d] || []).push([a, b]); });
+    return bad ? null : x;
+  }
   function staffList() { return users().filter(function (u) { return u && u.username && u.role !== 'student' && String(u.username).toLowerCase() !== 'admin'; }); }
   function matchClass(u, c) { var ac = typeof u.assignedClass === 'string' ? u.assignedClass.split(/[,\s]+/) : [], l = (Array.isArray(u.assignedClasses) ? u.assignedClasses : []).concat(ac); return l.some(function (x) { return x === 'Tümü' || x === c; }); }
   function fl(x) { return String(x || '').replace(/\([^)]*\)/g, '').toLocaleLowerCase('tr').replace(/ç/g, 'c').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
@@ -756,7 +797,9 @@
     var p2 = isStu() ? d.ref('randevu').orderByChild('student').equalTo(u.username).once('value') : isMgr() ? d.ref('randevu').orderByChild('date').startAt(iso(new Date(Date.now() - 45 * 864e5))).once('value') : d.ref('randevu').orderByChild('teacher').equalTo(u.username).once('value');
     var p3 = d.ref('randevuSlot').orderByKey().startAt(today).once('value');
     Promise.all([p1, p2, p3]).then(function (r) {
-      R.ayar = r[0].val() || {}; var v = r[1].val() || {}; R.list = Object.keys(v).map(function (k) { return v[k]; }).filter(function (x) { return x && x.id && (isStu() ? x.student === u.username : isMgr() || x.teacher === u.username); }); R.claimed = r[2].val() || {}; cb();
+      R.ayar = r[0].val() || {}; var v = r[1].val() || {}; R.progWant = isMgr(); R.list = Object.keys(v).map(function (k) { return v[k]; }).filter(function (x) { return x && x.id && (isStu() ? x.student === u.username : isMgr() || x.teacher === u.username); }); R.claimed = r[2].val() || {};
+      if (!R.progWant) { cb(); return; }
+      Promise.all(['bkmakademicarsi', 'bkmakademikarsiyaka'].map(function (k) { return d.ref('kurumlar/' + k + '/dersProgrami').once('value').then(function (sn) { return sn.val(); }, function () { return null; }); })).then(function (p) { R.prog = p; cb(); }, function () { R.prog = []; cb(); });
     }, function (e) { shell('Veli Randevu', 'Veri okunamadı: ' + E(e && e.message)); });
   }
   // ---------------- öğrenci / veli ekranı
@@ -779,7 +822,7 @@
     var c = cfgOf(un); if (!c) { box.innerHTML = '<div style="color:#64748b">Bu öğretmen randevu almıyor.</div>'; return; }
     var now = new Date(), nowM = now.getHours() * 60 + now.getMinutes(), out = '', cnt = 0;
     for (var i = 0; i < 21; i++) {
-      var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i); if (c.days.indexOf(d.getDay()) < 0) continue; var ds = iso(d);
+      var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i); if (c.days.indexOf(d.getDay()) < 0 && !(c.x && c.x[d.getDay()])) continue; var ds = iso(d);
       var sl = slotsOf(c, d.getDay()).filter(function (s) { return i > 0 || tmin(s[0]) > nowM + 30; }); if (!sl.length) continue; cnt++;
       out += '<div style="margin-bottom:8px"><div style="font-weight:700;font-size:13px">' + trd(ds) + ' · ' + DN[d.getDay()] + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">' + sl.map(function (s) {
         var mine = R.list.some(function (x) { return (x.status === 'bekliyor' || x.status === 'onay') && x.date === ds && tmin(x.start) < tmin(s[1]) && tmin(x.end) > tmin(s[0]); }), taken = R.claimed[ds + '|' + key(un) + '|' + s[0].replace(':', '')] || mine;
@@ -840,7 +883,7 @@
     staffList().sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'tr'); }).forEach(function (t) {
       var k = key(t.username), o = T[k] || {}, cu = !!o.custom;
       h += '<div class="rdvT" data-u="' + E(t.username) + '" style="border-top:1px solid #f1f5f9;padding:8px 0"><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center"><b style="min-width:180px">' + E(t.name) + '</b><small style="color:#64748b">' + E(t.subject || t.role) + '</small><label><input type="checkbox" class="rdvOn"' + (o.off ? '' : ' checked') + '> Randevu alsın</label><label><input type="checkbox" class="rdvCu"' + (cu ? ' checked' : '') + ' onchange="this.closest(\'.rdvT\').querySelector(\'.rdvX\').style.display=this.checked?\'block\':\'none\'"> Özel saat</label></div>' +
-        '<div class="rdvX" style="display:' + (cu ? 'block' : 'none') + ';font-size:13px">' + grid(o.days || d.days, o.h || d.h, d.start, d.end, 'rdvTg') + '</div></div>';
+        '<div class="rdvX" style="display:' + (cu ? 'block' : 'none') + ';font-size:13px">' + grid(o.days || d.days, o.h || d.h, d.start, d.end, 'rdvTg') + '<div style="margin-top:8px"><b style="font-size:12px">➕ Ekstra saatler (gün + saat aralığı)</b><div class="rdvXl">' + Object.keys(o.x || {}).map(function (dw) { return Object.keys(o.x[dw]).map(function (i) { return xRow(dw, o.x[dw][i][0], o.x[dw][i][1]); }).join(''); }).join('') + '</div><button type="button" onclick="rdvXAdd(this)" style="margin-top:6px;border:1px dashed #94a3b8;background:#fff;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer">+ Ekstra saat ekle</button></div></div>' + freeHtml(t.name) + '</div>';
     });
     var pt = planTeachers(), um = Object.keys(pt).filter(function (n) { return !staffList().some(function (u) { return sameName(u.name, n); }); });
     h += '</div>' + (um.length ? '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px;margin-top:12px"><b>⚠ Ders programında olup kullanıcı hesabı eşleşmeyen öğretmenler</b><div style="font-size:12px;color:#92400e;margin:4px 0 6px">Bu öğretmenler velilere listelenemez. Kullanıcı hesabının adı ders programındakiyle aynı yazılmalı (veya hesap açılmalı).</div>' + um.map(function (n) { return '<div style="font-size:13px">• <b>' + E(n) + '</b> <small style="color:#64748b">(' + E(pt[n].join(', ')) + ')</small></div>'; }).join('') + '</div>' : '');
@@ -851,7 +894,7 @@
     if (!g || !g.days.length) { alert('Genel ayarda en az bir gün seçin; saat aralığı görüşme süresinden kısa olamaz.'); return; }
     var f = g.h[g.days[0]], def = { days: g.days, h: g.h, start: f[0], end: f[1], slot: slot }, t = {}, bad = '';
     document.querySelectorAll('#rdvOv .rdvT').forEach(function (row) { var un = row.getAttribute('data-u'), k = key(un), o = {}; if (!row.querySelector('.rdvOn').checked) o.off = true;
-      if (row.querySelector('.rdvCu').checked) { var r = readGrid(row.querySelector('.rdvX'), slot); if (!r || !r.days.length) { bad = un; return; } o.custom = true; o.days = r.days; o.h = r.h; o.start = r.h[r.days[0]][0]; o.end = r.h[r.days[0]][1]; }
+      if (row.querySelector('.rdvCu').checked) { var r = readGrid(row.querySelector('.rdvX'), slot); if (!r) { bad = un; return; } var xx = readX(row.querySelector('.rdvX'), slot); if (!xx) { bad = un; return; } if (!r.days.length && !Object.keys(xx).length) { bad = un; return; } o.custom = true; o.days = r.days; o.h = r.h; if (r.days.length) { o.start = r.h[r.days[0]][0]; o.end = r.h[r.days[0]][1]; } if (Object.keys(xx).length) o.x = xx; }
       if (o.off || o.custom) t[k] = o; });
     if (bad) { var u = staffList().filter(function (x) { return x.username === bad; })[0]; alert((u ? u.name : bad) + ' için gün/saat aralığı geçersiz.'); return; }
     d.ref('randevuAyar').set({ def: def, t: t, by: me().username, ts: Date.now() }).then(function () { R.ayar = { def: def, t: t }; alert('Müsait saat ayarları kaydedildi.'); drawStaff(); }, function (e) { alert('Kaydedilemedi: ' + (e && e.message)); });
@@ -864,6 +907,7 @@
 </script>
 
 
+<style id="v408css">/* v408: bu 4 düğme artık Modüller sayfasında SANAL ETÜT altında satır; etüt üst çubuğundan gizli (kod bağlantıları korunur) */#coachReportBtn,#coachTopicFilterBtn,#pushBtn,#headerSendMessageBtn{display:none!important}</style>
 </head>
 <body class="min-h-screen flex flex-col justify-between overflow-x-hidden">
 <div id="bootCover" style="display:none;position:fixed;inset:0;z-index:9999;background:linear-gradient(180deg,#E3F0FF 0,#F7FAFF 100%);align-items:center;justify-content:center;flex-direction:column;gap:14px;transition:opacity .3s"><img src="data:image/png;base64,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" alt="BKM" style="width:96px;height:96px;border-radius:50%;background:#fff;box-shadow:0 2px 12px rgba(2,1,227,.25)"><div style="font:800 15px Arial,sans-serif;color:#14213D;letter-spacing:1px">BKM AKADEMİ</div><div style="width:120px;height:4px;border-radius:4px;background:linear-gradient(90deg,#FF7F00 0 25%,#F00000 25% 50%,#0201E3 50% 75%,#4CA5FF 75%)"></div></div>
@@ -3496,7 +3540,7 @@
   var cal = raw('bkm_yil_calisma'); if (!V.test(cal || '')) cal = '';
   var Y = cal || aktif;
   // Firebase kökleri: yıldan bağımsız
-  var GFB = /^(usersData|passwordOverrides|rolePerms|fcmTokens|parentPins|studentPhotos|kursKayit|kursKayitFoto|kurumAyar|bursPages|bursApp|bursKey|bursAyar|bursSonuc|bursSinav|bursSnc|smsAyar|smsKuyruk|notifMig|booksMig|noSeed|kurumKodMig115|veriKullanim|notifications|notifById|pokes|yil|\.info|\.sv)$/;
+  var GFB = /^(usersData|passwordOverrides|rolePerms|fcmTokens|parentPins|studentPhotos|kursKayit|kursKayitFoto|kurumAyar|bursPages|bursApp|bursKey|bursAyar|bursSonuc|bursSinav|bursSnc|tahta|smsAyar|smsKuyruk|notifMig|booksMig|noSeed|kurumKodMig115|veriKullanim|notifications|notifById|pokes|yil|\.info|\.sv)$/;
   // Yerel depo: yıldan bağımsız anahtarlar
   var GLS = /^(bkm_(active_session_user|auto_login_user_v14|saved_accounts_v14|users_data_v14|pw_overrides_v1|role_perms_v1|push_key|view_mode|student_photos_v14|pins_migrated|kayit_|ai_|sms_tpl|kurumlar_v1|heal_ts_v1|yil_|no_seed_v14|books_restored_v2|notifications_v14|reports_cleared_seen|yuzdelik)|parent_pin_|bv_|dd_kurum|dd_sayfa|dd_oto|dd_yayin)/;
   function mapKey(k) { k = String(k); return (Y === LEG || GLS.test(k)) ? k : 'y:' + Y + ':' + k; }
@@ -10252,6 +10296,11 @@
 
   // ---- Koç çözümleme ----
   function userClassesFor(u, br) {
+    var b0 = userClassesFor0(u, br), d = [];
+    try { d = window.bkmRehClasses ? window.bkmRehClasses(u, br) : []; } catch (e) {}
+    d.forEach(function(c) { if (b0.indexOf(c) < 0) b0.push(c); }); return b0;
+  }
+  function userClassesFor0(u, br) {
     if (u.branchClasses) return (u.branchClasses[br] || []).slice();
     if (Array.isArray(u.assignedClasses)) return u.assignedClasses.filter(function(c){ return c !== 'Tümü'; });
     if (typeof u.assignedClass === 'string') return u.assignedClass.split(/[,\s]+/).map(function(c){ return c.trim(); }).filter(function(c){ return /^\d-[A-Z]$/.test(c); });
@@ -10259,6 +10308,8 @@
   }
   function resolveClassCoach(br, cls) {
     var staff = usersData.filter(function(u){ return u && (u.role === 'coach' || u.role === 'admin'); });
+    /* v412: sınıf koçu = ders programında o sınıfa Rehberlik dersi veren öğretmen */
+    try { var rc = window.bkmRehCoach ? window.bkmRehCoach(br, cls) : null; if (rc) { var ru = staff.find(function(x){ return x.username === rc; }); if (ru) return { user: ru, kind: 'class' }; } } catch (e) {}
     var ov = classCoaches[ccKey(br, cls)];
     if (ov) { var o = staff.find(function(x){ return x.username === ov; }); if (o) return { user: o, kind: 'class' }; }
     var sp = staff.find(function(u){ return (!window.bkmServes || bkmServes(u, [br])) && (u.branch === br || u.branch === 'Tümü' || (u.branches || []).indexOf(br) > -1) && userClassesFor(u, br).indexOf(cls) > -1; });
@@ -15161,7 +15212,11 @@
   var BKM_C = { orange: '#FF7F00', red: '#F00000', blue: '#0201E3', sky: '#4CA5FF', ink: '#14213D' };
   var HUB_MENUS = [
     { id: 'etut', title: 'SANAL ETÜT', icon: 'fa-chalkboard-user', color: BKM_C.orange, items: [
-      { name: 'Sanal Etüt Salonu', key: 'etut', desc: 'Sanal sınıf, masalar, çalışma takibi, liderlik ve analizler', go: function() { pickModule('etut'); } } ] },
+      { name: 'Sanal Etüt Salonu', key: 'etut', desc: 'Sanal sınıf, masalar, çalışma takibi, liderlik ve analizler', go: function() { pickModule('etut'); } },
+      { name: 'Sınıf Analiz Paneli', key: 'etut', staff: 1, desc: 'Öğrenci çalışma, D/Y/B ve net takibi (tek sayfa liste)', go: function() { openAnalyticsDashboard(); } },
+      { name: 'Konu Filtreleme', key: 'etut', staff: 1, desc: 'Konu ve kitap bazında detaylı filtreleme', go: function() { openDetailedTopicFilterModal(); } },
+      { get name() { try { return ('Notification' in window) && Notification.permission === 'granted' && localStorage.getItem('bkm_push_key') ? 'Bildirimler Açık' : 'Bildirimleri Aç'; } catch (e) { return 'Bildirimleri Aç'; } }, key: 'etut', desc: 'Bu cihazda anlık bildirimleri aç', go: function() { pushRegister(false); setTimeout(function() { try { hubRender(); } catch (e) {} }, 1500); } },
+      { name: 'Mesaj Gönder', key: 'etut', desc: 'Öğrenciye, sınıfa veya koça mesaj gönder', go: function() { openSendMessageModal(); } } ] },
     { id: 'kurs', title: 'ÖDEV MODÜLÜ', icon: 'fa-book-open-reader', color: BKM_C.blue, items: [
       { name: 'Kitaplar', key: 'kurs', desc: 'Kitap, test, soru yükleme, cevap anahtarı ve sanal optik', go: function() { odKitaplar(); } },
       { name: 'Soru Takip Kitapçığı', key: 'kurs', desc: 'Sanal optikteki yanlış ve boş soruların kitapçığı (öğrenci kendisi için de oluşturabilir)', go: function() { stkOpen(); } },
@@ -15175,8 +15230,7 @@
       { name: 'Ödev Raporu', key: 'kurs', staff: 1, desc: 'Sınıf, şube veya öğrenci bazında ödev sayı ve yüzdeleri', go: function() { owOpen('rapor'); } } ] },
     { id: 'kayit', title: 'KURS KAYIT MODÜLÜ', icon: 'fa-user-plus', color: BKM_C.red, items: [
       { name: 'Öğrenci Kayıt', key: 'kayit', desc: 'Yeni kayıt, kayıt yenileme ve kayıtlı öğrenci listesi (yalnızca yönetici)', go: function() { pickModule('kayit'); } },
-      { name: 'Personel Kayıt', key: 'kayit', desc: 'Öğretmen, rehber, idari ve hizmet personeli (temizlik, güvenlik vb.) kaydı', go: function() { pkOpen(); } },
-      { name: 'Öğretmen / Koç Hesapları', key: 'kayit', staff: 1, desc: 'Giriş hesabı aç (görev şubesi: tek şube veya Tüm Şubeler), hesapları gör ve sil', go: function() { openTeacherAdminModal(); } } ] },
+      { name: 'Personel Kayıt', key: 'kayit', desc: 'Öğretmen, rehber, idari ve hizmet personeli (temizlik, güvenlik vb.) kaydı', go: function() { pkOpen(); } } ] },
     { id: 'qs', title: 'SORU ÇÖZÜM', icon: 'fa-circle-question', color: BKM_C.sky, items: [
       { name: 'Soru Çözüm Sırası', key: 'qs', desc: 'Öğretmenle soru çözüm sırası ve istatistikleri', go: function() { pickModule('qs'); } } ] },
     { id: 'exam', title: 'ÖLÇME VE DEĞERLENDİRME', icon: 'fa-clipboard-list', color: BKM_C.red, items: [
@@ -15219,14 +15273,16 @@
       ':where(#hubWrap) button{background:transparent;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer}' +
       '#hubWrap{min-height:100%;border-top:3px solid #0201E3;position:relative}' +
       '#hubWrap:before{content:"";position:absolute;left:0;right:0;top:-3px;height:3px;background:linear-gradient(90deg,#FF7F00 0 25%,#F00000 25% 50%,#0201E3 50% 75%,#4CA5FF 75%)}' +
-      '.hub-top{display:flex;align-items:center;gap:12px;padding:12px 16px;flex-wrap:wrap}' +
+      '.hub-top{display:flex;align-items:center;gap:10px;padding:12px 16px;flex-wrap:wrap}@media(min-width:1000px){.hub-top{flex-wrap:nowrap}.hub-top>*{flex-shrink:0}.hub-search,.hub-mid,.hub-stu{flex-shrink:1}}' +
       '.hub-brand{display:flex;align-items:center;gap:10px;min-width:0}.hub-brand img{width:42px;height:42px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(2,1,227,.25)}' +
       '.hub-brand b{display:block;font-weight:900;letter-spacing:.5px;color:#14213D;font-size:15px;line-height:1.1}.hub-brand small{display:block;color:#5b6b8c;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}' +
-      '.hub-search{flex:1 1 320px;max-width:600px;margin:0 auto;display:flex;border:1px solid #c9d8ee;border-radius:6px;background:#fff;overflow:hidden;box-shadow:0 1px 3px rgba(20,33,61,.08)}' +
+      '.hub-search{flex:0 1 190px;max-width:190px;margin:0;display:flex;border:1px solid #c9d8ee;border-radius:6px;background:#fff;overflow:hidden;box-shadow:0 1px 3px rgba(20,33,61,.08)}' +
       '.hub-search:focus-within{border-color:#0201E3;box-shadow:0 0 0 3px rgba(2,1,227,.15)}' +
       '.hub-search input{flex:1;border:0;outline:0;padding:11px 14px;font-size:15px;color:#14213D;min-width:0;background:transparent}' +
       '.hub-search button{width:48px;color:#14213D;border-left:1px solid #e3ebf6}.hub-search button:hover{color:#0201E3;background:#EAF4FF}' +
-      '.hub-right{display:flex;align-items:center;gap:8px;position:relative}' +
+      '.hub-right{display:flex;align-items:center;gap:8px;position:relative;margin-left:auto}' +
+      '.hub-mid{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0;position:relative}.hub-mid .kr-chip{max-width:230px;overflow:hidden;text-overflow:ellipsis}.hub-stu{position:relative;flex:0 1 190px;width:190px}.hub-stu input{width:100%;height:40px;border:1px solid #c9d8ee;border-radius:6px;padding:0 12px 0 34px;font-size:14px;color:#14213D;background:#fff;box-shadow:0 1px 3px rgba(20,33,61,.08)}.hub-stu input:focus{outline:0;border-color:#0201E3;box-shadow:0 0 0 3px rgba(2,1,227,.15)}.hub-stu>i{position:absolute;left:11px;top:13px;color:#5b6b8c;font-size:14px}' +
+      '.hub-sug{position:absolute;left:0;right:0;top:44px;z-index:30;background:#fff;border:1px solid #c9d8ee;border-radius:8px;box-shadow:0 10px 30px rgba(20,33,61,.25);max-height:340px;overflow:auto;min-width:300px}.hub-sug button{display:block;width:100%;text-align:left;padding:9px 12px;border-bottom:1px solid #eef3fa;font-size:13px;color:#14213D}.hub-sug button:hover,.hub-sug button.on{background:#EAF4FF}.hub-sug small{display:block;color:#5b6b8c;font-size:11px}.hub-sug .no{padding:12px;color:#5b6b8c;font-size:13px}' +
       '.hub-btn{height:40px;min-width:40px;padding:0 12px;border:1px solid #9db4d6;border-radius:6px;background:#fff;color:#14213D;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}' +
       '.hub-btn:hover{border-color:#0201E3;color:#0201E3}.hub-btn.out{border-color:#F00000;color:#F00000}.hub-btn.out:hover{background:#F00000;color:#fff}' +
       '.hub-badge{background:#0201E3;color:#fff;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:800}' +
@@ -15277,16 +15333,44 @@
       var pop = '';
       if (st.openList && !stu) pop = '<div class="hub-pop">' + (closedN ? vm.filter(function(x) { return st.closed[x.m.id]; }).map(function(x) { return '<div><span><i class="fa-solid ' + x.m.icon + '" style="color:' + x.m.color + ';width:22px"></i> ' + esc(x.m.title) + '</span><button type="button" onclick="hubOpenMenu(\'' + x.m.id + '\')">Aç</button></div>'; }).join('') : '<div style="color:#5b6b8c">Kapalı menü yok</div>') + '</div>';
       var nm = currentUser && currentUser.name ? currentUser.name : '';
-      wrap.innerHTML = '<div class="hub-top"><div class="hub-brand"><img src="' + (window.BKM_LOGO || './icon-192.png') + '" alt="BKM" onerror="this.style.display=\'none\'"><div><b>BKM AKADEMİ</b><small>' + esc(nm ? 'Hoş geldiniz, ' + nm : 'Modüller') + '</small></div></div>' +
+      var __h = '<div class="hub-top"><div class="hub-brand"><img src="' + (window.BKM_LOGO || './icon-192.png') + '" alt="BKM" onerror="this.style.display=\'none\'"><div><b>BKM AKADEMİ</b><small>' + esc(nm ? 'Hoş geldiniz, ' + nm : 'Modüller') + '</small></div></div>' +
         '<div class="hub-search"><input id="hubQ" type="text" placeholder="Menü Ara" autocomplete="off" value="' + esc(st.q) + '" oninput="hubSearch(this.value)"><button type="button" title="Ara" onclick="document.getElementById(\'hubQ\').focus()"><i class="fa-solid fa-magnifying-glass"></i></button></div>' +
-        '<div class="hub-right">' + (window.kurumChip ? kurumChip() : '') + '<button type="button" class="hub-btn" title="' + (anyOpen ? 'Tümünü küçült' : 'Tümünü aç') + '" onclick="hubCollAll(' + (anyOpen ? 1 : 0) + ')"><i class="fa-solid ' + (anyOpen ? 'fa-compress' : 'fa-expand') + '"></i></button>' +
+        '<div class="hub-mid">' + (window.kurumChip ? kurumChip() : '') + ((!stu && window.hubStuOk && hubStuOk()) ? '<div class="hub-stu"><i class="fa-solid fa-user-graduate"></i><input id="hubStuQ" type="text" placeholder="Öğrenci Ara" autocomplete="off" oninput="hubStuSug(this.value)" onkeydown="hubStuKey(event)" onfocus="hubStuSug(this.value)"><div id="hubStuBox" class="hub-sug" style="display:none"></div></div>' : '') + '</div>' +
+        '<div class="hub-right"><button type="button" class="hub-btn" title="' + (anyOpen ? 'Tümünü küçült' : 'Tümünü aç') + '" onclick="hubCollAll(' + (anyOpen ? 1 : 0) + ')"><i class="fa-solid ' + (anyOpen ? 'fa-compress' : 'fa-expand') + '"></i></button>' +
         (stu ? '' : '<button type="button" class="hub-btn" onclick="hubPop()"><span class="lbl">Kapalı Menüler</span><span class="hub-badge">' + closedN + '</span></button>') +
         '<button type="button" id="hubOrdReset" class="hub-btn" style="display:none" title="Menü sırasını sıfırla" onclick="hubOrderReset()"><i class="fa-solid fa-arrow-rotate-left"></i></button>' +
         '<button type="button" class="hub-btn out mod-logout88" title="Çıkış Yap" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i><span class="lbl">Çıkış</span></button>' + pop + '</div></div>' +
         (shown ? '<div class="hub-cols">' + cards + '</div>' : '<div class="hub-empty">' + (q ? 'Aramanızla eşleşen menü bulunamadı.' : (closedN ? 'Tüm menüler kapalı. "Kapalı Menüler" düğmesinden açabilirsiniz.' : 'Bu hesap için açık modül yok.')) + '</div>');
+      /* v410: çıktı aynıysa DOM'u yeniden kurma (titremeyi önler) */
+      if (__h !== st.lastHtml || !wrap.firstChild) { wrap.innerHTML = __h; st.lastHtml = __h; }
       if (keepFocus) { var i = document.getElementById('hubQ'); if (i) { i.focus(); var l = i.value.length; try { i.setSelectionRange(l, l); } catch (e) {} } }
       st.sig = sigNow();
     };
+    // v407: öğrenci arama (kurum kutusunun yanında)
+    var sugL = [], sugI = -1;
+    window.hubStuOk = function() { try { var g = userGroup(currentUser); return !!currentUser && currentUser.role !== 'student' && (currentUser.role === 'admin' || String(currentUser.username || '').toLowerCase() === 'admin' || g === 'mudur' || g === 'rehber'); } catch (e) { return false; } };
+    function trn(x) { return String(x || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c'); }
+    window.hubStuSug = function(v) {
+      var box = document.getElementById('hubStuBox'); if (!box) return;
+      var q = trn(v).trim(); sugI = -1; if (q.length < 2) { box.style.display = 'none'; sugL = []; return; }
+      var k = window.ky || {}, ogr = k.ogr || {}, kyt = k.kyt || {}, by = {}, out = [], toks = q.split(/\s+/);
+      Object.keys(kyt).forEach(function(id) { var r = kyt[id]; if (r && r.ogrId) { var o = by[r.ogrId]; if (!o || String(r.yil || '') > String(o.yil || '')) by[r.ogrId] = r; } });
+      Object.keys(ogr).forEach(function(id) {
+        var o = ogr[id]; if (!o) return; var r = by[id] || {}, hay = trn((o.ad || '') + ' ' + (o.soyad || '') + ' ' + (o.tc || '') + ' ' + (o.no || r.no || ''));
+        if (toks.every(function(t) { return hay.indexOf(t) > -1; })) out.push({ key: 'o:' + id, name: ((o.ad || '') + ' ' + (o.soyad || '')).trim(), sub: [r.sinif || r.seviye || '', r.sube || '', r.okul || ''].filter(Boolean).join(' · ') });
+      });
+      try { (usersData || []).forEach(function(u) { if (u && u.role === 'student' && trn(u.name).indexOf(q) > -1 && !out.some(function(x) { return trn(x.name) === trn(u.name); })) out.push({ key: 'u:' + u.username, name: u.name, sub: [u.class || '', u.branch || '', 'Portal'].filter(Boolean).join(' · ') }); }); } catch (e) {}
+      out.sort(function(a, b) { return a.name.localeCompare(b.name, 'tr'); }); sugL = out.slice(0, 12);
+      box.innerHTML = sugL.length ? sugL.map(function(x, i) { return '<button type="button" data-i="' + i + '" onclick="hubStuGo(' + i + ')"><b>' + esc(x.name) + '</b>' + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</button>'; }).join('') : '<div class="no">Eşleşen öğrenci yok</div>';
+      box.style.display = 'block';
+    };
+    window.hubStuGo = function(i) { var x = sugL[i]; if (!x) return; var box = document.getElementById('hubStuBox'); if (box) box.style.display = 'none'; var inp = document.getElementById('hubStuQ'); if (inp) inp.value = ''; if (window.ogrKart) ogrKart(x.key); };
+    window.hubStuKey = function(e) {
+      var box = document.getElementById('hubStuBox'); if (!box || box.style.display === 'none') return; var bs = box.querySelectorAll('button');
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!bs.length) return; sugI = (sugI + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length; bs.forEach(function(b, j) { b.classList.toggle('on', j === sugI); }); }
+      else if (e.key === 'Enter') { e.preventDefault(); hubStuGo(sugI >= 0 ? sugI : 0); } else if (e.key === 'Escape') box.style.display = 'none';
+    };
+    document.addEventListener('click', function(e) { var b = document.getElementById('hubStuBox'); if (b && !(e.target.closest && e.target.closest('.hub-stu'))) b.style.display = 'none'; });
     window.hubSearch = function(v) { st.q = v; hubRender(true); };
     window.hubColl = function(id) { st.coll[id] = !st.coll[id]; lsSet(LS_K, st.coll); hubRender(); };
     window.hubCollAll = function(c) { visibleMenus().forEach(function(x) { st.coll[x.m.id] = !!c; }); lsSet(LS_K, st.coll); hubRender(); };
@@ -15314,7 +15398,7 @@
       if ((same >= 4 && !cloudWait) || age > 3200) { wrap.style.visibility = ''; coverOff(); }
     }, 100);
     window.hubCoverOff = coverOff;
-    var _sm91 = showModules; showModules = function() { hold(); var r = _sm91.apply(this, arguments); st.q = ''; st.openList = false; hubRender(); return r; };
+    var _sm91 = showModules; showModules = function() { hold(); var r = _sm91.apply(this, arguments); st.q = ''; st.openList = false; try { if (window.ky) { window.ky.q = ''; window.ky.page = 1; } } catch (e) {} hubRender(); return r; };
     setInterval(function() { var g = document.getElementById('moduleGate'); if (g && !g.classList.contains('hidden') && currentUser && sigNow() !== st.sig) hubRender(); }, 600);
     hubRender();
     (function() { var g0 = document.getElementById('moduleGate'); if (g0 && !g0.classList.contains('hidden')) hold(); else if (!currentUser || sessionStorage.getItem('bkm_module')) setTimeout(coverOff, 500); setTimeout(coverOff, 4000); })();
@@ -15436,15 +15520,15 @@
         '<select onchange="kySet(\'fSev\',this.value)"><option value="">Seviye: Tümü</option>' + SEV.map(function(s) { return '<option' + (ky.fSev === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
         '<select onchange="kySet(\'fTur\',this.value)"><option value="">Giriş türü: Tümü</option>' + GIRIS.map(function(s) { return '<option' + (ky.fTur === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div>';
       h += '<div class="ky-tw"><table class="ky-t"><thead><tr><th class="n" style="width:92px"><span onclick="kyPopSize(event)" style="cursor:pointer;color:#0201E3">' + total + ' <i class="fa-solid fa-caret-down"></i></span></th><th class="n" style="width:46px"><button type="button" class="ky-ic ad" title="Yeni kayıt" onclick="kyAdd()"><i class="fa-solid fa-plus"></i></button></th>' +
-        th('no', 'Numara') + th('name', 'İsim') + '<th class="n" style="text-align:center">Durum</th>' + th('sube', 'Şube') + th('sev', 'Sınıf Seviyesi') + th('giris', 'Giriş Tarihi') + th('tur', 'Giriş Türü') + '<th class="n" title="Eksik bilgi uyarısı"><i class="fa-solid fa-triangle-exclamation" style="color:#111"></i></th>' + th('ayr', 'Ayrılma Tarihi') + '<th class="n" style="color:#0201E3">Sınıf Geçme Durumu</th><th class="n"></th></tr></thead><tbody>';
-      if (!part.length) h += '<tr><td colspan="13" style="padding:34px;text-align:center;color:#5b6b8c;font-weight:600;background:#fff">' + (Object.keys(ky.kyt).length ? 'Bu filtrelerle eşleşen kayıt yok.' : 'Henüz kayıt yok. Yeşil + düğmesiyle yeni kayıt ekleyin ya da "Portal öğrencilerini aktar" ile mevcut öğrencileri alın.') + '</td></tr>';
+        th('no', 'Numara') + th('name', 'İsim') + '<th class="n" style="text-align:center">Durum</th>' + th('sube', 'Şube') + th('sev', 'Sınıf Seviyesi') + th('giris', 'Giriş Tarihi') + th('tur', 'Giriş Türü') + '<th class="n" title="Eksik bilgi uyarısı"><i class="fa-solid fa-triangle-exclamation" style="color:#111"></i></th>' + th('ayr', 'Ayrılma Tarihi') + '<th class="n"></th></tr></thead><tbody>';
+      if (!part.length) h += '<tr><td colspan="12" style="padding:34px;text-align:center;color:#5b6b8c;font-weight:600;background:#fff">' + (Object.keys(ky.kyt).length ? 'Bu filtrelerle eşleşen kayıt yok.' : 'Henüz kayıt yok. Yeşil + düğmesiyle yeni kayıt ekleyin ya da "Portal öğrencilerini aktar" ile mevcut öğrencileri alın.') + '</td></tr>';
       part.forEach(function(r, i) {
         var o = r.o, k = r.k, pasif = k.durum === 'pasif', w = warns(o, k), ph = ky.foto[k.ogrId];
         h += '<tr><td style="text-align:center;font-weight:700">' + ((ky.page - 1) * size + i + 1) + '</td><td><button type="button" class="ky-ic ed" title="Düzenle" onclick="kyEdit(\'' + r.id + '\')"><i class="fa-solid fa-pencil"></i></button></td>' +
           '<td>' + (ph ? '<img class="ky-av" src="' + ph + '">' : '<i class="fa-solid fa-camera" style="color:#0201E3;margin-right:6px"></i>') + esc(k.no || '') + '</td>' +
           '<td class="ky-nm"><i class="fa-solid fa-phone" style="margin-right:6px;font-size:13px"></i><span style="cursor:pointer" title="Öğrenci kartını yeni sekmede aç" onclick="ogrKart(\'o:' + k.ogrId + '\')">' + esc(up(o.ad + ' ' + o.soyad)) + '</span></td><td style="text-align:center"><span class="ky-ok' + (pasif ? ' p' : '') + '" title="' + (pasif ? 'Ayrıldı' : 'Aktif') + '"><i class="fa-solid ' + (pasif ? 'fa-minus' : 'fa-check') + '"></i></span></td>' +
           '<td><span class="ky-bd">' + r.n + '</span>' + esc(k.seviye) + '/' + esc(brShort(k.sube)) + ' ' + esc(up(k.sinif)) + '</td><td>' + esc(/^\d+$/.test(k.seviye) ? ('0' + k.seviye).slice(-2) : k.seviye) + '</td><td>' + esc(fdate(k.giris)) + '</td><td>' + esc(k.girisTuru || '') + '</td>' +
-          '<td style="text-align:center">' + (w.length ? '<i class="fa-solid fa-triangle-exclamation" style="color:#FF7F00" title="' + esc(w.join(', ')) + '"></i>' : '') + '</td><td>' + esc(fdate(k.ayrilma)) + '</td><td>' + esc(k.gecme || '') + '</td>' +
+          '<td style="text-align:center">' + (w.length ? '<i class="fa-solid fa-triangle-exclamation" style="color:#FF7F00" title="' + esc(w.join(', ')) + '"></i>' : '') + '</td><td>' + esc(fdate(k.ayrilma)) + '</td>' +
           '<td style="white-space:nowrap"><button type="button" class="ky-ic pl" title="İşlemler" onclick="kyMenu(event,\'' + r.id + '\')"><i class="fa-solid fa-play"></i></button> <button type="button" class="ky-ic dl" title="Kaydı sil" onclick="kyDel(\'' + r.id + '\')"><i class="fa-solid fa-xmark"></i></button></td></tr>';
       });
       h += '</tbody></table></div><div class="ky-pg"><button class="lt" onclick="kyPage(1)"' + (ky.page <= 1 ? ' disabled' : '') + '><i class="fa-solid fa-backward-step"></i></button><button class="lt" onclick="kyPage(' + (ky.page - 1) + ')"' + (ky.page <= 1 ? ' disabled' : '') + '><i class="fa-solid fa-caret-left"></i></button>' +
@@ -15452,7 +15536,7 @@
       for (var p = ky.page + 1; p <= Math.min(pages, ky.page + 4); p++) h += '<button onclick="kyPage(' + p + ')">' + p + '</button>';
       h += '<button class="dk" onclick="kyPage(' + (ky.page + 1) + ')"' + (ky.page >= pages ? ' disabled' : '') + '><i class="fa-solid fa-caret-right"></i></button><button class="dk" onclick="kyPage(' + pages + ')"' + (ky.page >= pages ? ' disabled' : '') + '><i class="fa-solid fa-forward-step"></i></button></div>';
       var act = document.activeElement && document.activeElement.id === 'kyQ';
-      box.innerHTML = h + '<div id="kyAyarBox"></div>'; try { if (window.kyAyarMount) window.kyAyarMount(); } catch (eA) {} try { if (!ky._auto && Object.keys(ky.kyt).length && currentUser && currentUser.role === 'admin') { ky._auto = 1; setTimeout(function() { try { window.kyYilSonlandir(null, null, true); } catch (e) {} }, 400); } } catch (eB) {}
+      box.innerHTML = h; /* v411: Ayarlar artık Modüller sayfasında KURS KAYIT kartının son satırı */ try { if (!ky._auto && Object.keys(ky.kyt).length && currentUser && currentUser.role === 'admin') { ky._auto = 1; setTimeout(function() { try { window.kyYilSonlandir(null, null, true); } catch (e) {} }, 400); } } catch (eB) {}
       if (act) { var qi = document.getElementById('kyQ'); qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
     };
     window.kySort = function(k) { ky.sort = { k: k, d: ky.sort.k === k ? -ky.sort.d : (k === 'giris' ? -1 : 1) }; kyRender(); };
@@ -15467,7 +15551,7 @@
       var k = ky.kyt[id]; if (!k) return;
       var oo = ky.ogr[k.ogrId] || {}; popAt(e, (window.bkmCanImp && window.bkmCanImp() ? '<button onclick="var q=document.getElementById(\'kyPop\');if(q)q.remove();bkmImp(\'' + String(oo.portal || '').replace(/[\'"\\]/g, '') + '\',\'' + String((oo.ad || '') + ' ' + (oo.soyad || '')).replace(/[\'"\\]/g, '') + '\',\'student\')"><i class="fa-solid fa-right-to-bracket" style="color:#0201E3"></i> Bu kullanıcı olarak giriş yap</button>' : '') + '<button onclick="kyRenew(\'' + id + '\')"><i class="fa-solid fa-rotate"></i> Kayıt yenile (sonraki yıl)</button>' +
         (k.durum === 'pasif' ? '<button onclick="kyLeave(\'' + id + '\',true)"><i class="fa-solid fa-rotate-left"></i> Ayrılmayı geri al</button>' : '<button onclick="kyLeave(\'' + id + '\')"><i class="fa-solid fa-person-walking-arrow-right"></i> Ayrılma işle</button>') +
-        '<button onclick="kyPass(\'' + id + '\',\'Geçti\')"><i class="fa-solid fa-circle-check" style="color:#22b455"></i> Sınıf geçti</button><button onclick="kyPass(\'' + id + '\',\'Kaldı\')"><i class="fa-solid fa-circle-xmark" style="color:#F00000"></i> Sınıfta kaldı</button><button onclick="kyPass(\'' + id + '\',\'\')">Geçme durumunu temizle</button>');
+        '');
     };
     function upd(id, patch, msg) {
       if (!ready()) { alert('Bulut bağlantısı yok; işlem yapılamadı. Bağlantı gelince tekrar deneyin.'); return; }
@@ -15493,8 +15577,8 @@
       document.body.appendChild(o); o.querySelector('#kyAskOk').onclick = function() { if (ok() !== false) o.remove(); };
     }
     window.kyExcel = function() {
-      var rows = rowsAll(), H = ['Numara', 'Ad', 'Soyad', 'T.C. Kimlik No', 'Eğitim Yılı', 'Şube', 'Sınıf Seviyesi', 'Sınıf', 'Giriş Tarihi', 'Giriş Türü', 'Durum', 'Ayrılma Tarihi', 'Sınıf Geçme Durumu', 'Doğum Tarihi', 'Cinsiyet', 'Cep Telefonu', 'E-Posta', 'Veli', 'Veli Telefonu'];
-      var data = rows.map(function(r) { var o = r.o, k = r.k, v = (o.veliler || []).filter(Boolean)[0] || {}; return [k.no || '', up(o.ad), up(o.soyad), o.tc || '', k.yil, k.sube, k.seviye, up(k.sinif), fdate(k.giris), k.girisTuru || '', k.durum === 'pasif' ? 'Ayrıldı' : 'Aktif', fdate(k.ayrilma), k.gecme || '', fdate(o.dogum), o.cinsiyet || '', o.tel ? (o.telKod || '+90') + ' ' + o.tel : '', o.eposta || '', up((v.ad || '') + ' ' + (v.soyad || '')).trim(), v.tel ? (v.telKod || '+90') + ' ' + v.tel : '']; });
+      var rows = rowsAll(), H = ['Numara', 'Ad', 'Soyad', 'T.C. Kimlik No', 'Eğitim Yılı', 'Şube', 'Sınıf Seviyesi', 'Sınıf', 'Giriş Tarihi', 'Giriş Türü', 'Durum', 'Ayrılma Tarihi', 'Doğum Tarihi', 'Cinsiyet', 'Cep Telefonu', 'E-Posta', 'Veli', 'Veli Telefonu'];
+      var data = rows.map(function(r) { var o = r.o, k = r.k, v = (o.veliler || []).filter(Boolean)[0] || {}; return [k.no || '', up(o.ad), up(o.soyad), o.tc || '', k.yil, k.sube, k.seviye, up(k.sinif), fdate(k.giris), k.girisTuru || '', k.durum === 'pasif' ? 'Ayrıldı' : 'Aktif', fdate(k.ayrilma), fdate(o.dogum), o.cinsiyet || '', o.tel ? (o.telKod || '+90') + ' ' + o.tel : '', o.eposta || '', up((v.ad || '') + ' ' + (v.soyad || '')).trim(), v.tel ? (v.telKod || '+90') + ' ' + v.tel : '']; });
       var by = exBuildXlsx([{ name: 'Kayıtlar', widths: [10, 16, 16, 15, 12, 20, 10, 10, 14, 14, 10, 14, 14, 14, 9, 17, 24, 22, 17], rows: [{ k: 'title', c: ['KURS KAYIT LİSTESİ — ' + (ky.yil === 'all' ? 'Tüm yıllar' : (ky.yil === 'cur' ? curYil() : ky.yil))] }, { k: 'blank', c: [] }, { k: 'head', c: H }].concat(data.map(function(c) { return { k: 'data', c: c }; })) }]);
       exSave(by, 'KURS KAYIT LİSTESİ ' + (ky.yil === 'all' ? '' : (ky.yil === 'cur' ? curYil() : ky.yil)).trim() + '.xlsx');
     };
@@ -15548,7 +15632,7 @@
       if (hi < 0) throw new Error('Başlık satırı bulunamadı. "Şablon İndir" ile örnek dosyayı kullanın (Ad, Soyad, Numara… sütunları).');
       var sb = scopeBranches(), usedNo = {}, usedTc = {}, seen = {}, out = [], g = function(r, k) { return col[k] === undefined ? '' : r[col[k]]; };
       var byTc = {}, byName = {}, byNo = {}; Object.keys(ky.ogr).forEach(function(id) { var o = ky.ogr[id]; if (o.tc) byTc[o.tc] = id; var nk = kf(o.ad + o.soyad); (byName[nk] = byName[nk] || []).push(id); });
-      Object.keys(ky.kyt).forEach(function(id) { var k = ky.kyt[id]; if (k && k.no) (byNo[String(k.no)] = byNo[String(k.no)] || []).push(k); });
+      Object.keys(ky.kyt).forEach(function(id) { var k = ky.kyt[id]; if (k && k.no) (byNo[String(k.sube) + '|' + String(k.no)] = byNo[String(k.sube) + '|' + String(k.no)] || []).push(k); });
       for (i = hi + 1; i < aoa.length; i++) {
         var r = aoa[i]; if (!r.some(function(x) { return String(x).trim() !== ''; })) continue;
         var ad = String(g(r, 'ad')).trim(), soyad = String(g(r, 'soyad')).trim(); if (!ad && col.adsoyad !== undefined) { var nm = bkName(g(r, 'adsoyad')); ad = nm.ad; soyad = nm.soyad; }
@@ -15561,7 +15645,7 @@
         var dup = kf(ad + soyad) + '|' + (tc || no); if (seen[dup]) { res.msg = 'Dosyada aynı öğrenci birden fazla.'; out.push(res); continue; } seen[dup] = 1;
         // mevcut öğrenci bul
         var oid = tc && byTc[tc] || '', cand = byName[kf(ad + soyad)] || [];
-        if (!oid && no) { var kk = (byNo[no] || [])[0]; if (kk && ky.ogr[kk.ogrId] && kf(ky.ogr[kk.ogrId].ad + ky.ogr[kk.ogrId].soyad) === kf(ad + soyad)) oid = kk.ogrId; }
+        if (!oid && no) { var kk = (byNo[sube + '|' + no] || [])[0]; if (kk && ky.ogr[kk.ogrId] && kf(ky.ogr[kk.ogrId].ad + ky.ogr[kk.ogrId].soyad) === kf(ad + soyad)) oid = kk.ogrId; }
         if (!oid && cand.length === 1) oid = cand[0]; else if (!oid && cand.length > 1) { var inY = cand.filter(function(id) { return Object.keys(ky.kyt).some(function(k) { var q = ky.kyt[k]; return q.ogrId === id && q.yil === yil && q.sube === sube; }); }); if (inY.length === 1) oid = inY[0]; else { res.msg = 'Aynı adda birden fazla kayıtlı öğrenci var; TC veya numara yazın.'; out.push(res); continue; } }
         var dogum = bkDate(g(r, 'dogum')), cins = String(g(r, 'cins')).trim().toLocaleLowerCase('tr'), tel = bkTel(g(r, 'tel')), mail = String(g(r, 'eposta')).trim(), veli = String(g(r, 'veli')).trim(), vtel = bkTel(g(r, 'veliTel')), giris = bkDate(g(r, 'giris')), gt = String(g(r, 'girisT')).trim();
         cins = /^(k|kız|kiz|kadın|kadin|female)/.test(cins) ? 'Kız' : /^(e|erkek|male)/.test(cins) ? 'Erkek' : '';
@@ -15572,17 +15656,17 @@
           if (tc && byTc[tc] && byTc[tc] !== oid) { warn += ' (TC başka öğrencide)'; } else fo('tc', tc, 'TC');
           fo('dogum', dogum, 'doğum'); fo('cinsiyet', cins, 'cinsiyet'); fo('eposta', mail, 'e-posta'); if (tel && !String(po.tel || '').trim()) { po.tel = tel; po.telKod = po.telKod || '+90'; ch.push('telefon'); }
           if (veli || vtel) { po.veliler = po.veliler && po.veliler.length ? po.veliler : []; var v0 = po.veliler[0] || (po.veliler[0] = {}); var vn = bkName(veli); if (veli && !String(v0.ad || '').trim() && !String(v0.soyad || '').trim()) { v0.ad = vn.ad; v0.soyad = vn.soyad; ch.push('veli adı'); } if (vtel && !String(v0.tel || '').trim()) { v0.tel = vtel; v0.telKod = v0.telKod || '+90'; ch.push('veli tel'); } }
-          if (pk) { var fk = function(k, v, lab) { if (v && !String(pk[k] || '').trim()) { pk[k] = v; ch.push(lab); } }; var noOk = no && !(byNo[no] || []).some(function(q) { return q.ogrId !== oid; }); if (no && !noOk && !String(pk.no || '').trim()) warn += ' (numara başka öğrencide)'; else fk('no', noOk ? no : '', 'numara'); fk('seviye', sev, 'seviye'); fk('sinif', sinif, 'sınıf'); fk('giris', giris, 'giriş tarihi'); fk('girisTuru', GIRIS.filter(function(x) { return kf(x) === kf(gt); })[0] || '', 'giriş türü'); }
+          if (pk) { var fk = function(k, v, lab) { if (v && !String(pk[k] || '').trim()) { pk[k] = v; ch.push(lab); } }; var noOk = no && !(byNo[sube + '|' + no] || []).some(function(q) { return q.ogrId !== oid; }); if (no && !noOk && !String(pk.no || '').trim()) warn += ' (numara başka öğrencide)'; else fk('no', noOk ? no : '', 'numara'); fk('seviye', sev, 'seviye'); fk('sinif', sinif, 'sınıf'); fk('giris', giris, 'giriş tarihi'); fk('girisTuru', GIRIS.filter(function(x) { return kf(x) === kf(gt); })[0] || '', 'giriş türü'); }
           else if (no || sev || sinif) warn += ' (' + yil + ' yılında kaydı yok; kayıt bilgisi eklenmedi)';
           res.nm = up(o.ad + ' ' + o.soyad); res.no = (pk && pk.no) || no;
           if (ch.length) { res.st = 'upd'; res.msg = 'Eklenecek: ' + ch.join(', ') + warn; res.o = po; res.k = pk; res.kid = kid; res.oid = oid; } else { res.st = 'same'; res.msg = 'Eksik bilgi yok / dosyada tamamlanacak bilgi yok.' + warn; }
-          if (no && (!pk || !String(pk.no || '').trim() || String(pk.no) === no)) usedNo[no] = 1; out.push(res); continue;
+          if (no && (!pk || !String(pk.no || '').trim() || String(pk.no) === no)) usedNo[sube + '|' + no] = 1; out.push(res); continue;
         }
         // --- yeni kayıt
         if (!no) { res.msg = 'Yeni kayıt için numara zorunlu.'; out.push(res); continue; }
-        if ((byNo[no] || []).length || usedNo[no]) { res.msg = 'Bu numara başka bir öğrencide kayıtlı: ' + no; out.push(res); continue; }
+        if ((byNo[sube + '|' + no] || []).length || usedNo[sube + '|' + no]) { res.msg = 'Bu numara bu şubede (' + sube + ') başka bir öğrencide kayıtlı: ' + no; out.push(res); continue; }
         if (!sev || !sinif) { res.msg = 'Sınıf seviyesi ve sınıf zorunlu (ör. Seviye 8, Sınıf A).'; out.push(res); continue; }
-        usedNo[no] = 1; if (tc) usedTc[tc] = 1; var vnm = bkName(veli);
+        usedNo[sube + '|' + no] = 1; if (tc) usedTc[tc] = 1; var vnm = bkName(veli);
         var no2 = { kayitTuru: 'Asil', kimlikTuru: 'TC', tc: tc, ad: ad, soyad: soyad, dogum: dogum, cinsiyet: cins, eposta: mail, telKod: '+90', tel: tel, adresler: [], veliler: (veli || vtel) ? [{ ad: vnm.ad, soyad: vnm.soyad, tel: vtel, telKod: '+90' }] : [] };
         var nk2 = { yil: yil, sube: sube, seviye: sev, sinif: sinif, no: no, giris: giris || now(), girisTuru: GIRIS.filter(function(x) { return kf(x) === kf(gt); })[0] || 'Yeni Kayıt', durum: 'aktif' };
         res.st = 'new'; res.msg = sev + '-' + sinif + ' · ' + sube + (warn || ''); res.o = no2; res.k = nk2; out.push(res);
@@ -15622,9 +15706,9 @@
     // ---------- sihirbaz ----------
     function blankOgr() { return { kayitTuru: 'Asil', kimlikTuru: 'TC', tc: '', ad: '', soyad: '', dogum: '', cinsiyet: '', eposta: '', telKod: '+90', tel: '', adresler: [], veliler: [] }; }
     function kEnded(k) { return !k || k.durum === 'pasif' || !!(k.yil && window.BKMYIL && window.BKMYIL.dayEnd(k.yil) <= todayKey()); }
-    function noTaken(no, oid) { var t = parseInt(no, 10); if (!(t > 0)) return false; return Object.keys(ky.kyt).some(function(i) { var k = ky.kyt[i]; return k && !kEnded(k) && k.ogrId !== oid && parseInt(k.no, 10) === t; }); }
-    function nextNo() { var used = {}; Object.keys(ky.kyt).forEach(function(i) { var k = ky.kyt[i]; if (kEnded(k)) return; var n = parseInt(k.no, 10); if (n > 0) used[n] = 1; }); var n = 1; while (used[n]) n++; return String(n); }
-    function blankKyt() { var ls = ''; try { ls = localStorage.getItem('bkm_kayit_last_sube') || ''; } catch (e) {} return { yil: curYil(), sube: (scopeBranches().length === 1 ? scopeBranches()[0] : ls), seviye: '', sinif: '', no: nextNo(), giris: now(), girisTuru: 'Yeni Kayıt' }; }
+    function noTaken(no, oid, sube) { var t = parseInt(no, 10); if (!(t > 0)) return false; return Object.keys(ky.kyt).some(function(i) { var k = ky.kyt[i]; return k && !kEnded(k) && k.ogrId !== oid && parseInt(k.no, 10) === t && String(k.sube || '') === String(sube || ''); }); }
+    function nextNo(sube) { var used = {}; Object.keys(ky.kyt).forEach(function(i) { var k = ky.kyt[i]; if (kEnded(k) || String(k.sube || '') !== String(sube || '')) return; var n = parseInt(k.no, 10); if (n > 0) used[n] = 1; }); var n = 1; while (used[n]) n++; return String(n); }
+    function blankKyt() { var ls = ''; try { ls = localStorage.getItem('bkm_kayit_last_sube') || ''; } catch (e) {} var sb0 = (scopeBranches().length === 1 ? scopeBranches()[0] : ls); return { yil: curYil(), sube: sb0, seviye: '', sinif: '', no: nextNo(sb0), giris: now(), girisTuru: 'Yeni Kayıt' }; }
     function clone(o) { return JSON.parse(JSON.stringify(o)); }
     function openWiz(w) { ky.w = w; var ov = document.getElementById('kyWiz'); if (!ov) { ov = document.createElement('div'); ov.id = 'kyWiz'; ov.className = 'ky-ov'; document.body.appendChild(ov); } ov.style.display = 'flex'; wizRender(); }
     window.kyAdd = function() { openWiz({ mode: 'add', choose: true, pick: '', step: 0, ogr: blankOgr(), kyt: blankKyt(), foto: null, fotoCh: false, search: '', errs: {} }); };
@@ -15647,7 +15731,7 @@
     };
     function startRenew(oid) {
       var o = ky.ogr[oid], last = null; Object.keys(ky.kyt).forEach(function(i) { var k = ky.kyt[i]; if (k.ogrId === oid && (!last || k.yil > last.yil)) last = k; });
-      var k2 = blankKyt(); if (last) { k2.yil = curYil(); k2.sube = last.sube; k2.no = (last.no && !noTaken(last.no, oid)) ? last.no : nextNo(); k2.sinif = last.sinif; var sv = parseInt(last.seviye, 10); k2.seviye = isNaN(sv) ? last.seviye : String(Math.min(12, sv + 1)); }
+      var k2 = blankKyt(); if (last) { k2.yil = curYil(); k2.sube = last.sube; k2.no = (last.no && !noTaken(last.no, oid, last.sube)) ? last.no : nextNo(last.sube); k2.sinif = last.sinif; var sv = parseInt(last.seviye, 10); k2.seviye = isNaN(sv) ? last.seviye : String(Math.min(12, sv + 1)); }
       k2.girisTuru = 'Kayıt Yenileme';
       openWiz({ mode: 'renew', choose: false, step: 1, ogr: clone(o), kyt: k2, ogrId: oid, foto: ky.foto[oid] || null, fotoCh: false, errs: {} });
     }
@@ -15665,6 +15749,9 @@
       var w = ky.w; if (!w) return; var p = el.dataset.p, v = el.value;
       if (p === 'ogr.tc' && (w.ogr.kimlikTuru || 'TC') === 'TC') { v = v.replace(/\D/g, '').slice(0, 11); el.value = v; }
       if (/\.tel$/.test(p)) { v = v.replace(/\D/g, '').replace(/^0+/, '').slice(0, 10); el.value = v.replace(/^(\d{3})(\d{0,3})(\d{0,2})(\d{0,2}).*$/, function(m, a, b, c, d) { return [a, b, c, d].filter(Boolean).join(' '); }); }
+      if (p === 'kyt.sube' && w.mode !== 'edit' && w.kyt) { /* v415: numara şubeye özel; otomatik verilmiş numara şube değişince yeniden hesaplanır */
+        try { if (String(w.kyt.no || '') === nextNo(w.kyt.sube)) { var nn = nextNo(v), ni = document.querySelector('[data-p="kyt.no"]'); w.kyt.no = nn; if (ni) ni.value = nn; } } catch (e) {}
+      }
       setPath(w, p, v); if (p === 'acc.un' && w.acc) w.acc.manual = true;
       var f = el.closest('.ky-f'); if (f && el.dataset.req) f.classList.toggle('bad', badNow(p, v));
       if (rerender && /kimlikTuru|seviye$/.test(p)) wizRender();
@@ -15721,7 +15808,7 @@
         h += '<div style="grid-column:1/-1;margin:10px 0 2px;padding:8px 10px;border-left:4px solid #FF7F00;background:#fff7ed;border-radius:8px;font-size:12.5px;color:#334155"><b>🔑 Öğrenci Giriş Bilgileri</b> — Kayıt tamamlanınca bu bilgilerle hesap oluşur ve veliye mesaj olarak iletilmek üzere hazırlanır.</div>';
         h += fld('Kullanıcı Adı', inp('acc.un', w.acc.un, 'ad_soyad_sube', 'text', 'data-req="1" autocomplete="off"' + (w.acc.existing ? ' readonly style="background:#eef2f7"' : '')), true, !String(w.acc.un || '').trim());
         h += fld('Şifre', inp('acc.pw', w.acc.pw, 'Şifre', 'text', 'data-req="1" autocomplete="off"') + '<button type="button" class="ky-b out" style="margin-left:6px;height:32px" onclick="kyAccGen()" title="Yeni şifre oluştur"><i class="fa-solid fa-rotate"></i> Oluştur</button>', true, String(w.acc.pw || '').length < 4);
-        if (w.mode === 'edit') { h += fld('Ayrılma Tarihi', inp('kyt.ayrilma', k.ayrilma || '', '', 'date', ''), false) + fld('Sınıf Geçme Durumu', sel('kyt.gecme', k.gecme || '', ['Geçti', 'Kaldı'], '', true), false); }
+        if (w.mode === 'edit') { h += fld('Ayrılma Tarihi', inp('kyt.ayrilma', k.ayrilma || '', '', 'date', ''), false); }
       } else if (s === 2) {
         h += (o.adresler || []).map(function(a, i) {
           return '<div class="ky-sub"><button type="button" class="ky-b out" style="position:absolute;right:8px;top:8px;height:28px" onclick="kyRow(\'adresler\',' + i + ')"><i class="fa-solid fa-trash"></i></button>' + fld('Adres Tipi', sel('ogr.adresler.' + i + '.tip', a.tip || 'Ev', ['Ev', 'İş', 'Diğer'], ''), false) + fld('İl', inp('ogr.adresler.' + i + '.il', a.il, 'İl', 'text', ''), false) + fld('İlçe', inp('ogr.adresler.' + i + '.ilce', a.ilce, 'İlçe', 'text', ''), false) + fld('Açık Adres', '<textarea data-p="ogr.adresler.' + i + '.adres" oninput="kyIn(this)">' + esc(a.adres || '') + '</textarea>', false) + '</div>';
@@ -15779,7 +15866,7 @@
         accInit(w); var au = String(w.acc.un || '').trim(); if (!au) e.push('Kullanıcı adı zorunlu.'); else if (!/^[a-z0-9_.\-]+$/i.test(au)) e.push('Kullanıcı adında yalnızca harf, rakam, _ . - kullanın (Türkçe karakter ve boşluk olmaz).'); else if (accUser(au) && String(accUser(au).username).toLowerCase() !== String(w.acc.own || '').toLowerCase()) e.push('"' + au + '" kullanıcı adı başka bir hesapta var.');
         if (String(w.acc.pw || '').trim().length < 4) e.push('Şifre en az 4 karakter olmalı.');
         if (!String(k.no || '').trim()) e.push('Öğrenci numarası zorunlu.'); if (!k.giris) e.push('Giriş tarihi zorunlu.'); if (!k.girisTuru) e.push('Giriş türü seçin.');
-        if (String(k.no || '').trim()) { var oid = w.ogrId || null; var c = Object.keys(ky.kyt).filter(function(i) { var kk = ky.kyt[i]; return String(kk.no || '') === String(k.no).trim() && kk.ogrId !== oid; })[0]; if (c) { var oo = ky.ogr[ky.kyt[c].ogrId]; e.push('Bu numara başka bir öğrencide: ' + (oo ? up(oo.ad + ' ' + oo.soyad) : '')); } }
+        if (String(k.no || '').trim()) { var oid = w.ogrId || null; var c = Object.keys(ky.kyt).filter(function(i) { var kk = ky.kyt[i]; return String(kk.no || '') === String(k.no).trim() && kk.ogrId !== oid && String(kk.sube || '') === String(k.sube || ''); })[0]; if (c) { var oo = ky.ogr[ky.kyt[c].ogrId]; e.push('Bu numara bu şubede başka bir öğrencide: ' + (oo ? up(oo.ad + ' ' + oo.soyad) : '')); } }
         if (w.mode !== 'edit') { var same = Object.keys(ky.kyt).filter(function(i) { return ky.kyt[i].ogrId === w.ogrId && ky.kyt[i].yil === k.yil; })[0]; if (w.ogrId && same) e.push('Bu öğrenci ' + k.yil + ' eğitim yılında zaten kayıtlı.'); }
       }
       return e;
@@ -16166,6 +16253,10 @@
       if (!chk()) return; a98Sync();
       var d = S.dr, e = d.id && ACC.contracts[d.id], name = d.who.trim(), p = S._pick && S._pick.name === name ? S._pick : null;
       if (!name) { alert('Öğrenci adı zorunludur.'); return; }
+      if (!e) { /* v407: aynı öğrenci için ikinci sözleşme engeli */
+        var nn = function(x) { return String(x || '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim(); }, dup = Object.values(ACC.contracts).filter(function(c) { return c.type === 'student' && ((p && p.key && c.student === p.key) || nn(c.name) === nn(name)); })[0];
+        if (dup) { alert('Bu öğrencinin zaten sözleşmesi var: ' + dup.name + (dup.class ? ' — ' + dup.class : '') + (dup.year ? ' (' + dup.year + ')' : '') + '\n\nİkinci sözleşme girilemez. Değişiklik için listeden mevcut sözleşmeyi açıp düzenleyin.'); S.stuEdit = dup.id; S.dr = null; accRender(); return; }
+      }
       if (!d.items.length) { alert('En az bir ücret kalemi ekleyin.'); return; }
       for (var i = 0; i < d.items.length; i++) {
         var it = d.items[i]; if (!String(it.ad || '').trim()) { alert((i + 1) + '. ücret kaleminin adı boş. Listeden bir kalem seçin veya "Diğer" ile adını yazın.'); return; }
@@ -16205,6 +16296,7 @@
       var cs = stuContracts().sort(function(a, b) { return String(a.name).localeCompare(String(b.name), 'tr'); }), lbl = {}; S.cmap = {};
       cs.forEach(function(c) { var s = stuStatus(c); lbl[c.id] = c.name + ' — ' + c.class + ' — ' + short(c.branch) + ' — Kalan ' + fmt(s.rest); S.cmap[lbl[c.id]] = c; });
       var ec = e && e.contract && ACC.contracts[e.contract], isO = e && e.kind !== 'tuition', f = e || {};
+      if (!e && S.payPre && ACC.contracts[S.payPre] && S.cmap[lbl[S.payPre]]) ec = ACC.contracts[S.payPre];
       var form = card(payBanner(S.lastPayT) + '<b>' + (e ? 'Tahsilatı düzenle' : 'Tahsilat ekle') + '</b><div style="' + GRID + '">' +
         L('Tahsilat türü', '<select id="p_type" class="qs-in" onchange="a93PayType()"><option value="stu"' + (isO ? '' : ' selected') + '>Öğrenci ödemesi</option><option value="oth"' + (isO ? ' selected' : '') + '>Diğer gelir (kayıt ücreti, kitap vb.)</option></select>') +
         '<div id="p_stuBox" style="' + (isO ? 'display:none;' : '') + 'grid-column:span 2">' + L('Öğrenci sözleşmesi', '<input id="p_who" class="qs-in" list="p_pool" placeholder="Öğrenci ara / seç" value="' + E(ec ? lbl[ec.id] || ec.name : '') + '"><datalist id="p_pool">' + cs.map(function(c) { return '<option value="' + E(lbl[c.id]) + '">'; }).join('') + '</datalist>') + '</div>' +
@@ -16232,7 +16324,7 @@
     };
     window.a93PayType = function() { var o = g('p_type') === 'oth'; $('p_stuBox').style.display = o ? 'none' : ''; $('p_othBox').style.display = o ? 'grid' : 'none'; };
     window.a93SavePay = function() {
-      if (!chk()) return;
+      if (!chk()) return; S.payPre = '';
       var e = S.payEdit && ACC.payments[S.payEdit], amt = num('p_amt'), date = g('p_date'), o = { id: e ? e.id : accId('p'), date: date, amount: amt, method: g('p_method'), note: g('p_note').trim() };
       if (!okAmt(amt) || !okDate(date)) return;
       if (g('p_type') === 'stu') {
@@ -17751,9 +17843,24 @@ body.mod-etut>header #userBadge button{color:#475569!important}
   window.ogrSinavHazir = function() { return !!(O.sinav && Object.keys(O.sinav).length && O.sonuc); };
   window.ogrSinavlar = function(ogrId) {
     var out = []; if (!ogrId) return out;
-    Object.keys(O.sinav || {}).forEach(function(sid) { var sn = O.sinav[sid]; if (!sn) return; var rs = (O.sonuc || {})[sid] || {}; Object.keys(rs).forEach(function(k) { var row = rs[k]; if (row && row.ogr === ogrId) { try { var st = stats(sn, row); out.push({ id: sid, ad: sn.ad, tur: sn.tur, tarih: sn.tarih, d: st.d, y: st.y, b: st.b, net: st.net, puan: st.puan, tot: totalQ(sn), eksik: st.eksik }); } catch (e) {} } }); });
+    Object.keys(O.sinav || {}).forEach(function(sid) { var sn = O.sinav[sid]; if (!sn) return; var rs = (O.sonuc || {})[sid] || {}; Object.keys(rs).forEach(function(k) { var row = rs[k]; if (row && row.ogr === ogrId) { try { var st = stats(sn, row); out.push({ id: sid, ad: sn.ad, tur: sn.tur, tarih: sn.tarih, d: st.d, y: st.y, b: st.b, net: st.net, puan: st.puan, tot: totalQ(sn), eksik: st.eksik, sira: rankOf(sid, sn, rs, ogrId, st, "") }); } catch (e) {} } }); });
     return out;
   };
+  // v407: şube / kurum sıralaması (puan varsa puana, yoksa nete göre)
+  var RKC = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+  function rankOf(sid, sn, rs, ogrId, st, sube) {
+    var lst = RKC && RKC.get(rs);
+    if (!lst) {
+      lst = []; Object.keys(rs).forEach(function(k) { var r = rs[k]; if (!r) return; try { var x = stats(sn, r); if (x.eksik) return; lst.push({ o: r.ogr || '', v: x.puan != null ? x.puan : x.net, h: x.puan != null }); } catch (e) {} });
+      if (RKC) RKC.set(rs, lst);
+    }
+    var mine = st.puan != null ? st.puan : st.net, sb = {};
+    try { var kt = (window.ky && window.ky.kyt) || {}; Object.keys(kt).forEach(function(i) { var q = kt[i]; if (q && q.ogrId && q.sube && (!sb[q.ogrId] || String(q.yil || '') > sb[q.ogrId].y)) sb[q.ogrId] = { s: q.sube, y: String(q.yil || '') }; }); } catch (e) {}
+    var my = sube || (sb[ogrId] && sb[ogrId].s) || '', K = { n: lst.length, r: 1 }, B = { n: 0, r: 1 };
+    lst.forEach(function(x) { if (x.v > mine + 1e-9) K.r++; });
+    lst.forEach(function(x) { var s2 = sb[x.o] && sb[x.o].s; if (my && s2 === my) { B.n++; if (x.v > mine + 1e-9) B.r++; } });
+    return { k: K, b: my ? B : null, sube: my };
+  }
   function totalQ(sn) { return flat(sn).reduce(function(a, d) { return a + d.n; }, 0); }
   function keyCount(sn) { return flat(sn).reduce(function(a, d) { return a + d.key.replace(/-/g, '').length; }, 0); }
   function kazCount(sn) { return flat(sn).reduce(function(a, d) { return a + d.kz.filter(function(z) { return z.length; }).length; }, 0); }
@@ -23107,8 +23214,9 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
       var ins = arr(c.installments).map(function(i) { var take = Math.min(left, +i.amount); left -= take; var rest = Math.round((i.amount - take) * 100) / 100, lt = rest > 0.009 && i.due && i.due < TODAY; if (lt) { late++; lateAmt += rest; } return { n: i.n, due: i.due, amount: +i.amount, paid: take, rest: rest, late: lt }; });
       return '<div style="border:1px solid #e5e9f0;border-radius:10px;padding:10px;margin-bottom:8px"><div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:6px"><span><b>' + E(c.year || '') + '</b> ' + E(String(c.branch || '').replace(/BKM AKADEMİ\s*/i, '')) + '</span><span>Sözleşme: <b>' + money(tot) + '</b></span><span style="color:#16a34a">Ödenen: <b>' + money(paid) + '</b></span><span style="color:' + (tot - paid > 0.009 ? '#dc2626' : '#16a34a') + '">Kalan: <b>' + money(Math.max(0, tot - paid)) + '</b></span>' + (late ? '<span style="color:#dc2626;font-weight:800">⚠ ' + late + ' gecikmiş taksit (' + money(lateAmt) + ')</span>' : '') + '</div>' +
         '<div class="ok-sc"><table class="ok-t"><thead><tr><th>Taksit</th><th>Vade</th><th>Tutar</th><th>Ödenen</th><th>Durum</th></tr></thead><tbody>' + ins.map(function(i) { return '<tr><td>' + (i.n === 0 ? 'Peşinat' : i.n + '. Taksit') + '</td><td>' + trD(i.due) + '</td><td>' + money(i.amount) + '</td><td>' + money(i.paid) + '</td><td style="font-weight:800;color:' + (i.rest <= 0.009 ? '#16a34a' : i.late ? '#dc2626' : '#d97706') + '">' + (i.rest <= 0.009 ? 'Ödendi' : i.late ? 'Gecikmiş' : 'Bekliyor') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
-    }).join('') + '</div>';
+    }).join('') + '<div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap">' + cs.map(function(c) { return '<button type="button" style="background:#16a34a;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:800;cursor:pointer" onclick="okTahsilat(\'' + E(c.id) + '\')">💳 Tahsilat Al' + (cs.length > 1 ? ' (' + E(c.year || '') + ')' : '') + '</button>'; }).join('') + '</div></div>';
   }
+  window.okTahsilat = function(id) { window.open(location.pathname + '?tahsilat=' + encodeURIComponent(id), '_blank'); };
   function exams() {
     var l = []; try { l = window.ogrSinavlar ? window.ogrSinavlar(S.ogrId) : []; } catch (e) {}
     return l.filter(function(x) { return x.eksik === 0 || x.eksik == null; }).sort(function(a, b) { return String(a.tarih).localeCompare(String(b.tarih)); });
@@ -23140,8 +23248,8 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
       if (cs) trend = '<div style="margin-bottom:8px"><div style="font-size:12px;color:#475569;font-weight:700;margin-bottom:4px">📈 Gelişim: önceki ' + N + ' sınav → son ' + N + ' sınav</div><div style="display:flex;gap:8px;flex-wrap:wrap">' + cs + '</div></div>';
     })();
     var rows = l.slice().reverse(), f3 = function(n) { return (Math.round(n * 1000) / 1000).toLocaleString('tr-TR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }); };
-    return '<div class="ok-c full"><h3>📝 Sınav Bilgileri</h3>' + tp + trend + '<div class="ok-sc"><table class="ok-t"><thead><tr><th>#</th><th>Sınav</th><th>Form</th><th>Tarih</th><th>Doğru</th><th>Yanlış</th><th>Boş</th><th>Net</th><th>Net Yüzdesi</th>' + (hasP ? '<th>Puan</th>' : '') + '</tr></thead><tbody>' +
-      rows.map(function(x, i) { return '<tr><td>' + (i + 1) + '</td><td style="color:#2563eb">' + E(x.ad) + '</td><td>' + E(x.tur || '') + '</td><td>' + trL(x.tarih) + '</td><td>' + x.d + '</td><td>' + x.y + '</td><td>' + x.b + '</td><td>' + f3(x.net) + '</td><td>' + f3(x.tot ? x.net / x.tot * 100 : 0) + '</td>' + (hasP ? '<td><b>' + (x.puan != null ? f3(x.puan) : '') + '</b></td>' : '') + '</tr>'; }).join('') + '</tbody></table></div></div>';
+    return '<div class="ok-c full"><h3>📝 Sınav Bilgileri</h3>' + tp + trend + '<div class="ok-sc"><table class="ok-t"><thead><tr><th>#</th><th>Sınav</th><th>Form</th><th>Tarih</th><th>Doğru</th><th>Yanlış</th><th>Boş</th><th>Net</th><th>Net Yüzdesi</th>' + (hasP ? '<th>Puan</th>' : '') + '<th>Şube Sırası</th><th>Kurum Sırası</th></tr></thead><tbody>' +
+      rows.map(function(x, i) { return '<tr><td>' + (i + 1) + '</td><td style="color:#2563eb">' + E(x.ad) + '</td><td>' + E(x.tur || '') + '</td><td>' + trL(x.tarih) + '</td><td>' + x.d + '</td><td>' + x.y + '</td><td>' + x.b + '</td><td>' + f3(x.net) + '</td><td>' + f3(x.tot ? x.net / x.tot * 100 : 0) + '</td>' + (hasP ? '<td><b>' + (x.puan != null ? f3(x.puan) : '') + '</b></td>' : '') + '<td style="white-space:nowrap">' + (x.sira && x.sira.b ? '<b>' + x.sira.b.r + '</b> / ' + x.sira.b.n + ' kişi' : '—') + '</td><td style="white-space:nowrap">' + (x.sira && x.sira.k ? '<b>' + x.sira.k.r + '</b> / ' + x.sira.k.n + ' kişi' : '—') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
   }
   window.okTab = function(t) { tab = t; draw(); };
   window.okMeas = function(m) { meas = m; draw(); };
@@ -26937,8 +27045,31 @@ window.BKM_OKUL_PROJE = ["Cumhuriyet Kız Anadolu İmam Hatip Lisesi (Proje Okul
     var k = Object.assign({}, S.ay.kapali || {}); k[ds] = true; S.ay.kapali = k;
     db().ref('rgRandevuAyar/' + key(S.reh)).set(S.ay).then(draw, function () { alert('Kaydedilemedi.'); });
   };
+  // v407: saate tıklayınca öğrenci arama / seçme penceresi
+  var PK = null;
+  function rgrPicker(ds, s, e) {
+    PK = { ds: ds, s: s, e: e }; var o = document.getElementById('rgrPk'); if (o) o.remove(); o = document.createElement('div'); o.id = 'rgrPk';
+    o.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(15,23,42,.6);display:flex;align-items:flex-start;justify-content:center;padding:30px 14px;overflow:auto';
+    o.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:520px;width:100%;padding:14px;box-shadow:0 10px 40px rgba(0,0,0,.35)"><div style="display:flex;align-items:center;margin-bottom:8px"><b style="flex:1;font-size:16px">' + trd(ds) + ' · ' + s + '–' + e + ' — Öğrenci seç</b><button type="button" onclick="rgrPkKapat()" style="border:0;background:#e2e8f0;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer">Kapat</button></div>' +
+      '<div style="display:flex;gap:8px"><input id="rgrPkQ" placeholder="Öğrenci ara (ad, soyad, sınıf)" oninput="rgrPkAra()" autocomplete="off" style="flex:1;padding:10px;border:1px solid #cbd5e1;border-radius:8px"><button type="button" onclick="rgrPkAra()" style="border:0;background:#0201E3;color:#fff;border-radius:8px;padding:0 16px;font-weight:700;cursor:pointer">Ara</button></div>' +
+      '<textarea id="rgrPkN" rows="2" placeholder="Görüşme notu (isteğe bağlı)" style="width:100%;margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:8px"></textarea><div id="rgrPkL" style="margin-top:8px;max-height:340px;overflow:auto;border:1px solid #e2e8f0;border-radius:10px"></div></div>';
+    document.body.appendChild(o); rgrPkAra(); setTimeout(function () { var i = document.getElementById('rgrPkQ'); if (i) i.focus(); }, 30);
+  }
+  window.rgrPkKapat = function () { var o = document.getElementById('rgrPk'); if (o) o.remove(); PK = null; };
+  window.rgrPkAra = function () {
+    var el = document.getElementById('rgrPkL'); if (!el) return; var q = fo((document.getElementById('rgrPkQ') || {}).value || '').trim(), toks = q.split(/\s+/).filter(Boolean);
+    var l = students().filter(function (u) { var h = fo(u.name) + ' ' + fo(u.class); return toks.every(function (t) { return h.indexOf(t) > -1; }); }).slice(0, 60);
+    window.__rgrPkL = l;
+    el.innerHTML = l.length ? l.map(function (u, i) { return '<button type="button" onclick="rgrPkSec(' + i + ')" style="display:flex;width:100%;gap:8px;text-align:left;padding:9px 12px;border:0;border-bottom:1px solid #f1f5f9;background:#fff;cursor:pointer;font-size:14px"><b style="flex:1">' + E(u.name) + '</b><span style="color:#64748b">' + E(u.class || '') + '</span></button>'; }).join('') : '<div style="padding:12px;color:#64748b">Eşleşen öğrenci yok.</div>';
+  };
+  window.rgrPkSec = function (i) {
+    var u = (window.__rgrPkL || [])[i], p = PK; if (!u || !p) return; S.st = u.username;
+    var n = (document.getElementById('rgrPkN') || {}).value || ''; rgrPkKapat();
+    var inp = document.getElementById('rgrNote'); if (inp && n) inp.value = n;
+    window.rgrBook(p.ds, p.s, p.e); S.st = '';
+  };
   window.rgrBook = function (ds, s, e) {
-    var un = S.st; if (!un) { alert('Önce üstten bir öğrenci seçin.'); return; }
+    var un = S.st; if (!un) { rgrPicker(ds, s, e); return; }
     var u = users().filter(function (x) { return x && x.username === un; })[0]; if (!u) return;
     var same = S.list.filter(function (x) { return x.student === un && x.date === ds && x.status !== 'iptal'; })[0];
     if (same && !confirm(u.name + ' için bu gün zaten ' + same.start + ' saatinde randevu var. Yine de eklensin mi?')) return;
@@ -27310,7 +27441,7 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
       if (++tries > 60) clearInterval(iv);
       var c = (window.HUB_MENUS || []).filter(function(m) { return m.items.some(function(i) { return i.name === 'Öğrenci Kayıt'; }); })[0]; if (!c) return;
       var it = { name: 'Yönetici Ayarları', key: 'kayit', desc: 'Öğretmen / öğrenci / sınıf yönetimi, kullanıcı yetkileri, şifre yönetimi, veri silme, koç değiştirme (yönetici)', go: function() { try { openSettings(); var m = document.getElementById('settingsModal'); if (m) { m.style.zIndex = 100000; m.scrollTop = 0; window.bkmSetZ && window.bkmSetZ(); } } catch (e) { alert('Yönetici ayarları açılamadı: ' + e.message); } } };
-      if (!c.items.some(function(i) { return i.name === it.name; })) c.items.push(it); clearInterval(iv); try { hubRender(); } catch (e) {}
+      /* v413: Yönetici Ayarları satırı kaldırıldı */ c.items = c.items.filter(function(i) { return i.name !== it.name; }); clearInterval(iv); try { hubRender(); } catch (e) {}
     } catch (e) {}
   }, 500);
 })();
@@ -28299,6 +28430,1108 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
 
 </script>
 <script>
+// =====================================================================
+// v403: AKILLI TAHTA MODÜLÜ (Faz 1) — kurum bazlı açılır/kapanır
+//  - Yönetici: şube bazında modülü aç/kapat, tahta ekle/çıkar (sayı artırılıp azaltılabilir), ders saatleri, gün sonu kapanış,
+//    tahta listesi (çevrimiçi / açık / kilitli), Aç · Kilitle · Duyuru · Kapat, toplu kilitle / hepsini kapat, kayıt (log)
+//  - Öğretmen: kendi şubesindeki tahtaları Sanal Koç'tan açar / kilitler / süre uzatır (ayrı uygulama gerekmez)
+//  - Tahta ekranı:  <site>/?tahta=<id>&k=<anahtar>   (tahtada tam ekran açılan kilit ekranı; QR ile öğretmen açar)
+//  - Tahtadaki kabuk programı (Windows/Android, Faz 2) bu sayfayı gösterir; durum değişince window.chrome.webview / TahtaAndroid köprüsüne mesaj gider
+//  Veri yolları (yalnızca yeni, kök: tahta): tahta/ayar/<şube>, tahta/cihaz/<id>, tahta/durum/<id>, tahta/komut/<id>, tahta/log/<id>
+// =====================================================================
+// ---- QR üretici (internetsiz): Kazuhiko Arase "QRCode for JavaScript", MIT lisansı — http://www.d-project.com/ — "QR Code" DENSO WAVE INCORPORATED tescilli markasıdır
+var __BKMQR = (function() { var M = {}, C = {}; function req(n) { n = String(n).replace("./", ""); if (C[n]) return C[n].exports; var m = { exports: {} }; C[n] = m; M[n](m, m.exports, req); return m.exports; }
+M["QRMode"] = function(module, exports, require) {
+module.exports = {
+    MODE_NUMBER :       1 << 0,
+    MODE_ALPHA_NUM :    1 << 1,
+    MODE_8BIT_BYTE :    1 << 2,
+    MODE_KANJI :        1 << 3
+};
+};
+M["QRErrorCorrectLevel"] = function(module, exports, require) {
+module.exports = {
+	L : 1,
+	M : 0,
+	Q : 3,
+	H : 2
+};
+};
+M["QRMaskPattern"] = function(module, exports, require) {
+module.exports = {
+	PATTERN000 : 0,
+	PATTERN001 : 1,
+	PATTERN010 : 2,
+	PATTERN011 : 3,
+	PATTERN100 : 4,
+	PATTERN101 : 5,
+	PATTERN110 : 6,
+	PATTERN111 : 7
+};
+};
+M["QRMath"] = function(module, exports, require) {
+var QRMath = {
+	glog : function(n) {
+		if (n < 1) {
+			throw new Error("glog(" + n + ")");
+		}
+		return QRMath.LOG_TABLE[n];
+	},
+	gexp : function(n) {
+		while (n < 0) {
+			n += 255;
+		}
+		while (n >= 256) {
+			n -= 255;
+		}
+		return QRMath.EXP_TABLE[n];
+	},
+	EXP_TABLE : new Array(256),
+	LOG_TABLE : new Array(256)
+};
+for (var i = 0; i < 8; i++) {
+	QRMath.EXP_TABLE[i] = 1 << i;
+}
+for (var i = 8; i < 256; i++) {
+	QRMath.EXP_TABLE[i] = QRMath.EXP_TABLE[i - 4]
+		^ QRMath.EXP_TABLE[i - 5]
+		^ QRMath.EXP_TABLE[i - 6]
+		^ QRMath.EXP_TABLE[i - 8];
+}
+for (var i = 0; i < 255; i++) {
+	QRMath.LOG_TABLE[QRMath.EXP_TABLE[i] ] = i;
+}
+module.exports = QRMath;
+};
+M["QRPolynomial"] = function(module, exports, require) {
+var QRMath = require('./QRMath');
+function QRPolynomial(num, shift) {
+	if (num.length === undefined) {
+		throw new Error(num.length + "/" + shift);
+	}
+	var offset = 0;
+	while (offset < num.length && num[offset] === 0) {
+		offset++;
+	}
+	this.num = new Array(num.length - offset + shift);
+	for (var i = 0; i < num.length - offset; i++) {
+		this.num[i] = num[i + offset];
+	}
+}
+QRPolynomial.prototype = {
+	get : function(index) {
+		return this.num[index];
+	},
+	getLength : function() {
+		return this.num.length;
+	},
+	multiply : function(e) {
+		var num = new Array(this.getLength() + e.getLength() - 1);
+		for (var i = 0; i < this.getLength(); i++) {
+			for (var j = 0; j < e.getLength(); j++) {
+				num[i + j] ^= QRMath.gexp(QRMath.glog(this.get(i) ) + QRMath.glog(e.get(j) ) );
+			}
+		}
+		return new QRPolynomial(num, 0);
+	},
+	mod : function(e) {
+		if (this.getLength() - e.getLength() < 0) {
+			return this;
+		}
+		var ratio = QRMath.glog(this.get(0) ) - QRMath.glog(e.get(0) );
+		var num = new Array(this.getLength() );
+		for (var i = 0; i < this.getLength(); i++) {
+			num[i] = this.get(i);
+		}
+		for (var x = 0; x < e.getLength(); x++) {
+			num[x] ^= QRMath.gexp(QRMath.glog(e.get(x) ) + ratio);
+		}
+		return new QRPolynomial(num, 0).mod(e);
+	}
+};
+module.exports = QRPolynomial;
+};
+M["QRUtil"] = function(module, exports, require) {
+var QRMode = require('./QRMode');
+var QRPolynomial = require('./QRPolynomial');
+var QRMath = require('./QRMath');
+var QRMaskPattern = require('./QRMaskPattern');
+var QRUtil = {
+    PATTERN_POSITION_TABLE : [
+        [],
+        [6, 18],
+        [6, 22],
+        [6, 26],
+        [6, 30],
+        [6, 34],
+        [6, 22, 38],
+        [6, 24, 42],
+        [6, 26, 46],
+        [6, 28, 50],
+        [6, 30, 54],        
+        [6, 32, 58],
+        [6, 34, 62],
+        [6, 26, 46, 66],
+        [6, 26, 48, 70],
+        [6, 26, 50, 74],
+        [6, 30, 54, 78],
+        [6, 30, 56, 82],
+        [6, 30, 58, 86],
+        [6, 34, 62, 90],
+        [6, 28, 50, 72, 94],
+        [6, 26, 50, 74, 98],
+        [6, 30, 54, 78, 102],
+        [6, 28, 54, 80, 106],
+        [6, 32, 58, 84, 110],
+        [6, 30, 58, 86, 114],
+        [6, 34, 62, 90, 118],
+        [6, 26, 50, 74, 98, 122],
+        [6, 30, 54, 78, 102, 126],
+        [6, 26, 52, 78, 104, 130],
+        [6, 30, 56, 82, 108, 134],
+        [6, 34, 60, 86, 112, 138],
+        [6, 30, 58, 86, 114, 142],
+        [6, 34, 62, 90, 118, 146],
+        [6, 30, 54, 78, 102, 126, 150],
+        [6, 24, 50, 76, 102, 128, 154],
+        [6, 28, 54, 80, 106, 132, 158],
+        [6, 32, 58, 84, 110, 136, 162],
+        [6, 26, 54, 82, 110, 138, 166],
+        [6, 30, 58, 86, 114, 142, 170]
+    ],
+    G15 : (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0),
+    G18 : (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0),
+    G15_MASK : (1 << 14) | (1 << 12) | (1 << 10)    | (1 << 4) | (1 << 1),
+    getBCHTypeInfo : function(data) {
+        var d = data << 10;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) >= 0) {
+            d ^= (QRUtil.G15 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) ) );    
+        }
+        return ( (data << 10) | d) ^ QRUtil.G15_MASK;
+    },
+    getBCHTypeNumber : function(data) {
+        var d = data << 12;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) >= 0) {
+            d ^= (QRUtil.G18 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) ) );    
+        }
+        return (data << 12) | d;
+    },
+    getBCHDigit : function(data) {
+        var digit = 0;
+        while (data !== 0) {
+            digit++;
+            data >>>= 1;
+        }
+        return digit;
+    },
+    getPatternPosition : function(typeNumber) {
+        return QRUtil.PATTERN_POSITION_TABLE[typeNumber - 1];
+    },
+    getMask : function(maskPattern, i, j) {
+        switch (maskPattern) {
+        case QRMaskPattern.PATTERN000 : return (i + j) % 2 === 0;
+        case QRMaskPattern.PATTERN001 : return i % 2 === 0;
+        case QRMaskPattern.PATTERN010 : return j % 3 === 0;
+        case QRMaskPattern.PATTERN011 : return (i + j) % 3 === 0;
+        case QRMaskPattern.PATTERN100 : return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 === 0;
+        case QRMaskPattern.PATTERN101 : return (i * j) % 2 + (i * j) % 3 === 0;
+        case QRMaskPattern.PATTERN110 : return ( (i * j) % 2 + (i * j) % 3) % 2 === 0;
+        case QRMaskPattern.PATTERN111 : return ( (i * j) % 3 + (i + j) % 2) % 2 === 0;
+        default :
+            throw new Error("bad maskPattern:" + maskPattern);
+        }
+    },
+    getErrorCorrectPolynomial : function(errorCorrectLength) {
+        var a = new QRPolynomial([1], 0);
+        for (var i = 0; i < errorCorrectLength; i++) {
+            a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0) );
+        }
+        return a;
+    },
+    getLengthInBits : function(mode, type) {
+        if (1 <= type && type < 10) {
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 10;
+            case QRMode.MODE_ALPHA_NUM  : return 9;
+            case QRMode.MODE_8BIT_BYTE  : return 8;
+            case QRMode.MODE_KANJI      : return 8;
+            default :
+                throw new Error("mode:" + mode);
+            }
+        } else if (type < 27) {
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 12;
+            case QRMode.MODE_ALPHA_NUM  : return 11;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 10;
+            default :
+                throw new Error("mode:" + mode);
+            }
+        } else if (type < 41) {
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 14;
+            case QRMode.MODE_ALPHA_NUM  : return 13;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 12;
+            default :
+                throw new Error("mode:" + mode);
+            }
+        } else {
+            throw new Error("type:" + type);
+        }
+    },
+    getLostPoint : function(qrCode) {
+        var moduleCount = qrCode.getModuleCount();
+        var lostPoint = 0;
+        var row = 0; 
+        var col = 0;
+        for (row = 0; row < moduleCount; row++) {
+            for (col = 0; col < moduleCount; col++) {
+                var sameCount = 0;
+                var dark = qrCode.isDark(row, col);
+                for (var r = -1; r <= 1; r++) {
+                    if (row + r < 0 || moduleCount <= row + r) {
+                        continue;
+                    }
+                    for (var c = -1; c <= 1; c++) {
+                        if (col + c < 0 || moduleCount <= col + c) {
+                            continue;
+                        }
+                        if (r === 0 && c === 0) {
+                            continue;
+                        }
+                        if (dark === qrCode.isDark(row + r, col + c) ) {
+                            sameCount++;
+                        }
+                    }
+                }
+                if (sameCount > 5) {
+                    lostPoint += (3 + sameCount - 5);
+                }
+            }
+        }
+        for (row = 0; row < moduleCount - 1; row++) {
+            for (col = 0; col < moduleCount - 1; col++) {
+                var count = 0;
+                if (qrCode.isDark(row,     col    ) ) count++;
+                if (qrCode.isDark(row + 1, col    ) ) count++;
+                if (qrCode.isDark(row,     col + 1) ) count++;
+                if (qrCode.isDark(row + 1, col + 1) ) count++;
+                if (count === 0 || count === 4) {
+                    lostPoint += 3;
+                }
+            }
+        }
+        for (row = 0; row < moduleCount; row++) {
+            for (col = 0; col < moduleCount - 6; col++) {
+                if (qrCode.isDark(row, col) && 
+                        !qrCode.isDark(row, col + 1) && 
+                         qrCode.isDark(row, col + 2) && 
+                         qrCode.isDark(row, col + 3) && 
+                         qrCode.isDark(row, col + 4) && 
+                        !qrCode.isDark(row, col + 5) && 
+                         qrCode.isDark(row, col + 6) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount - 6; row++) {
+                if (qrCode.isDark(row, col) &&
+                        !qrCode.isDark(row + 1, col) &&
+                         qrCode.isDark(row + 2, col) &&
+                         qrCode.isDark(row + 3, col) &&
+                         qrCode.isDark(row + 4, col) &&
+                        !qrCode.isDark(row + 5, col) &&
+                         qrCode.isDark(row + 6, col) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+        var darkCount = 0;
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount; row++) {
+                if (qrCode.isDark(row, col) ) {
+                    darkCount++;
+                }
+            }
+        }
+        var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+        lostPoint += ratio * 10;
+        return lostPoint;       
+    }
+};
+module.exports = QRUtil;
+};
+M["QRRSBlock"] = function(module, exports, require) {
+var QRErrorCorrectLevel = require('./QRErrorCorrectLevel');
+function QRRSBlock(totalCount, dataCount) {
+	this.totalCount = totalCount;
+	this.dataCount  = dataCount;
+}
+QRRSBlock.RS_BLOCK_TABLE = [
+	[1, 26, 19],
+	[1, 26, 16],
+	[1, 26, 13],
+	[1, 26, 9],
+	[1, 44, 34],
+	[1, 44, 28],
+	[1, 44, 22],
+	[1, 44, 16],
+	[1, 70, 55],
+	[1, 70, 44],
+	[2, 35, 17],
+	[2, 35, 13],
+	[1, 100, 80],
+	[2, 50, 32],
+	[2, 50, 24],
+	[4, 25, 9],
+	[1, 134, 108],
+	[2, 67, 43],
+	[2, 33, 15, 2, 34, 16],
+	[2, 33, 11, 2, 34, 12],
+	[2, 86, 68],
+	[4, 43, 27],
+	[4, 43, 19],
+	[4, 43, 15],
+	[2, 98, 78],
+	[4, 49, 31],
+	[2, 32, 14, 4, 33, 15],
+	[4, 39, 13, 1, 40, 14],
+	[2, 121, 97],
+	[2, 60, 38, 2, 61, 39],
+	[4, 40, 18, 2, 41, 19],
+	[4, 40, 14, 2, 41, 15],
+	[2, 146, 116],
+	[3, 58, 36, 2, 59, 37],
+	[4, 36, 16, 4, 37, 17],
+	[4, 36, 12, 4, 37, 13],
+	[2, 86, 68, 2, 87, 69],
+	[4, 69, 43, 1, 70, 44],
+	[6, 43, 19, 2, 44, 20],
+	[6, 43, 15, 2, 44, 16],
+	[4, 101, 81],
+	[1, 80, 50, 4, 81, 51],
+	[4, 50, 22, 4, 51, 23],
+	[3, 36, 12, 8, 37, 13],
+	[2, 116, 92, 2, 117, 93],
+	[6, 58, 36, 2, 59, 37],
+	[4, 46, 20, 6, 47, 21],
+	[7, 42, 14, 4, 43, 15],
+	[4, 133, 107],
+	[8, 59, 37, 1, 60, 38],
+	[8, 44, 20, 4, 45, 21],
+	[12, 33, 11, 4, 34, 12],
+	[3, 145, 115, 1, 146, 116],
+	[4, 64, 40, 5, 65, 41],
+	[11, 36, 16, 5, 37, 17],
+	[11, 36, 12, 5, 37, 13],
+	[5, 109, 87, 1, 110, 88],
+	[5, 65, 41, 5, 66, 42],
+	[5, 54, 24, 7, 55, 25],
+	[11, 36, 12],
+	[5, 122, 98, 1, 123, 99],
+	[7, 73, 45, 3, 74, 46],
+	[15, 43, 19, 2, 44, 20],
+	[3, 45, 15, 13, 46, 16],
+	[1, 135, 107, 5, 136, 108],
+	[10, 74, 46, 1, 75, 47],
+	[1, 50, 22, 15, 51, 23],
+	[2, 42, 14, 17, 43, 15],
+	[5, 150, 120, 1, 151, 121],
+	[9, 69, 43, 4, 70, 44],
+	[17, 50, 22, 1, 51, 23],
+	[2, 42, 14, 19, 43, 15],
+	[3, 141, 113, 4, 142, 114],
+	[3, 70, 44, 11, 71, 45],
+	[17, 47, 21, 4, 48, 22],
+	[9, 39, 13, 16, 40, 14],
+	[3, 135, 107, 5, 136, 108],
+	[3, 67, 41, 13, 68, 42],
+	[15, 54, 24, 5, 55, 25],
+	[15, 43, 15, 10, 44, 16],
+	[4, 144, 116, 4, 145, 117],
+	[17, 68, 42],
+	[17, 50, 22, 6, 51, 23],
+	[19, 46, 16, 6, 47, 17],
+	[2, 139, 111, 7, 140, 112],
+	[17, 74, 46],
+	[7, 54, 24, 16, 55, 25],
+	[34, 37, 13],
+	[4, 151, 121, 5, 152, 122],
+	[4, 75, 47, 14, 76, 48],
+	[11, 54, 24, 14, 55, 25],
+	[16, 45, 15, 14, 46, 16],
+	[6, 147, 117, 4, 148, 118],
+	[6, 73, 45, 14, 74, 46],
+	[11, 54, 24, 16, 55, 25],
+	[30, 46, 16, 2, 47, 17],
+	[8, 132, 106, 4, 133, 107],
+	[8, 75, 47, 13, 76, 48],
+	[7, 54, 24, 22, 55, 25],
+	[22, 45, 15, 13, 46, 16],
+	[10, 142, 114, 2, 143, 115],
+	[19, 74, 46, 4, 75, 47],
+	[28, 50, 22, 6, 51, 23],
+	[33, 46, 16, 4, 47, 17],
+	[8, 152, 122, 4, 153, 123],
+	[22, 73, 45, 3, 74, 46],
+	[8, 53, 23, 26, 54, 24],
+	[12, 45, 15, 28, 46, 16],
+	[3, 147, 117, 10, 148, 118],
+	[3, 73, 45, 23, 74, 46],
+	[4, 54, 24, 31, 55, 25],
+	[11, 45, 15, 31, 46, 16],
+	[7, 146, 116, 7, 147, 117],
+	[21, 73, 45, 7, 74, 46],
+	[1, 53, 23, 37, 54, 24],
+	[19, 45, 15, 26, 46, 16],
+	[5, 145, 115, 10, 146, 116],
+	[19, 75, 47, 10, 76, 48],
+	[15, 54, 24, 25, 55, 25],
+	[23, 45, 15, 25, 46, 16],
+	[13, 145, 115, 3, 146, 116],
+	[2, 74, 46, 29, 75, 47],
+	[42, 54, 24, 1, 55, 25],
+	[23, 45, 15, 28, 46, 16],
+	[17, 145, 115],
+	[10, 74, 46, 23, 75, 47],
+	[10, 54, 24, 35, 55, 25],
+	[19, 45, 15, 35, 46, 16],
+	[17, 145, 115, 1, 146, 116],
+	[14, 74, 46, 21, 75, 47],
+	[29, 54, 24, 19, 55, 25],
+	[11, 45, 15, 46, 46, 16],
+	[13, 145, 115, 6, 146, 116],
+	[14, 74, 46, 23, 75, 47],
+	[44, 54, 24, 7, 55, 25],
+	[59, 46, 16, 1, 47, 17],
+	[12, 151, 121, 7, 152, 122],
+	[12, 75, 47, 26, 76, 48],
+	[39, 54, 24, 14, 55, 25],
+	[22, 45, 15, 41, 46, 16],
+	[6, 151, 121, 14, 152, 122],
+	[6, 75, 47, 34, 76, 48],
+	[46, 54, 24, 10, 55, 25],
+	[2, 45, 15, 64, 46, 16],
+	[17, 152, 122, 4, 153, 123],
+	[29, 74, 46, 14, 75, 47],
+	[49, 54, 24, 10, 55, 25],
+	[24, 45, 15, 46, 46, 16],
+	[4, 152, 122, 18, 153, 123],
+	[13, 74, 46, 32, 75, 47],
+	[48, 54, 24, 14, 55, 25],
+	[42, 45, 15, 32, 46, 16],
+	[20, 147, 117, 4, 148, 118],
+	[40, 75, 47, 7, 76, 48],
+	[43, 54, 24, 22, 55, 25],
+	[10, 45, 15, 67, 46, 16],
+	[19, 148, 118, 6, 149, 119],
+	[18, 75, 47, 31, 76, 48],
+	[34, 54, 24, 34, 55, 25],
+	[20, 45, 15, 61, 46, 16]
+];
+QRRSBlock.getRSBlocks = function(typeNumber, errorCorrectLevel) {
+	var rsBlock = QRRSBlock.getRsBlockTable(typeNumber, errorCorrectLevel);
+	if (rsBlock === undefined) {
+		throw new Error("bad rs block @ typeNumber:" + typeNumber + "/errorCorrectLevel:" + errorCorrectLevel);
+	}
+	var length = rsBlock.length / 3;
+	var list = [];
+	for (var i = 0; i < length; i++) {
+		var count = rsBlock[i * 3 + 0];
+		var totalCount = rsBlock[i * 3 + 1];
+		var dataCount  = rsBlock[i * 3 + 2];
+		for (var j = 0; j < count; j++) {
+			list.push(new QRRSBlock(totalCount, dataCount) );	
+		}
+	}
+	return list;
+};
+QRRSBlock.getRsBlockTable = function(typeNumber, errorCorrectLevel) {
+	switch(errorCorrectLevel) {
+	case QRErrorCorrectLevel.L :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+	case QRErrorCorrectLevel.M :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+	case QRErrorCorrectLevel.Q :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+	case QRErrorCorrectLevel.H :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+	default :
+		return undefined;
+	}
+};
+module.exports = QRRSBlock;
+};
+M["QR8bitByte"] = function(module, exports, require) {
+var QRMode = require('./QRMode');
+function QR8bitByte(data) {
+	this.mode = QRMode.MODE_8BIT_BYTE;
+	this.data = data;
+}
+QR8bitByte.prototype = {
+	getLength : function() {
+		return this.data.length;
+	},
+	write : function(buffer) {
+		for (var i = 0; i < this.data.length; i++) {
+			buffer.put(this.data.charCodeAt(i), 8);
+		}
+	}
+};
+module.exports = QR8bitByte;
+};
+M["QRBitBuffer"] = function(module, exports, require) {
+function QRBitBuffer() {
+	this.buffer = [];
+	this.length = 0;
+}
+QRBitBuffer.prototype = {
+	get : function(index) {
+		var bufIndex = Math.floor(index / 8);
+		return ( (this.buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+	},
+	put : function(num, length) {
+		for (var i = 0; i < length; i++) {
+			this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+		}
+	},
+	getLengthInBits : function() {
+		return this.length;
+	},
+	putBit : function(bit) {
+		var bufIndex = Math.floor(this.length / 8);
+		if (this.buffer.length <= bufIndex) {
+			this.buffer.push(0);
+		}
+		if (bit) {
+			this.buffer[bufIndex] |= (0x80 >>> (this.length % 8) );
+		}
+		this.length++;
+	}
+};
+module.exports = QRBitBuffer;
+};
+M["index"] = function(module, exports, require) {
+var QR8bitByte = require('./QR8bitByte');
+var QRUtil = require('./QRUtil');
+var QRPolynomial = require('./QRPolynomial');
+var QRRSBlock = require('./QRRSBlock');
+var QRBitBuffer = require('./QRBitBuffer');
+function QRCode(typeNumber, errorCorrectLevel) {
+	this.typeNumber = typeNumber;
+	this.errorCorrectLevel = errorCorrectLevel;
+	this.modules = null;
+	this.moduleCount = 0;
+	this.dataCache = null;
+	this.dataList = [];
+}
+QRCode.prototype = {
+	addData : function(data) {
+		var newData = new QR8bitByte(data);
+		this.dataList.push(newData);
+		this.dataCache = null;
+	},
+	isDark : function(row, col) {
+		if (row < 0 || this.moduleCount <= row || col < 0 || this.moduleCount <= col) {
+			throw new Error(row + "," + col);
+		}
+		return this.modules[row][col];
+	},
+	getModuleCount : function() {
+		return this.moduleCount;
+	},
+	make : function() {
+		if (this.typeNumber < 1 ){
+			var typeNumber = 1;
+			for (typeNumber = 1; typeNumber < 40; typeNumber++) {
+				var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, this.errorCorrectLevel);
+				var buffer = new QRBitBuffer();
+				var totalDataCount = 0;
+				for (var i = 0; i < rsBlocks.length; i++) {
+					totalDataCount += rsBlocks[i].dataCount;
+				}
+				for (var x = 0; x < this.dataList.length; x++) {
+					var data = this.dataList[x];
+					buffer.put(data.mode, 4);
+					buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+					data.write(buffer);
+				}
+				if (buffer.getLengthInBits() <= totalDataCount * 8)
+					break;
+			}
+			this.typeNumber = typeNumber;
+		}
+		this.makeImpl(false, this.getBestMaskPattern() );
+	},
+	makeImpl : function(test, maskPattern) {
+		this.moduleCount = this.typeNumber * 4 + 17;
+		this.modules = new Array(this.moduleCount);
+		for (var row = 0; row < this.moduleCount; row++) {
+			this.modules[row] = new Array(this.moduleCount);
+			for (var col = 0; col < this.moduleCount; col++) {
+				this.modules[row][col] = null;//(col + row) % 3;
+			}
+		}
+		this.setupPositionProbePattern(0, 0);
+		this.setupPositionProbePattern(this.moduleCount - 7, 0);
+		this.setupPositionProbePattern(0, this.moduleCount - 7);
+		this.setupPositionAdjustPattern();
+		this.setupTimingPattern();
+		this.setupTypeInfo(test, maskPattern);
+		if (this.typeNumber >= 7) {
+			this.setupTypeNumber(test);
+		}
+		if (this.dataCache === null) {
+			this.dataCache = QRCode.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+		}
+		this.mapData(this.dataCache, maskPattern);
+	},
+	setupPositionProbePattern : function(row, col)  {
+		for (var r = -1; r <= 7; r++) {
+			if (row + r <= -1 || this.moduleCount <= row + r) continue;
+			for (var c = -1; c <= 7; c++) {
+				if (col + c <= -1 || this.moduleCount <= col + c) continue;
+				if ( (0 <= r && r <= 6 && (c === 0 || c === 6) ) || 
+                     (0 <= c && c <= 6 && (r === 0 || r === 6) ) || 
+                     (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+					this.modules[row + r][col + c] = true;
+				} else {
+					this.modules[row + r][col + c] = false;
+				}
+			}		
+		}		
+	},
+	getBestMaskPattern : function() {
+		var minLostPoint = 0;
+		var pattern = 0;
+		for (var i = 0; i < 8; i++) {
+			this.makeImpl(true, i);
+			var lostPoint = QRUtil.getLostPoint(this);
+			if (i === 0 || minLostPoint >  lostPoint) {
+				minLostPoint = lostPoint;
+				pattern = i;
+			}
+		}
+		return pattern;
+	},
+	createMovieClip : function(target_mc, instance_name, depth) {
+		var qr_mc = target_mc.createEmptyMovieClip(instance_name, depth);
+		var cs = 1;
+		this.make();
+		for (var row = 0; row < this.modules.length; row++) {
+			var y = row * cs;
+			for (var col = 0; col < this.modules[row].length; col++) {
+				var x = col * cs;
+				var dark = this.modules[row][col];
+				if (dark) {
+					qr_mc.beginFill(0, 100);
+					qr_mc.moveTo(x, y);
+					qr_mc.lineTo(x + cs, y);
+					qr_mc.lineTo(x + cs, y + cs);
+					qr_mc.lineTo(x, y + cs);
+					qr_mc.endFill();
+				}
+			}
+		}
+		return qr_mc;
+	},
+	setupTimingPattern : function() {
+		for (var r = 8; r < this.moduleCount - 8; r++) {
+			if (this.modules[r][6] !== null) {
+				continue;
+			}
+			this.modules[r][6] = (r % 2 === 0);
+		}
+		for (var c = 8; c < this.moduleCount - 8; c++) {
+			if (this.modules[6][c] !== null) {
+				continue;
+			}
+			this.modules[6][c] = (c % 2 === 0);
+		}
+	},
+	setupPositionAdjustPattern : function() {
+		var pos = QRUtil.getPatternPosition(this.typeNumber);
+		for (var i = 0; i < pos.length; i++) {
+			for (var j = 0; j < pos.length; j++) {
+				var row = pos[i];
+				var col = pos[j];
+				if (this.modules[row][col] !== null) {
+					continue;
+				}
+				for (var r = -2; r <= 2; r++) {
+					for (var c = -2; c <= 2; c++) {
+						if (Math.abs(r) === 2 || 
+                            Math.abs(c) === 2 ||
+                            (r === 0 && c === 0) ) {
+							this.modules[row + r][col + c] = true;
+						} else {
+							this.modules[row + r][col + c] = false;
+						}
+					}
+				}
+			}
+		}
+	},
+	setupTypeNumber : function(test) {
+		var bits = QRUtil.getBCHTypeNumber(this.typeNumber);
+        var mod;
+		for (var i = 0; i < 18; i++) {
+			mod = (!test && ( (bits >> i) & 1) === 1);
+			this.modules[Math.floor(i / 3)][i % 3 + this.moduleCount - 8 - 3] = mod;
+		}
+		for (var x = 0; x < 18; x++) {
+			mod = (!test && ( (bits >> x) & 1) === 1);
+			this.modules[x % 3 + this.moduleCount - 8 - 3][Math.floor(x / 3)] = mod;
+		}
+	},
+	setupTypeInfo : function(test, maskPattern) {
+		var data = (this.errorCorrectLevel << 3) | maskPattern;
+		var bits = QRUtil.getBCHTypeInfo(data);
+        var mod;
+		for (var v = 0; v < 15; v++) {
+			mod = (!test && ( (bits >> v) & 1) === 1);
+			if (v < 6) {
+				this.modules[v][8] = mod;
+			} else if (v < 8) {
+				this.modules[v + 1][8] = mod;
+			} else {
+				this.modules[this.moduleCount - 15 + v][8] = mod;
+			}
+		}
+		for (var h = 0; h < 15; h++) {
+			mod = (!test && ( (bits >> h) & 1) === 1);
+			if (h < 8) {
+				this.modules[8][this.moduleCount - h - 1] = mod;
+			} else if (h < 9) {
+				this.modules[8][15 - h - 1 + 1] = mod;
+			} else {
+				this.modules[8][15 - h - 1] = mod;
+			}
+		}
+		this.modules[this.moduleCount - 8][8] = (!test);
+	},
+	mapData : function(data, maskPattern) {
+		var inc = -1;
+		var row = this.moduleCount - 1;
+		var bitIndex = 7;
+		var byteIndex = 0;
+		for (var col = this.moduleCount - 1; col > 0; col -= 2) {
+			if (col === 6) col--;
+			while (true) {
+				for (var c = 0; c < 2; c++) {
+					if (this.modules[row][col - c] === null) {
+						var dark = false;
+						if (byteIndex < data.length) {
+							dark = ( ( (data[byteIndex] >>> bitIndex) & 1) === 1);
+						}
+						var mask = QRUtil.getMask(maskPattern, row, col - c);
+						if (mask) {
+							dark = !dark;
+						}
+						this.modules[row][col - c] = dark;
+						bitIndex--;
+						if (bitIndex === -1) {
+							byteIndex++;
+							bitIndex = 7;
+						}
+					}
+				}
+				row += inc;
+				if (row < 0 || this.moduleCount <= row) {
+					row -= inc;
+					inc = -inc;
+					break;
+				}
+			}
+		}
+	}
+};
+QRCode.PAD0 = 0xEC;
+QRCode.PAD1 = 0x11;
+QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
+	var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectLevel);
+	var buffer = new QRBitBuffer();
+	for (var i = 0; i < dataList.length; i++) {
+		var data = dataList[i];
+		buffer.put(data.mode, 4);
+		buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+		data.write(buffer);
+	}
+	var totalDataCount = 0;
+	for (var x = 0; x < rsBlocks.length; x++) {
+		totalDataCount += rsBlocks[x].dataCount;
+	}
+	if (buffer.getLengthInBits() > totalDataCount * 8) {
+		throw new Error("code length overflow. (" + 
+            buffer.getLengthInBits() + 
+            ">" +  
+            totalDataCount * 8 + 
+            ")");
+	}
+	if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+		buffer.put(0, 4);
+	}
+	while (buffer.getLengthInBits() % 8 !== 0) {
+		buffer.putBit(false);
+	}
+	while (true) {
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD0, 8);
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD1, 8);
+	}
+	return QRCode.createBytes(buffer, rsBlocks);
+};
+QRCode.createBytes = function(buffer, rsBlocks) {
+	var offset = 0;
+	var maxDcCount = 0;
+	var maxEcCount = 0;
+	var dcdata = new Array(rsBlocks.length);
+	var ecdata = new Array(rsBlocks.length);
+	for (var r = 0; r < rsBlocks.length; r++) {
+		var dcCount = rsBlocks[r].dataCount;
+		var ecCount = rsBlocks[r].totalCount - dcCount;
+		maxDcCount = Math.max(maxDcCount, dcCount);
+		maxEcCount = Math.max(maxEcCount, ecCount);
+		dcdata[r] = new Array(dcCount);
+		for (var i = 0; i < dcdata[r].length; i++) {
+			dcdata[r][i] = 0xff & buffer.buffer[i + offset];
+		}
+		offset += dcCount;
+		var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+		var rawPoly = new QRPolynomial(dcdata[r], rsPoly.getLength() - 1);
+		var modPoly = rawPoly.mod(rsPoly);
+		ecdata[r] = new Array(rsPoly.getLength() - 1);
+		for (var x = 0; x < ecdata[r].length; x++) {
+            var modIndex = x + modPoly.getLength() - ecdata[r].length;
+			ecdata[r][x] = (modIndex >= 0)? modPoly.get(modIndex) : 0;
+		}
+	}
+	var totalCodeCount = 0;
+	for (var y = 0; y < rsBlocks.length; y++) {
+		totalCodeCount += rsBlocks[y].totalCount;
+	}
+	var data = new Array(totalCodeCount);
+	var index = 0;
+	for (var z = 0; z < maxDcCount; z++) {
+		for (var s = 0; s < rsBlocks.length; s++) {
+			if (z < dcdata[s].length) {
+				data[index++] = dcdata[s][z];
+			}
+		}
+	}
+	for (var xx = 0; xx < maxEcCount; xx++) {
+		for (var t = 0; t < rsBlocks.length; t++) {
+			if (xx < ecdata[t].length) {
+				data[index++] = ecdata[t][xx];
+			}
+		}
+	}
+	return data;
+};
+module.exports = QRCode;
+};
+return req("index"); })();
+(function() {
+  'use strict';
+  var BR = ['ÇARŞI ŞUBESİ', 'KARŞIYAKA ŞUBESİ'];
+  var PROD = 'https://bkm-sanal-koc.web.app/';
+  var DEFZIL = '09:00-09:40\n09:50-10:30\n10:40-11:20\n11:30-12:10\n13:00-13:40\n13:50-14:30\n14:40-15:20\n15:30-16:10';
+  var ONLINE_MS = 90000;
+  var T = { ayar: {}, cihaz: {}, durum: {}, started: false, view: 'ogr', ok: false };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function ready() { try { return typeof fbDb !== 'undefined' && fbDb && (typeof isCloudReady === 'undefined' || isCloudReady); } catch (e) { return false; } }
+  function role() { try { return currentUser && currentUser.role; } catch (e) { return ''; } }
+  function isAdm() { return role() === 'admin'; }
+  function isStaff() { var r = role(); return !!r && r !== 'student' && r !== 'ogrenci' && r !== 'parent' && r !== 'veli'; }
+  function allBranches() { try { return isMainAdmin() || !currentUser.branch || currentUser.branch === 'Tümü'; } catch (e) { return false; } }
+  function scopeB() { try { if (typeof scopeBranches === 'function') { var s = scopeBranches(); if (s && s.length) return s; } } catch (e) {} return allBranches() ? BR.slice() : [currentUser && currentUser.branch].filter(Boolean); }
+  function sk(b) { return String(b || '').toLocaleLowerCase('tr').replace(/ç/g, 'c').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ı/g, 'i').replace(/[^a-z0-9]+/g, ''); }
+  function baseUrl() { return /^https?:$/.test(location.protocol) ? location.origin + location.pathname.replace(/index\.html$/, '') : PROD; }
+  function logoSrc() { try { var l = window.BKM_LOGO || ''; if (/^data:image\//.test(l)) return l; } catch (e) {} return './icon-192.png'; }
+  function hm(d) { return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function dayKey(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function mins(t) { var m = /^(\d{1,2})[:.](\d{2})$/.exec(String(t || '').trim()); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+  function ayarOf(b) { var a = T.ayar[sk(b)] || {}; return { aktif: !!a.aktif, sure: Math.max(5, Math.min(240, parseInt(a.sure, 10) || 40)), zil: a.zil != null ? a.zil : DEFZIL, gunSonu: a.gunSonu || '18:00', gsKapat: !!a.gsKapat }; }
+  function slots(b) { return String(ayarOf(b).zil).split(/\n+/).map(function(l) { var p = l.split('-'); var s = mins(p[0]), e = mins(p[1]); return s != null && e != null && e > s ? { s: s, e: e } : null; }).filter(Boolean).sort(function(a, b2) { return a.s - b2.s; }); }
+  // şu an hangi ders / teneffüs
+  function dersNow(b, now) { var d = now || new Date(), m = d.getHours() * 60 + d.getMinutes(), L = slots(b), i; for (i = 0; i < L.length; i++) { if (m >= L[i].s && m < L[i].e) return { tip: 'ders', n: i + 1, s: L[i].s, e: L[i].e }; if (m < L[i].s) return { tip: i === 0 ? 'oncesi' : 'teneffus', n: i + 1, s: L[i].s, e: L[i].e }; } return { tip: L.length ? 'sonrasi' : 'yok' }; }
+  function dersLabel(b, now) { var x = dersNow(b, now), f = function(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }; if (x.tip === 'ders') return x.n + '. ders · ' + f(x.s) + '–' + f(x.e); if (x.tip === 'teneffus') return 'Teneffüs · sonraki ders ' + f(x.s); if (x.tip === 'oncesi') return 'İlk ders ' + f(x.s); if (x.tip === 'sonrasi') return 'Ders saatleri bitti'; return ''; }
+  // açılış bitişi: içinde bulunulan dersin sonu; teneffüsteyse sonraki dersin sonu; yoksa varsayılan süre
+  function acBitis(b, dk) { var now = Date.now(); if (dk) return now + dk * 60000; var x = dersNow(b), d = new Date(), base = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), t = (x.tip === 'ders' || x.tip === 'teneffus' || x.tip === 'oncesi') ? base + x.e * 60000 : now + ayarOf(b).sure * 60000; return Math.max(t, now + 5 * 60000); }
+  function me() { try { return currentUser.name || currentUser.fullName || currentUser.username || 'Kullanıcı'; } catch (e) { return 'Kullanıcı'; } }
+  function list(b) { return Object.keys(T.cihaz).map(function(k) { return T.cihaz[k]; }).filter(function(c) { return c && (!b || c.sube === b); }).sort(function(a, c) { return String(a.ad).localeCompare(String(c.ad), 'tr', { numeric: true }); }); }
+  function st(id) { var d = T.durum[id] || {}, on = Date.now() - (d.hb || 0) < ONLINE_MS, acik = d.kilitli === false && (d.bitis || 0) > 0, gec = acik && d.bitis < Date.now(); return { on: on, acik: acik, gec: gec, d: d }; }
+  // ---------------------------------------------------------------- veri
+  function start() {
+    if (T.started) return; if (!ready()) { setTimeout(start, 800); return; } T.started = true;
+    fbDb.ref('tahta/ayar').on('value', function(s) { var first = !T.ok; T.ayar = s.val() || {}; T.ok = true; later(); if (first) try { if (typeof hubRender === 'function') hubRender(); } catch (e) {} });
+    fbDb.ref('tahta/cihaz').on('value', function(s) { T.cihaz = s.val() || {}; later(); });
+    fbDb.ref('tahta/durum').on('value', function(s) { T.durum = s.val() || {}; later(); });
+  }
+  var lt = null; function later() { clearTimeout(lt); lt = setTimeout(function() { if (document.getElementById('thOv') && !T.busy) draw(); }, 250); }
+  function log(id, tip, not) { try { fbDb.ref('tahta/log/' + id).push({ ts: Date.now(), kim: me(), tip: tip, not: not || '' }); } catch (e) {} }
+  function cmd(id, tip, ex) { if (!ready()) { alert('Bulut bağlantısı yok.'); return Promise.reject(); } var n = (ex && ex.n) || (Date.now() + '_' + Math.random().toString(36).slice(2, 6)), o = Object.assign({ n: n, tip: tip, kim: me(), ts: Date.now() }, ex || {}); o.n = n; return fbDb.ref('tahta/komut/' + id).set(o).then(function() { log(id, tip, (ex && ex.not) || ''); }); }
+  window.thtAc = function(id, dk) { var c = T.cihaz[id]; if (!c) return; if (!ayarOf(c.sube).aktif) { alert('Bu kurumda akıllı tahta modülü kapalı.'); return; } var b = acBitis(c.sube, dk); cmd(id, 'ac', { bitis: b, not: 'bitiş ' + hm(new Date(b)) }); };
+  window.thtKilit = function(id) { cmd(id, 'kilitle'); };
+  window.thtUzat = function(id, dk) { var d = T.durum[id] || {}, b = Math.max(d.bitis || 0, Date.now()) + (dk || 15) * 60000; cmd(id, 'ac', { bitis: b, not: '+' + (dk || 15) + ' dk → ' + hm(new Date(b)) }); };
+  window.thtKapat = function(id) { var c = T.cihaz[id]; if (!c || !confirm('"' + c.ad + '" tahtası kapatılsın mı? (bilgisayar tamamen kapanır)')) return; cmd(id, 'kapat'); };
+  window.thtDuyuru = function(id) { var c = T.cihaz[id]; if (!c) return; var m = prompt('"' + c.ad + '" tahtasında gösterilecek duyuru:', ''); if (!m || !m.trim()) return; cmd(id, 'duyuru', { mesaj: m.trim().slice(0, 300), not: m.trim().slice(0, 60) }); };
+  function many(b, tip, q) { var L = list(b).filter(function(c) { return tip === 'kilit' ? st(c.id).acik : true; }); if (!L.length) { alert(tip === 'kilit' ? 'Açık tahta yok.' : 'Tahta yok.'); return; } if (!confirm(q.replace('{n}', L.length))) return; L.forEach(function(c) { cmd(c.id, tip === 'kilit' ? 'kilitle' : 'kapat'); }); }
+  window.thtTopluKilit = function(b) { many(b, 'kilit', 'Açık olan {n} tahta kilitlensin mi?'); };
+  window.thtHepsiKapat = function(b) { many(b, 'kapat', '{n} tahtanın hepsi kapatılsın mı? (bilgisayarlar tamamen kapanır)'); };
+  // ---------------------------------------------------------------- gözcü: unutulan tahtaları kilitle, gün sonu kapat (her açık personel istemcisi; komut kimliği sabit olduğundan çift çalışmaz)
+  function watch() {
+    try { if (!T.started || !ready() || !isStaff() || !T.ok) return; var now = Date.now(), d = new Date(), dk = dayKey(d);
+      Object.keys(T.cihaz).forEach(function(id) { var c = T.cihaz[id], a = c && ayarOf(c.sube); if (!c || !a.aktif) return; var s = st(id);
+        if (s.acik && s.d.bitis + 90000 < now && s.on) { var n = 'auto_' + s.d.bitis; if (!(T.komut || {})[id] || T.komut[id] !== n) { (T.komut = T.komut || {})[id] = n; cmd(id, 'kilitle', { n: n, not: 'süre doldu (otomatik)' }); } }
+        if (a.gsKapat && mins(a.gunSonu) != null && d.getHours() * 60 + d.getMinutes() >= mins(a.gunSonu)) { var g = 'gs_' + dk; if (!(T.gs || {})[id + g]) { (T.gs = T.gs || {})[id + g] = 1; fbDb.ref('tahta/komut/' + id).once('value').then(function(sn) { var k = sn.val(); if (!k || k.n !== g) cmd(id, 'kapat', { n: g, not: 'gün sonu (otomatik)' }); }); } } });
+    } catch (e) {}
+  }
+  // ---------------------------------------------------------------- arayüz yardımcıları
+  function B(t, oc, c, x) { return '<button type="button" onclick="' + oc + '" style="padding:7px 12px;border:0;border-radius:8px;background:' + (c || '#0201E3') + ';color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;margin:2px;' + (x || '') + '">' + t + '</button>'; }
+  function chip(t, bg, fg) { return '<span style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:' + bg + ';color:' + fg + ';margin:1px 3px 1px 0">' + t + '</span>'; }
+  function ov() { var o = document.getElementById('thOv'); if (!o) { o = document.createElement('div'); o.id = 'thOv'; o.style.cssText = 'position:fixed;inset:0;z-index:70000;background:rgba(20,33,61,.6);overflow:auto;padding:14px'; document.body.appendChild(o); } return o; }
+  function box(id, html, w) { var o = document.getElementById(id); if (o) o.remove(); o = document.createElement('div'); o.id = id; o.style.cssText = 'position:fixed;inset:0;z-index:70100;background:rgba(15,23,42,.6);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:20px 10px'; o.innerHTML = '<div style="background:#fff;border-radius:14px;padding:16px;width:100%;max-width:' + (w || 560) + 'px;box-shadow:0 20px 50px rgba(0,0,0,.35);color:#14213D;font-family:system-ui,sans-serif;font-size:13.5px">' + html + '</div>'; document.body.appendChild(o); return o; }
+  window.thtClose = function() { var o = document.getElementById('thOv'); if (o) o.remove(); };
+  window.thtOpen = function(v) { if (!isStaff()) { alert('Bu ekran personel içindir.'); return; } T.view = (v === 'yonet' && isAdm()) ? 'yonet' : 'ogr'; start(); ov(); draw(); };
+  function state(c) { var s = st(c.id), o = ''; o += s.on ? chip('● çevrimiçi', '#dcfce7', '#166534') : chip('○ çevrimdışı', '#e5e7eb', '#475569'); if (s.on || s.d.kilitli != null) o += s.acik ? (s.gec ? chip('⚠ AÇIK · süresi geçti', '#fee2e2', '#b91c1c') : chip('🔓 açık · ' + hm(new Date(s.d.bitis)) + '\'e kadar', '#fef3c7', '#92400e')) : chip('🔒 kilitli', '#dbeafe', '#1d4ed8'); if (s.acik && s.d.acan) o += '<span style="font-size:11.5px;color:#64748b"> ' + esc(s.d.acan) + '</span>'; return o; }
+  function draw() {
+    var o = ov(), yon = T.view === 'yonet' && isAdm(), bs = scopeB(), h = '<div style="max-width:1100px;margin:0 auto;background:#fff;border-radius:16px;padding:16px;font-family:system-ui,sans-serif;color:#14213D">' +
+      '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px"><b style="font-size:19px;flex:1">🖥 ' + (yon ? 'Akıllı Tahta Yönetimi' : 'Tahtalarım') + '</b>' + (isAdm() ? B(yon ? '👩‍🏫 Öğretmen görünümü' : '⚙ Yönetim', 'thtView(\'' + (yon ? 'ogr' : 'yonet') + '\')', '#0f766e') : '') + B('✕ Kapat', 'thtClose()', '#64748b') + '</div>';
+    var shown = 0;
+    bs.forEach(function(b) {
+      var a = ayarOf(b), L = list(b); if (!yon && !a.aktif) return; shown++;
+      var acik = L.filter(function(c) { return st(c.id).acik; }), on = L.filter(function(c) { return st(c.id).on; });
+      h += '<div style="border:1px solid #cbd5e1;border-radius:14px;margin:10px 0;overflow:hidden"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;background:#eef2ff"><b style="font-size:15px">' + esc(b) + '</b><span style="color:#475569;font-size:12.5px">' + L.length + ' tahta · ' + on.length + ' çevrimiçi · ' + acik.length + ' açık</span><span style="flex:1"></span>' +
+        (yon ? '<label style="cursor:pointer;font-weight:700;font-size:12.5px"><input type="checkbox" ' + (a.aktif ? 'checked ' : '') + 'onchange="thtAktif(\'' + esc(b) + '\',this.checked)"> Bu kurumda akıllı tahta kullanılıyor</label>' : '') + '</div>';
+      if (yon && !a.aktif) h += '<div style="padding:14px;color:#64748b;font-size:13px">Bu kurumda modül kapalı. Tahta olan kurumlar için yukarıdaki kutuyu işaretleyin; öğretmenler "Tahtalarım" kartını ancak o zaman görür.</div>';
+      else {
+        if (yon) h += '<div style="padding:8px 12px;border-bottom:1px solid #e2e8f0;display:flex;gap:4px;flex-wrap:wrap;align-items:center"><b style="margin-right:4px">Tahta sayısı:</b>' + B('−', 'thtSayi(\'' + esc(b) + '\',-1)', '#64748b', 'padding:4px 11px;font-size:15px') + '<b style="font-size:16px;min-width:24px;text-align:center">' + L.length + '</b>' + B('+', 'thtSayi(\'' + esc(b) + '\',1)', '#16a34a', 'padding:4px 11px;font-size:15px') + B('➕ Tahta ekle', 'thtEdit(\'\',\'' + esc(b) + '\')', '#0201E3') + B('⚙ Ders saatleri / ayarlar', 'thtAyar(\'' + esc(b) + '\')', '#0f766e') + '<span style="flex:1"></span>' + B('🔒 Açıkları kilitle', 'thtTopluKilit(\'' + esc(b) + '\')', '#dc2626') + B('⏻ Hepsini kapat', 'thtHepsiKapat(\'' + esc(b) + '\')', '#14213D') + '</div>';
+        if (acik.some(function(c) { return st(c.id).gec; })) h += '<div style="padding:8px 12px;background:#fef2f2;color:#b91c1c;font-weight:700;font-size:12.5px">⚠ Süresi geçmiş açık tahta var. Otomatik kilit birkaç saniye içinde devreye girer; istersen hemen kilitle.</div>';
+        h += L.length ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(' + (yon ? 330 : 270) + 'px,1fr));gap:10px;padding:12px">' + L.map(function(c) { return card(c, yon); }).join('') + '</div>' : '<div style="padding:16px;color:#64748b;text-align:center">Henüz tahta tanımlı değil.' + (yon ? ' "Tahta sayısı" yanındaki + ile ekleyin.' : '') + '</div>';
+      }
+      h += '</div>';
+    });
+    if (!shown) h += '<div style="padding:30px;text-align:center;color:#64748b">Bu kurumda akıllı tahta modülü kapalı.' + (isAdm() ? ' "⚙ Yönetim" ekranından açabilirsiniz.' : '') + '</div>';
+    o.innerHTML = h + '</div>';
+  }
+  function card(c, yon) {
+    var s = st(c.id), big = '<div style="font-size:24px;font-weight:800;line-height:1.1">' + esc(c.sinif || c.ad) + '</div><div style="font-size:11.5px;color:#64748b;margin-bottom:5px">' + esc(c.ad) + ' · ' + (c.tur === 'android' ? 'Android' : 'Windows') + '</div>' + '<div style="margin-bottom:6px">' + state(c) + '</div>';
+    var act = s.acik ? B('🔒 Kilitle', 'thtKilit(\'' + c.id + '\')', '#dc2626') + B('+15 dk', 'thtUzat(\'' + c.id + '\',15)', '#0f766e') : B('🔓 Tahtayı aç', 'thtAc(\'' + c.id + '\')', '#16a34a');
+    if (yon) act += B('📢 Duyuru', 'thtDuyuru(\'' + c.id + '\')', '#0201E3') + B('⏻ Kapat', 'thtKapat(\'' + c.id + '\')', '#14213D') + '<div style="margin-top:4px">' + B('🔗 Bağlantı/QR', 'thtLink(\'' + c.id + '\')', '#64748b') + B('✎ Düzenle', 'thtEdit(\'' + c.id + '\',\'\')', '#64748b') + B('📜 Kayıt', 'thtLog(\'' + c.id + '\')', '#64748b') + B('🗑', 'thtSil(\'' + c.id + '\')', '#b91c1c') + '</div>';
+    return '<div style="border:1px solid ' + (s.gec ? '#fca5a5' : s.acik ? '#fcd34d' : '#cbd5e1') + ';border-radius:12px;padding:11px;background:' + (s.acik ? '#fffbeb' : '#f8fafc') + '">' + big + act + '</div>';
+  }
+  window.thtView = function(v) { T.view = v; draw(); };
+  window.thtAktif = function(b, on) { if (!isAdm() || !ready()) return; fbDb.ref('tahta/ayar/' + sk(b) + '/aktif').set(!!on).then(function() { try { if (typeof hubRender === 'function') hubRender(); } catch (e) {} }, function() { alert('Kaydedilemedi (tahta yolu için Firebase yazma izni gerekir).'); }); };
+  function nextName(b) { var mx = 0; list(b).forEach(function(c) { var m = /(\d+)\s*$/.exec(c.ad || ''); if (m && +m[1] > mx) mx = +m[1]; }); return 'TAHTA-' + ('0' + (mx + 1)).slice(-2); }
+  function newKey() { var s = '', ch = 'abcdefghjkmnpqrstuvwxyz23456789'; for (var i = 0; i < 12; i++) s += ch[Math.floor(Math.random() * ch.length)]; return s; }
+  function mk(b, ad, sinif, tur) { var id = fbDb.ref('tahta/cihaz').push().key; return fbDb.ref('tahta/cihaz/' + id).set({ id: id, ad: ad, sinif: sinif || '', sube: b, tur: tur || 'windows', anahtar: newKey(), created: Date.now() }); }
+  window.thtSayi = function(b, d) {
+    if (!isAdm() || !ready()) return; var L = list(b);
+    if (d > 0) { mk(b, nextName(b), '', 'windows'); return; }
+    if (!L.length) return; var c = L[L.length - 1]; if (!confirm('Tahta sayısı azaltılacak: "' + (c.sinif ? c.sinif + ' / ' : '') + c.ad + '" kaldırılsın mı?')) return; fbDb.ref('tahta/cihaz/' + c.id).remove(); fbDb.ref('tahta/durum/' + c.id).remove();
+  };
+  window.thtEdit = function(id, b) {
+    if (!isAdm()) return; var c = T.cihaz[id] || {}, sube = c.sube || b, inp = 'width:100%;box-sizing:border-box;padding:8px;border:1px solid #9db4d6;border-radius:8px;margin:3px 0 9px;font-size:14px';
+    box('thEd', '<b style="font-size:16px">' + (id ? '✎ Tahtayı düzenle' : '➕ Tahta ekle') + ' — ' + esc(sube) + '</b><div style="margin-top:10px"><label><b>Tahta adı</b></label><input id="the_ad" style="' + inp + '" value="' + esc(c.ad || nextName(sube)) + '"><label><b>Derslik / sınıf</b> <span style="font-weight:400;color:#64748b">(tahtada ve listede büyük yazılır: 9/A, 5. Sınıf…)</span></label><input id="the_sinif" style="' + inp + '" value="' + esc(c.sinif || '') + '"><label><b>Tahta türü</b></label><select id="the_tur" style="' + inp + '"><option value="windows"' + (c.tur !== 'android' ? ' selected' : '') + '>Windows (bilgisayarlı tahta)</option><option value="android"' + (c.tur === 'android' ? ' selected' : '') + '>Android panel</option></select></div><div style="text-align:right">' + B('Kaydet', 'thtSave(\'' + id + '\',\'' + esc(sube) + '\')', '#16a34a') + B('İptal', 'document.getElementById(\'thEd\').remove()', '#64748b') + '</div>', 460);
+  };
+  window.thtSave = function(id, b) {
+    var ad = document.getElementById('the_ad').value.trim(), si = document.getElementById('the_sinif').value.trim(), tur = document.getElementById('the_tur').value; if (!ad) { alert('Tahta adı gerekli.'); return; }
+    var dup = list(b).some(function(c) { return c.id !== id && String(c.ad).toLocaleUpperCase('tr') === ad.toLocaleUpperCase('tr'); }); if (dup) { alert('Bu şubede aynı adlı tahta var.'); return; }
+    var p = id ? fbDb.ref('tahta/cihaz/' + id).update({ ad: ad, sinif: si, tur: tur }) : mk(b, ad, si, tur); Promise.resolve(p).then(function() { var e = document.getElementById('thEd'); if (e) e.remove(); }, function() { alert('Kaydedilemedi.'); });
+  };
+  window.thtSil = function(id) { var c = T.cihaz[id]; if (!isAdm() || !c || !confirm('"' + (c.sinif || c.ad) + '" tahtası silinsin mi? Tahtadaki ekran artık çalışmaz.')) return; fbDb.ref('tahta/cihaz/' + id).remove(); fbDb.ref('tahta/durum/' + id).remove(); fbDb.ref('tahta/komut/' + id).remove(); };
+  window.thtAyar = function(b) {
+    if (!isAdm()) return; var a = ayarOf(b), inp = 'width:100%;box-sizing:border-box;padding:8px;border:1px solid #9db4d6;border-radius:8px;margin:3px 0 9px;font-size:14px';
+    box('thAy', '<b style="font-size:16px">⚙ Ayarlar — ' + esc(b) + '</b><div style="margin-top:10px"><label><b>Ders saatleri</b> <span style="font-weight:400;color:#64748b">(her satıra bir ders: 09:00-09:40)</span></label><textarea id="tha_zil" rows="9" style="' + inp + ';font-family:monospace">' + esc(a.zil) + '</textarea><div style="font-size:12px;color:#64748b;margin:-5px 0 9px">Öğretmen tahtayı açınca tahta, içinde bulunulan dersin bitişinde kendini otomatik kilitler (teneffüste açılırsa sonraki dersin sonunda).</div>' +
+      '<label><b>Ders saati dışında açılırsa kaç dakika açık kalsın?</b></label><input id="tha_sure" type="number" min="5" max="240" style="' + inp + ';width:120px" value="' + a.sure + '">' +
+      '<label><b>Gün sonu saati</b></label><input id="tha_gs" type="time" style="' + inp + ';width:140px" value="' + esc(a.gunSonu) + '"><label style="display:block;cursor:pointer;margin-bottom:10px"><input id="tha_gk" type="checkbox"' + (a.gsKapat ? ' checked' : '') + '> Gün sonunda tüm tahtaları otomatik kapat <span style="color:#64748b">(bilgisayarlar tamamen kapanır; bir personel hesabı o saatte uygulamayı açık tutuyorsa çalışır)</span></label></div><div style="text-align:right">' + B('Kaydet', 'thtAyarKaydet(\'' + esc(b) + '\')', '#16a34a') + B('İptal', 'document.getElementById(\'thAy\').remove()', '#64748b') + '</div>', 520);
+  };
+  window.thtAyarKaydet = function(b) {
+    var zil = document.getElementById('tha_zil').value.trim(), g = document.getElementById('tha_gs').value || '18:00', bad = zil.split(/\n+/).filter(function(l) { return l.trim() && !/^\d{1,2}[:.]\d{2}\s*-\s*\d{1,2}[:.]\d{2}$/.test(l.trim()); });
+    if (bad.length) { alert('Ders saati biçimi hatalı: "' + bad[0] + '"\nÖrnek: 09:00-09:40'); return; }
+    fbDb.ref('tahta/ayar/' + sk(b)).update({ zil: zil.split(/\n+/).map(function(l) { return l.trim().replace(/\./g, ':').replace(/\s+/g, ''); }).filter(Boolean).join('\n'), sure: parseInt(document.getElementById('tha_sure').value, 10) || 40, gunSonu: g, gsKapat: !!document.getElementById('tha_gk').checked, sube: b }).then(function() { var e = document.getElementById('thAy'); if (e) e.remove(); }, function() { alert('Kaydedilemedi.'); });
+  };
+  var QRL = null;
+  function loadQr(cb) { if (window.qrcode) return cb(true); if (QRL) { QRL.push(cb); return; } QRL = [cb]; var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; var done = function(ok) { var q = QRL; QRL = null; q.forEach(function(f) { f(ok && !!window.qrcode); }); }; s.onload = function() { done(true); }; s.onerror = function() { done(false); }; document.head.appendChild(s); }
+  function qrUrl(link, cb) {
+    try { var q = new __BKMQR(-1, 0); q.addData(link); q.make(); var n = q.getModuleCount(), m = 3, d = '', r, c; for (r = 0; r < n; r++) for (c = 0; c < n; c++) if (q.isDark(r, c)) d += 'M' + (c + m) + ' ' + (r + m) + 'h1v1h-1z'; var w = n + 2 * m; return cb('data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + w + '" shape-rendering="crispEdges"><rect width="' + w + '" height="' + w + '" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>')); } catch (e) {}
+    loadQr(function(ok) { if (ok) { try { var q = window.qrcode(0, 'M'); q.addData(link); q.make(); return cb(q.createDataURL(8, 2)); } catch (e) {} } cb('https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=6&data=' + encodeURIComponent(link)); });
+  }
+  function screenLink(c) { return baseUrl() + '?tahta=' + c.id + '&k=' + c.anahtar; }
+  window.thtLink = function(id) {
+    var c = T.cihaz[id]; if (!isAdm() || !c) return; var l = screenLink(c);
+    box('thLk', '<b style="font-size:16px">🔗 Tahta ekranı bağlantısı — ' + esc(c.sinif || c.ad) + '</b><div style="margin:8px 0;font-size:12.5px;line-height:1.6;color:#475569">Bu adres tahtada tam ekran açılan <b>kilit ekranıdır</b>. Windows tahtaya <b>Tahta Kabuğu</b> kurulurken bu adres istenir (kurulum dosyası ayrıca verilir). Kabuk, tahtayı gerçekten kilitleyip açar; bu sayfayı kilit ekranı olarak kendisi gösterir. Kabuk kurmadan denemek için adresi tarayıcıda açabilirsiniz.</div><input readonly onclick="this.select()" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #9db4d6;border-radius:8px;font-size:12px" value="' + esc(l) + '"><div style="text-align:center;margin:10px 0"><img id="thLkQ" alt="QR" style="width:200px;height:200px"></div><div style="text-align:right">' + B('Bağlantıyı aç', 'window.open(\'' + esc(l) + '\',\'_blank\')', '#0201E3') + B('Kapat', 'document.getElementById(\'thLk\').remove()', '#64748b') + '</div>', 520);
+    qrUrl(l, function(u) { var i = document.getElementById('thLkQ'); if (i) i.src = u; });
+  };
+  window.thtLog = function(id) {
+    var c = T.cihaz[id]; if (!c) return; box('thLg', '<b style="font-size:16px">📜 Kayıt — ' + esc(c.sinif || c.ad) + '</b><div id="thLgB" style="margin-top:8px;max-height:60vh;overflow:auto;font-size:12.5px">Yükleniyor…</div><div style="text-align:right;margin-top:8px">' + B('Kapat', 'document.getElementById(\'thLg\').remove()', '#64748b') + '</div>', 520);
+    fbDb.ref('tahta/log/' + id).once('value').then(function(s) { var v = s.val() || {}, a = Object.keys(v).map(function(k) { return v[k]; }).sort(function(x, y) { return y.ts - x.ts; }).slice(0, 40), N = { ac: '🔓 açıldı', kilitle: '🔒 kilitlendi', kapat: '⏻ kapatıldı', duyuru: '📢 duyuru', otomatik: '🔒 otomatik kilit' }, e = document.getElementById('thLgB'); if (e) e.innerHTML = a.length ? a.map(function(r) { var d = new Date(r.ts); return '<div style="padding:5px 0;border-bottom:1px solid #eef2f7"><b>' + (N[r.tip] || esc(r.tip)) + '</b> · ' + esc(r.kim) + ' <span style="color:#64748b">· ' + dayKey(d).split('-').reverse().join('.') + ' ' + hm(d) + (r.not ? ' · ' + esc(r.not) : '') + '</span></div>'; }).join('') : 'Kayıt yok.'; });
+  };
+  // ---------------------------------------------------------------- QR ile açma (öğretmen telefonu): ?tahtaac=<id>
+  function qrOpenWatch() {
+    var id = null; try { id = new URLSearchParams(location.search).get('tahtaac'); } catch (e) {} if (!id) return; try { history.replaceState(null, '', location.pathname); } catch (e) {} var tries = 0;
+    var iv = setInterval(function() { try { if (++tries > 600) return clearInterval(iv); if (!isStaff() || !ready()) return; clearInterval(iv); start(); var w = 0, iv2 = setInterval(function() { var c = T.cihaz[id]; if (!T.ok || (!c && ++w < 20)) return; clearInterval(iv2); if (!c) return alert('Tahta bulunamadı. QR kodu eski ya da hatalı olabilir.'); if (scopeB().indexOf(c.sube) < 0) return alert('Bu tahta başka bir kuruma ait.'); if (!ayarOf(c.sube).aktif) return alert('Bu kurumda akıllı tahta modülü kapalı.'); if (confirm((c.sinif || c.ad) + ' tahtası açılsın mı?')) window.thtAc(id); }, 400); } catch (e) {} }, 1000);
+  }
+  // ---------------------------------------------------------------- TAHTA EKRANI (tahtada açılan sayfa)
+  function startTahta(id, key) {
+    document.documentElement.style.overflow = 'hidden'; var root = document.createElement('div'); root.id = 'thScr'; root.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#0b1020;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden;cursor:none'; document.body.appendChild(root);
+    var css = document.createElement('style'); css.textContent = '#thScr .bg{position:absolute;inset:0;background:radial-gradient(900px 600px at 80% 10%,rgba(76,165,255,.28),transparent 60%),radial-gradient(800px 600px at 10% 90%,rgba(255,127,0,.18),transparent 60%),linear-gradient(135deg,#0b1020,#16224a)}#thScr .in{position:relative;height:100%;display:flex;flex-direction:column;padding:3.2vh 4vw;box-sizing:border-box}#thScr .big{font-size:20vh;font-weight:800;line-height:1;letter-spacing:-.02em}#thScr .qr{background:#fff;border-radius:2vh;padding:1.6vh;display:inline-block}#thScr .qr img{width:30vh;height:30vh;display:block}#thScr .pill{display:inline-block;padding:.8vh 2vh;border-radius:999px;background:rgba(255,255,255,.1);font-size:2.4vh;font-weight:600}'; document.head.appendChild(css);
+    var C = null, D = { locked: true }, lastN = ''; try { lastN = localStorage.getItem('tht_n_' + id) || ''; } catch (e) {} var ann = null, annT = 0, off = false, qrImg = '';
+    function bridge(m) { try { if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(JSON.stringify(m)); } catch (e) {} try { if (window.TahtaAndroid && window.TahtaAndroid.onState) window.TahtaAndroid.onState(JSON.stringify(m)); } catch (e) {} }
+    function put(o) { if (GOR) return; o.hb = Date.now(); try { fbDb.ref('tahta/durum/' + id).update(o); } catch (e) {} }
+    function lg(tip, kim, not) { if (GOR) return; try { fbDb.ref('tahta/log/' + id).push({ ts: Date.now(), kim: kim || 'Tahta', tip: tip, not: not || '' }); } catch (e) {} }
+    function lock(kim, why) { var was = D.locked === false; D = { locked: true }; put({ kilitli: true, acan: '', bitis: 0 }); bridge({ t: 'state', locked: true }); if (was && why) lg('otomatik', 'Tahta', why); render(); }
+    function open(bitis, kim) { D = { locked: false, bitis: bitis, kim: kim }; put({ kilitli: false, acan: kim || '', bitis: bitis }); bridge({ t: 'state', locked: false, bitis: bitis }); render(); }
+    function msg(t, sub) { root.innerHTML = '<div class="bg"></div><div class="in" style="justify-content:center;align-items:center;text-align:center"><div style="font-size:5vh;font-weight:800">' + esc(t) + '</div><div style="font-size:2.6vh;opacity:.7;margin-top:1.5vh">' + esc(sub || '') + '</div></div>'; }
+    function render() {
+      if (!C) return; var d = new Date(), kb = C.sube; if (off) { root.innerHTML = '<div class="bg" style="background:#000"></div><div class="in" style="justify-content:center;align-items:center;text-align:center"><div style="font-size:4vh;font-weight:700;opacity:.8">Tahta kapatıldı</div><div style="font-size:2.4vh;opacity:.5;margin-top:1vh">Bilgisayar kapanıyor…</div></div>'; return; }
+      var head = '<div style="display:flex;align-items:center;gap:1.6vh"><img src="' + esc(logoSrc()) + '" alt="" onerror="this.style.display=\'none\'" style="height:7vh;width:7vh;object-fit:contain;background:#fff;border-radius:1.4vh;padding:.7vh"><div><div style="font-size:2.2vh;font-weight:700;opacity:.85;letter-spacing:.06em">BKM AKADEMİ</div><div style="font-size:1.8vh;opacity:.55">' + esc(kb) + ' · ' + esc(C.ad) + '</div></div><span style="flex:1"></span><div style="text-align:right"><div style="font-size:6vh;font-weight:700;line-height:1" id="thClk">' + hm(d) + '</div><div style="font-size:2vh;opacity:.6">' + d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' }) + '</div></div></div>';
+      var body;
+      if (D.locked !== false) body = '<div style="flex:1;display:flex;align-items:center;justify-content:space-between;gap:4vw"><div><div class="pill">🔒 Tahta kilitli</div><div class="big" style="margin-top:2vh">' + esc(C.sinif || C.ad) + '</div><div style="font-size:3.4vh;margin-top:2.4vh;opacity:.85" id="thDers">' + esc(dersLabel(kb, d)) + '</div><div style="font-size:2.4vh;margin-top:5vh;opacity:.6;max-width:50vw;line-height:1.5">Tahtayı yalnızca öğretmen açabilir. Sanal Koç uygulamasından <b>Tahtalarım</b> ekranını kullanın ya da QR kodu okutun.</div></div><div style="text-align:center"><div class="qr">' + (qrImg ? '<img src="' + qrImg + '" alt="QR">' : '<div style="width:30vh;height:30vh"></div>') + '</div><div style="font-size:2.2vh;margin-top:1.6vh;opacity:.75;font-weight:600">Dersi başlat · QR kodu okutun</div></div></div>';
+      else body = '<div style="flex:1;display:flex;flex-direction:column;justify-content:center"><div class="pill" style="background:rgba(34,197,94,.25)">🔓 Tahta açık</div><div class="big" style="margin-top:2vh">' + esc(C.sinif || C.ad) + '</div><div style="font-size:3.4vh;margin-top:2.4vh;opacity:.9">' + hm(new Date(D.bitis)) + '\'e kadar açık' + (D.kim ? ' · ' + esc(D.kim) : '') + '</div><div style="font-size:2.4vh;margin-top:1vh;opacity:.6" id="thKal"></div></div>';
+      root.innerHTML = '<div class="bg"></div><div class="in">' + head + body + '</div>' + (ann ? '<div style="position:absolute;inset:0;background:rgba(5,10,30,.92);display:flex;align-items:center;justify-content:center;padding:6vw;text-align:center"><div><div style="font-size:3vh;opacity:.7;margin-bottom:2vh">📢 DUYURU</div><div style="font-size:7vh;font-weight:800;line-height:1.2">' + esc(ann) + '</div></div></div>' : '');
+    }
+    function tick() { var d = new Date(); if (D.locked === false && Date.now() >= D.bitis) lock('', 'süre doldu'); var e = document.getElementById('thClk'); if (e) e.textContent = hm(d); e = document.getElementById('thDers'); if (e && C) e.textContent = dersLabel(C.sube, d); e = document.getElementById('thKal'); if (e && D.locked === false) { var k = Math.max(0, Math.round((D.bitis - Date.now()) / 60000)); e.textContent = 'Kalan süre: ' + k + ' dakika · süre dolunca tahta kendiliğinden kilitlenir'; } if (ann && Date.now() > annT) { ann = null; bridge({ t: 'announce', on: false }); if (D.locked !== false) bridge({ t: 'state', locked: true }); render(); } }
+    function onCmd(k) {
+      if (!k || !k.n || k.n === lastN) return; lastN = k.n; try { localStorage.setItem('tht_n_' + id, k.n); } catch (e) {} if (Date.now() - (k.ts || 0) > 5 * 60000) return;
+      if (k.tip === 'ac') open(+k.bitis || Date.now() + 40 * 60000, k.kim); else if (k.tip === 'kilitle') lock(k.kim); else if (k.tip === 'duyuru') { ann = k.mesaj || ''; annT = Date.now() + 30000; bridge({ t: 'announce', on: true, text: ann }); render(); } else if (k.tip === 'kapat') { D = { locked: true }; off = true; put({ kilitli: true, acan: '', bitis: 0 }); bridge({ t: 'power', a: 'shutdown' }); render(); }
+    }
+    msg('Yükleniyor…', ''); var tries = 0;
+    (function wait() { if (!ready()) { if (++tries > 80) return msg('Bağlantı kurulamadı', 'İnternet bağlantısını kontrol edin; sayfa otomatik denenecek.'), setTimeout(function() { location.reload(); }, 15000); return setTimeout(wait, 500); }
+      fbDb.ref('tahta/cihaz/' + id).once('value').then(function(s) { var c = s.val(); if (!c || c.anahtar !== key) return msg('Geçersiz tahta bağlantısı', 'Bağlantı hatalı ya da tahta kaldırılmış. Yöneticiden yeni bağlantı isteyin.'); C = c; document.title = (c.sinif || c.ad) + ' · Akıllı Tahta';
+        fbDb.ref('tahta/ayar/' + sk(c.sube)).on('value', function(a) { T.ayar[sk(c.sube)] = a.val() || {}; });
+        qrUrl(baseUrl() + '?tahtaac=' + id, function(u) { qrImg = u; render(); });
+        if (GOR) { D = { locked: true }; render(); setInterval(tick, 1000); return; } return fbDb.ref('tahta/durum/' + id).once('value').then(function(ds) { var d = ds.val() || {}; if (d.kilitli === false && d.bitis > Date.now()) open(d.bitis, d.acan); else lock(); fbDb.ref('tahta/komut/' + id).on('value', function(k) { onCmd(k.val()); }); setInterval(tick, 1000); setInterval(function() { put({ kilitli: D.locked !== false, bitis: D.bitis || 0, acan: D.kim || '' }); }, 30000); }); }, function() { msg('Bağlantı hatası', 'Sayfa yeniden denenecek.'); setTimeout(function() { location.reload(); }, 15000); });
+    })();
+  }
+  // ---------------------------------------------------------------- başlangıç
+  var tid = null, tkey = null, GOR = false; try { var q = new URLSearchParams(location.search); tid = q.get('tahta'); tkey = q.get('k'); GOR = q.get('gorsel') === '1'; } catch (e) {}
+  if (tid) startTahta(tid, tkey || '');
+  else {
+    qrOpenWatch();
+    window.__thtPure = { dersNow: dersNow, sk: sk, mins: mins };
+    setInterval(function() { try { if (!T.started && isStaff() && ready()) start(); } catch (e) {} }, 3000);
+    setInterval(watch, 30000);
+    try { if (typeof canModule === 'function' && !window.__thCM) { window.__thCM = 1; var _cm = canModule; canModule = function(m) { if (m === 'tht') { if (!isStaff()) return false; try { return scopeB().some(function(b) { return ayarOf(b).aktif; }); } catch (e) { return false; } } if (m === 'thtY') return isAdm(); return _cm.apply(this, arguments); }; } } catch (e) {}
+    var iv = setInterval(function() { try {
+      if (typeof HUB_MENUS === 'undefined' || typeof BKM_C === 'undefined') return;
+      if (!HUB_MENUS.some(function(m) { return m.id === 'tht'; })) { var at = HUB_MENUS.map(function(m) { return m.id; }).indexOf('burs'); HUB_MENUS.splice(at > -1 ? at + 1 : HUB_MENUS.length, 0, { id: 'tht', title: 'AKILLI TAHTA', icon: 'fa-chalkboard', color: '#0ea5e9', items: [
+        { name: 'Tahtalarım', key: 'tht', staff: 1, desc: 'Sınıfındaki akıllı tahtayı aç, kilitle, süre uzat — ayrı uygulama gerekmez', go: function() { thtOpen('ogr'); } },
+        { name: 'Tahta Yönetimi', key: 'thtY', desc: 'Kurumda modülü aç/kapat, tahta ekle-çıkar, ders saatleri, toplu kilitle / kapat, kayıtlar', go: function() { thtOpen('yonet'); } } ] }); }
+      clearInterval(iv); try { hubRender(); } catch (e) {} } catch (e) {} }, 500);
+  }
+})();
+
+</script>
+<script>
 /* v385: yıl seçici (sol üst), Kurs Kayıt › Ayarlar (aktif yıl, eski yılı sonlandır, kopyalama sihirbazı) */
 (function() {
   'use strict';
@@ -28329,6 +29562,21 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   window.addEventListener('bkmYilAktif', function() { try { alert('Kurumun aktif eğitim yılı ' + Z.aktifYeni + ' olarak değiştirildi. Çalışmaya devam ettiğiniz yıl: ' + Z.Y + '. Üst köşedeki seçiciden yıl değiştirebilirsiniz.'); } catch (e) {} });
   // giriş/çıkıştan sonra rol değişebilir: kısa aralıklarla yenile
   var lastU = ''; setInterval(function() { try { var u = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.username + '|' + currentUser.role : ''; if (u !== lastU) { lastU = u; pill(); } } catch (e) {} }, 1500);
+  // v406: modül ana ekranında (hub) üst çubukta da yıl seçici — eski başlık hub'da gizli olduğu için yıl seçici görünmüyordu
+  function hubPill() {
+    var top = document.querySelector('.hub-top'); if (!top) return; var brand = top.querySelector('.hub-brand'); if (!brand) return;
+    var ok = typeof currentUser !== 'undefined' && currentUser; if (!ok) return; var key = [Z.Y, Z.aktif, isAdm() ? 1 : 0].join('|'), old = document.getElementById('bkmYilHub');
+    if (old && old.getAttribute('data-k') === key && old.parentNode === top) return; if (old) old.remove();
+    var diff = Z.Y !== Z.aktif, adm = isAdm(), d = document.createElement('div'); d.id = 'bkmYilHub'; d.setAttribute('data-k', key);
+    d.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#14213D;background:' + (diff ? '#fff7ed' : '#eef2ff') + ';border:1px solid ' + (diff ? '#fb923c' : '#c7d2fe') + ';border-radius:10px;padding:4px 8px';
+    d.innerHTML = '<span>📅 Eğitim Yılı</span>' + (adm ? '<select id="bkmYilHubSel" style="background:#fff;color:#14213D;border:1px solid #9db4d6;border-radius:8px;padding:3px 6px;font-size:12.5px;font-weight:800;cursor:pointer">' + Z.years().map(function(y) { return '<option value="' + y + '"' + (y === Z.Y ? ' selected' : '') + '>' + y + (y === Z.aktif ? ' (aktif)' : '') + '</option>'; }).join('') + '</select>' : '<b>' + esc(Z.Y) + '</b>') + (diff && adm ? '<span style="color:#9a3412;font-weight:700">· aktif yıl ' + esc(Z.aktif) + '</span>' : '');
+    brand.insertAdjacentElement('afterend', d);
+    var s = document.getElementById('bkmYilHubSel'); if (s) s.onchange = function() { var y = s.value; if (y === Z.Y) return; if (confirm('Çalışma yılı ' + y + ' olarak değiştirilecek.\nŞubeler, öğretmenler, kitaplar, programlar ve muhasebe bu yılın kendi verileriyle açılır (yeni yıl boş başlar; hiçbir veri silinmez).\n\nDevam edilsin mi?')) Z.setCalisma(y); else s.value = Z.Y; };
+  }
+  setInterval(function() { try { hubPill(); } catch (e) {} }, 1000);
+  /* v410: hub yeniden çizilir çizilmez yıl seçici hemen geri konur (1 sn boşluk/titreme olmasın) */
+  window.__hubPill = hubPill;
+  (function() { var _hr = window.hubRender; if (typeof _hr !== 'function' || _hr.__yp) return; var w = function() { var r = _hr.apply(this, arguments); try { hubPill(); } catch (e) {} return r; }; w.__yp = 1; window.hubRender = w; })();
 
   // ---------------------------------------------------------------- Kurs Kayıt › Ayarlar
   window.kyAyarMount = function() {
@@ -28350,6 +29598,56 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
       (others.length ? B('🧙 Kopyalama sihirbazını aç', 'kyCopyOpen()', '#0201E3') : '') + '</div>' +
       '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px"><b>4) Firebase izin testi</b><div style="font-size:12.5px;color:#475569;margin:4px 0 8px;line-height:1.55">Yıl sistemi ve bursluluk başvuruları için gereken Firebase yazma/okuma izinlerini dener (test kayıtlarını hemen siler). Eksik izin varsa hangi kuralın eklenmesi gerektiğini gösterir.</div>' + B('🔍 İzinleri test et', 'kyIzinTest()', '#0f766e') + '</div></div></details>';
   };
+  // v411: Kurs Kayıt › Ayarlar — ana sayfada kartın en alt satırı; pencerede açılır (ileride yeni ayarlar buraya eklenir)
+  window.kyAyarOpen = function() {
+    if (!isAdm()) { alert('Bu ayarlar yalnızca yönetici içindir.'); return; }
+    kyAyarClose(); var o = document.createElement('div'); o.id = 'kyAyOv';
+    o.style.cssText = 'position:fixed;inset:0;z-index:80000;background:rgba(15,23,42,.6);display:flex;align-items:flex-start;justify-content:center;padding:20px 10px;overflow:auto';
+    o.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:900px;width:100%;padding:16px 18px;box-shadow:0 20px 50px rgba(0,0,0,.35);color:#14213D"><div style="display:flex;align-items:center;margin-bottom:6px"><b style="flex:1;font-size:18px">⚙ Kurs Kayıt Ayarları</b><button type="button" onclick="kyAyarClose()" style="border:0;background:#e2e8f0;border-radius:8px;padding:6px 14px;font-weight:700;cursor:pointer">Kapat</button></div><div id="kyAyarBox"></div></div>';
+    document.body.appendChild(o); window.__kyAyarOpen = true; window.kyAyarMount(); kyAyarExtra();
+  };
+  // v413: Yönetici Ayarları'ndan taşınan bölümler — satır satır, tıklayınca aşağı doğru açılır
+  function veriBlock() { var c = document.getElementById('stgDelDesk'); return c && c.closest ? c.closest('.rounded-xl') : null; }
+  window.kyAyarClose = function() {
+    var o = document.getElementById('kyAyOv'); if (!o) return; var b = veriBlock();
+    if (b && o.contains(b)) { var st = document.getElementById('kyVeriStash'); if (!st) { st = document.createElement('div'); st.id = 'kyVeriStash'; st.style.display = 'none'; document.body.appendChild(st); } st.appendChild(b); }
+    o.remove();
+  };
+  function liftNew(before) {
+    var go = function() { try { document.querySelectorAll('body > *').forEach(function(el) { if (before.has(el) || el.id === 'kyAyOv') return; var cs = getComputedStyle(el); if (cs.position === 'fixed' && cs.display !== 'none' && !el.classList.contains('hidden')) el.style.zIndex = 100001; }); } catch (e) {} };
+    setTimeout(go, 60); setTimeout(go, 400);
+  }
+  window.kyAyarRun = function(fn) {
+    var before = new Set(); try { document.querySelectorAll('body > *').forEach(function(el) { var cs = getComputedStyle(el); if (cs.position === 'fixed' && cs.display !== 'none' && !el.classList.contains('hidden')) before.add(el); }); } catch (e) {}
+    try { window[fn](fn === 'restoreCourseBooksSafe' ? false : undefined); } catch (e) { alert('Açılamadı: ' + e.message); } liftNew(before);
+  };
+  function kyAyarExtra() {
+    var o = document.getElementById('kyAyOv'); if (!o) return; var host = o.firstChild, d = document.createElement('div'); d.style.cssText = 'margin-top:12px;display:grid;gap:8px';
+    var row = function(ic, t, desc, btn, fn) { return '<details style="background:#f8fafc;border:1px solid #d6e1f0;border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;font-weight:800;font-size:14px">' + ic + ' ' + t + '</summary><div style="margin-top:8px;font-size:12.5px;color:#475569;line-height:1.55">' + desc + '</div>' + (btn ? '<button type="button" onclick="kyAyarRun(\'' + fn + '\')" style="margin-top:8px;background:#0201E3;color:#fff;border:0;border-radius:8px;padding:7px 14px;font-weight:700;cursor:pointer">' + btn + '</button>' : '<div class="kyVeriHost" style="margin-top:8px"></div>') + '</details>'; };
+    d.innerHTML = '<div style="font-weight:800;color:#14213D;margin-top:4px">Diğer ayarlar</div>' +
+      (isMain() ? row('🛡', 'Kullanıcı Yetkilendirme', 'Hangi grup hangi modülü görsün.', 'Yetkilendirmeyi aç', 'openPermMgr') : '') +
+      row('📚', 'Kurs Kitaplarını Geri Yükle', 'Silinen kurs kitaplarını mevcut öğrencilere yeniden ekler (öğrencilerin kendi kitaplarına dokunmaz).', 'Geri yüklemeyi başlat', 'restoreCourseBooksSafe') +
+      row('🔑', 'Şifre Yönetimi', 'Öğrenci, öğretmen ve veli refakat şifrelerini değiştir / yeniden tanımla.', 'Şifre yönetimini aç', 'openPwdManager') +
+      row('🗑', 'Veri Silme (Tercihli)', '', '', '');
+    host.appendChild(d);
+    var vh = d.querySelector('.kyVeriHost'), b = veriBlock();
+    if (vh && b) { var w = document.createElement('div'); w.className = 'text-xs text-slate-200'; w.style.cssText = 'background:#0f172a;border-radius:10px;padding:10px'; w.appendChild(b); vh.appendChild(w); }
+    else if (vh) vh.innerHTML = '<div style="color:#b91c1c">Veri silme bölümü bulunamadı.</div>';
+  }
+  (function() {
+    var tries = 0, iv = setInterval(function() {
+      try {
+        if (++tries > 120) clearInterval(iv); var H = window.HUB_MENUS; if (!H) return;
+        var c = H.filter(function(m) { return m.id === 'kayit'; })[0]; if (!c) return;
+        if (!c.items.some(function(i) { return i.name === 'Ayarlar'; })) { c.items.push({ name: 'Ayarlar', key: 'kayit', desc: 'Eğitim yılı, kayıt sonlandırma, yıldan yıla kopyalama, Firebase izin testi', go: function() { kyAyarOpen(); } }); try { hubRender(); } catch (e) {} }
+      } catch (e) {}
+    }, 500);
+    // "Ayarlar" her zaman kartın en alt satırı kalsın
+    var _hr = window.hubRender; if (typeof _hr === 'function' && !_hr.__ay) {
+      var w = function() { try { var c = (window.HUB_MENUS || []).filter(function(m) { return m.id === 'kayit'; })[0]; if (c) { var k = -1; c.items.forEach(function(i, n) { if (i.name === 'Ayarlar') k = n; }); if (k > -1 && k < c.items.length - 1) c.items.push(c.items.splice(k, 1)[0]); } } catch (e) {} return _hr.apply(this, arguments); };
+      w.__ay = 1; w.__yp = _hr.__yp; window.hubRender = w;
+    }
+  })();
   window.kyAktifSet = function() {
     if (!isMain() || !ready()) { alert('Bu işlem için ana yönetici olarak bağlı olmalısınız.'); return; } var y = document.getElementById('kyAktifSel').value; if (y === Z.aktif) { alert('Bu yıl zaten aktif.'); return; }
     if (!confirm('Kurumun AKTİF yılı ' + y + ' olacak.\n\nTüm kullanıcılar (öğrenci, öğretmen, veli) bu yılın verilerini görecek; başlangıçta boş olacaktır. Eski yıl verileri silinmez.\n\nEski yılın kayıtlarını sonlandırmayı ve gerekli verileri kopyalamayı unutmayın.\n\nDevam edilsin mi?')) return;
@@ -28454,6 +29752,63 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   };
 })();
 
+</script>
+<script>
+// v407: Öğrenci kartından "Tahsilat Al" -> Muhasebe > Tahsilatlar (sözleşme hazır seçili)
+(function() {
+  var id = ''; try { id = new URLSearchParams(location.search).get('tahsilat') || ''; } catch (e) {}
+  if (!id) return;
+  var n = 0, started = false;
+  var t = setInterval(function() {
+    if (++n > 240) { clearInterval(t); return; }
+    try {
+      if (!currentUser || typeof pickModule !== 'function') return;
+      if (!started) { started = true; if (history.replaceState) history.replaceState(null, '', location.pathname); pickModule('acc'); }
+      if (!window.A93 || !ACC || !ACC.contracts || !ACC.contracts[id]) return;
+      clearInterval(t); window.A93.payPre = id; window.A93.payEdit = ''; accTab = 'pay'; accRender();
+    } catch (e) {}
+  }, 500);
+})();
+</script>
+<script>
+// v412: Sanal Etüt sınıf koçu, ders programında sınıfa "Rehberlik" dersi veren öğretmenden alınır
+(function() {
+  var KODS = [['bkmakademicarsi', /carsi/], ['bkmakademikarsiyaka', /karsiyaka/]], prog = {}, pers = {}, map = {}, on = false;
+  function nf(x) { return String(x || '').replace(/\([^)]*\)/g, ' ').toLocaleLowerCase('tr').replace(/ç/g, 'c').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function tok(x) { return nf(x).split(' ').filter(function(t) { return t && ['hoca', 'ogretmen', 'rehberlik', 'rehber'].indexOf(t) < 0; }); }
+  function cn(c) { return String(c || '').toUpperCase().replace(/\s+/g, '').replace('/', '-'); }
+  function staff() { try { return (usersData || []).filter(function(u) { return u && u.username && u.role !== 'student' && String(u.username).toLowerCase() !== 'admin'; }); } catch (e) { return []; } }
+  function userFor(name, og) {
+    var st = staff(), n = nf(name), un = null;
+    Object.keys(og || {}).forEach(function(k) { var r = og[k]; if (!un && r && nf(r.ad) === n) { var p = r.pid && pers[r.pid]; if (p && p.hesap && st.some(function(u) { return u.username === p.hesap; })) un = p.hesap; } });
+    if (un) return un;
+    var A = tok(name), hit = st.filter(function(u) { var B = tok(u.name); if (!A.length || !B.length) return false; if (A.join(' ') === B.slice().sort().join(' ') || A.slice().sort().join(' ') === B.slice().sort().join(' ')) return true; var S = A.length <= B.length ? A : B, L = A.length <= B.length ? B : A; return S.every(function(t) { return L.indexOf(t) > -1; }) && (S.length >= 2 || true); });
+    return hit.length === 1 ? hit[0].username : null;
+  }
+  function rebuild() {
+    map = {};
+    KODS.forEach(function(k, ki) {
+      var v = prog[k[0]]; if (!v) return; var og = v.ogretmenler || {};
+      Object.keys(v.siniflar || {}).forEach(function(sk) {
+        var s = v.siniflar[sk]; if (!s || !s.ad) return; var cnt = {};
+        Object.keys(s.dersler || {}).forEach(function(c) { var x = s.dersler[c]; if (x && /rehber/i.test(String(x.ders || '')) && x.ogretmen) String(x.ogretmen).split(/\s*[,\/&]\s*/).forEach(function(t) { if (t) cnt[t] = (cnt[t] || 0) + 1; }); });
+        var best = Object.keys(cnt).sort(function(a, b) { return cnt[b] - cnt[a]; })[0]; if (!best) return;
+        var u = userFor(best, og); if (u) map[ki + '|' + cn(s.ad)] = { u: u, ad: s.ad };
+      });
+    });
+  }
+  function ki(br) { var f = nf(br); for (var i = 0; i < KODS.length; i++) if (KODS[i][1].test(f)) return i; return -1; }
+  window.bkmRehCoach = function(br, cls) { var i = ki(br); if (i < 0) return null; var m = map[i + '|' + cn(cls)]; return m ? m.u : null; };
+  window.bkmRehClasses = function(u, br) { var i = ki(br), out = []; if (i < 0 || !u) return out; Object.keys(map).forEach(function(k) { if (k.indexOf(i + '|') === 0 && map[k].u === u.username) out.push(map[k].ad); }); return out; };
+  window.__rehSet = function(p, k) { prog = p || {}; pers = k || {}; rebuild(); };
+  function attach() {
+    if (on) return; if (typeof fbDb === 'undefined' || !fbDb || !currentUser) return; on = true;
+    KODS.forEach(function(k) { try { fbDb.ref('kurumlar/' + k[0] + '/dersProgrami').on('value', function(sn) { prog[k[0]] = sn.val(); rebuild(); }, function() {}); } catch (e) {} });
+    try { fbDb.ref('kursPersonel').on('value', function(sn) { pers = sn.val() || {}; rebuild(); }, function() {}); } catch (e) {}
+    setInterval(rebuild, 60000);
+  }
+  var t = setInterval(function() { try { attach(); if (on) clearInterval(t); } catch (e) {} }, 1000);
+})();
 </script>
 </body>
 
