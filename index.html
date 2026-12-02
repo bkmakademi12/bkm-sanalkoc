@@ -27328,6 +27328,15 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   var SEVS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', 'Mezun'];
   var TURLER = ['Tanışma Sınavı', 'Bursluluk Sınavı'];
   var DEFMSG = 'Sayın {{VELI}}, {{OGRENCI}} adlı öğrencimizin {{SINAV}} başvurusu alınmıştır. İlginiz için teşekkür ederiz. Sınav tarihi ve yeri hakkında ayrıca bilgi verilecektir.\n{{SUBE}} — BKM Akademi';
+  // ---- v389: form şablonları (alan ayarları)
+  var DEFAL = { ad: 'Ad Soyad', tc: 'T.C. Kimlik No', dogum: 'Doğum Tarihi (Gün.Ay.Yıl)', okul: 'Geldiği Okul', okulNo: 'Okul Numarası', sinif: 'Sınıf Seviyesi (şu an okuduğunuz)', veli: 'Veli Adı Soyadı', velTel: 'Veli Telefon No', sube: 'Sınava Girmek İstediğiniz Şube' };
+  var FKEYS = ['ad', 'tc', 'dogum', 'okul', 'okulNo', 'sinif', 'veli', 'velTel', 'sube'];
+  var LOCK = { ad: 1, tc: 1, dogum: 1, velTel: 1, sube: 1 }; // mükerrer kontrolü, sonuç sorgusu ve bildirim için zorunlu alanlar
+  function fcfg(p) {
+    var f = (p && p.form) || {}, a = {}, arr = function(x, all) { x = x ? (Array.isArray(x) ? x : Object.keys(x).map(function(k) { return x[k]; })) : []; x = x.filter(function(i) { return all.indexOf(i) > -1; }); return x.length ? x : all.slice(); };
+    FKEYS.forEach(function(k) { var o = (f.alan && f.alan[k]) || {}; a[k] = { et: o.et || DEFAL[k], on: LOCK[k] ? true : o.on !== false, req: LOCK[k] ? true : o.req !== false }; });
+    return { alan: a, sube: arr(f.sube, BR), sev: arr(f.sev, SEVS) };
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function up(s) { return String(s || '').toLocaleUpperCase('tr'); }
   function fold(s) { return String(s || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/[^a-z0-9]+/g, ''); }
@@ -27374,12 +27383,20 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   function pubForm(errs, v) {
     errs = errs || {}; v = v || {}; var p = PUB.p, er = function(k) { return errs[k] ? '<div class="er">' + esc(errs[k]) + '</div>' : ''; };
     var inp = function(k, lab, ph, type, extra) { return '<label class="f">' + lab + '</label><input type="' + (type || 'text') + '" id="bv_' + k + '" value="' + esc(v[k] || '') + '" placeholder="' + esc(ph || '') + '" autocomplete="off" ' + (extra || '') + '>' + er(k); };
+    var C = fcfg(p), A = C.alan, lb = function(k) { return esc(A[k].et) + (A[k].req ? ' *' : ''); }; if (C.sube.length === 1 && !PUB.sube) PUB.sube = C.sube[0];
+    var FLD = {
+      ad: function() { return inp('ad', lb('ad'), 'Örn. Ayşe Yılmaz'); },
+      tc: function() { return inp('tc', lb('tc'), '11 haneli', 'tel', 'inputmode="numeric" maxlength="11"'); },
+      dogum: function() { return inp('dogum', lb('dogum'), 'GG.AA.YYYY  örn. 14.03.2013', 'tel', 'inputmode="numeric" maxlength="10" oninput="bvDateMask(this)"'); },
+      okul: function() { return inp('okul', lb('okul'), 'Okulunuzun adı'); },
+      okulNo: function() { return inp('okulNo', lb('okulNo'), 'Okul numaranız', 'tel', 'inputmode="numeric" maxlength="8"'); },
+      sinif: function() { return '<label class="f">' + lb('sinif') + '</label><select id="bv_sinif"><option value="">Seçiniz</option>' + C.sev.map(function(s) { return '<option value="' + s + '"' + (v.sinif === s ? ' selected' : '') + '>' + (s === 'Mezun' ? 'Mezun' : s + '. Sınıf') + '</option>'; }).join('') + '</select>' + er('sinif'); },
+      veli: function() { return inp('veli', lb('veli'), 'Velinin adı soyadı'); },
+      velTel: function() { return inp('velTel', lb('velTel'), '05XX XXX XX XX', 'tel', 'inputmode="numeric" maxlength="14"'); },
+      sube: function() { return '<label class="f">' + lb('sube') + (C.sube.length > 1 ? ' <small style="font-weight:500;color:#64748b">(yalnızca birini seçin)</small>' : '') + '</label><div class="sb">' + C.sube.map(function(b) { return '<label class="' + (PUB.sube === b ? 'on' : '') + '"><input type="radio" name="bv_sube" value="' + b + '"' + (PUB.sube === b ? ' checked' : '') + ' onchange="bvPickSube(this.value)"> ' + (b === BR[0] ? 'Çarşı Şubesi' : 'Karşıyaka Şubesi') + '</label>'; }).join('') + '</div>' + er('sube'); }
+    };
     pubShell('<div class="hd"><small>BKM Akademi · ' + esc(p.tur || 'Sınav') + ' Başvurusu</small><h1>' + esc(p.ad || 'Başvuru Formu') + '</h1></div><div class="bd">' + (p.aciklama ? '<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:9px 11px;font-size:13.5px;line-height:1.55;margin-bottom:4px;white-space:pre-wrap">' + esc(p.aciklama) + '</div>' : '') +
-      inp('ad', 'Ad Soyad *', 'Örn. Ayşe Yılmaz') + inp('tc', 'T.C. Kimlik No *', '11 haneli', 'tel', 'inputmode="numeric" maxlength="11"') + inp('dogum', 'Doğum Tarihi (Gün.Ay.Yıl) *', 'GG.AA.YYYY  örn. 14.03.2013', 'tel', 'inputmode="numeric" maxlength="10" oninput="bvDateMask(this)"') +
-      inp('okul', 'Geldiği Okul *', 'Okulunuzun adı') + inp('okulNo', 'Okul Numarası *', 'Okul numaranız', 'tel', 'inputmode="numeric" maxlength="8"') +
-      '<label class="f">Sınıf Seviyesi (şu an okuduğunuz) *</label><select id="bv_sinif"><option value="">Seçiniz</option>' + SEVS.map(function(s) { return '<option value="' + s + '"' + (v.sinif === s ? ' selected' : '') + '>' + (s === 'Mezun' ? 'Mezun' : s + '. Sınıf') + '</option>'; }).join('') + '</select>' + er('sinif') +
-      inp('veli', 'Veli Adı Soyadı *', 'Velinin adı soyadı') + inp('velTel', 'Veli Telefon No *', '05XX XXX XX XX', 'tel', 'inputmode="numeric" maxlength="14"') +
-      '<label class="f">Sınava Girmek İstediğiniz Şube * <small style="font-weight:500;color:#64748b">(yalnızca birini seçin)</small></label><div class="sb">' + BR.map(function(b, i) { return '<label class="' + (PUB.sube === b ? 'on' : '') + '"><input type="radio" name="bv_sube" value="' + b + '"' + (PUB.sube === b ? ' checked' : '') + ' onchange="bvPickSube(this.value)"> ' + (i === 0 ? 'Çarşı Şubesi' : 'Karşıyaka Şubesi') + '</label>'; }).join('') + '</div>' + er('sube') +
+      FKEYS.map(function(k) { return A[k].on ? FLD[k]() : ''; }).join('') +
       '<input type="text" id="bv_hp" value="" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0" aria-hidden="true">' +
       (errs._ ? '<div class="er" style="font-size:14px;margin-top:12px;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:10px">' + esc(errs._) + '</div>' : '') +
       '<button type="button" class="bt" id="bvGo" onclick="bvSubmit()">Başvuruyu Gönder</button><div class="nt">Verdiğiniz bilgiler yalnızca sınav başvuru ve kayıt işlemleri için kullanılacaktır. Aynı T.C. kimlik numarası veya aynı ad soyad ile birden fazla başvuru alınmaz.</div></div>');
@@ -27388,11 +27405,15 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   window.bvPickSube = function(b) { if (!PUB) return; PUB.sube = b; document.querySelectorAll('#bvPub .sb label').forEach(function(l) { var i = l.querySelector('input'); l.className = i && i.value === b ? 'on' : ''; }); };
   function pubRead() { var g = function(k) { var e = document.getElementById('bv_' + k); return e ? String(e.value || '').replace(/\s+/g, ' ').trim() : ''; }; return { ad: g('ad'), tc: g('tc'), dogum: g('dogum'), okul: g('okul'), okulNo: g('okulNo'), sinif: g('sinif'), veli: g('veli'), velTel: g('velTel'), hp: g('hp') }; }
   function pubValidate(v) {
-    var e = {}, n = 0; if (v.ad.split(' ').filter(Boolean).length < 2 || v.ad.length < 5) e.ad = 'Ad ve soyadınızı birlikte yazın.';
+    var C = fcfg(PUB.p).alan, e = {}, w = function(k) { return C[k].on; }, rq = function(k) { return C[k].on && C[k].req; }, words = function(s) { return s.split(' ').filter(Boolean).length; };
+    if (words(v.ad) < 2 || v.ad.length < 5) e.ad = 'Ad ve soyadınızı birlikte yazın.';
     if (!/^\d{11}$/.test(v.tc)) e.tc = 'T.C. kimlik numarası 11 haneli olmalıdır.'; else if (!tcOk(v.tc)) e.tc = 'T.C. kimlik numarası geçersiz, lütfen kontrol edin.';
     if (!parseDate(v.dogum)) e.dogum = 'Doğum tarihini GG.AA.YYYY biçiminde yazın (örn. 14.03.2013).';
-    if (v.okul.length < 2) e.okul = 'Geldiğiniz okulu yazın.'; if (!/^\d{1,8}$/.test(v.okulNo)) e.okulNo = 'Okul numaranızı rakamla yazın.'; if (!v.sinif) e.sinif = 'Sınıf seviyenizi seçin.';
-    if (v.veli.split(' ').filter(Boolean).length < 2) e.veli = 'Veli adını ve soyadını yazın.'; if (!phone10(v.velTel)) e.velTel = 'Geçerli bir cep telefonu yazın (05XX XXX XX XX).';
+    if (rq('okul') ? v.okul.length < 2 : false) e.okul = 'Geldiğiniz okulu yazın.';
+    if (w('okulNo') && (rq('okulNo') || v.okulNo) && !/^\d{1,8}$/.test(v.okulNo)) e.okulNo = 'Okul numaranızı rakamla yazın.';
+    if (rq('sinif') && !v.sinif) e.sinif = 'Sınıf seviyenizi seçin.';
+    if (rq('veli') ? words(v.veli) < 2 : false) e.veli = 'Veli adını ve soyadını yazın.';
+    if (!phone10(v.velTel)) e.velTel = 'Geçerli bir cep telefonu yazın (05XX XXX XX XX).';
     if (!PUB.sube) e.sube = 'Bir şube seçin.'; return e;
   }
   window.bvSubmit = function() {
@@ -27413,7 +27434,7 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
     }).catch(fail);
   };
   function pubOk(r) {
-    var p = PUB.p; pubShell('<div class="hd"><small>BKM Akademi</small><h1>' + esc(p.ad || 'Başvuru') + '</h1></div><div class="bd"><div class="ok"><div style="font-size:54px">✅</div><b>Başvurunuz alınmıştır</b><div style="line-height:1.65;color:#334155">Sayın <b>' + esc(r.veli) + '</b>, <b>' + esc(r.ad) + '</b> için <b>' + esc(r.sube) + '</b> ' + esc(p.tur || 'sınav') + ' başvurunuz alınmıştır. Sınav tarihi ve yeri hakkında sizinle ' + esc(fmtPhone(r.velTel)) + ' numarası üzerinden iletişime geçilecektir.</div></div></div>');
+    var p = PUB.p; pubShell('<div class="hd"><small>BKM Akademi</small><h1>' + esc(p.ad || 'Başvuru') + '</h1></div><div class="bd"><div class="ok"><div style="font-size:54px">✅</div><b>Başvurunuz alınmıştır</b><div style="line-height:1.65;color:#334155">' + (r.veli ? 'Sayın <b>' + esc(r.veli) + '</b>, ' : '') + '<b>' + esc(r.ad) + '</b> için <b>' + esc(r.sube) + '</b> ' + esc(p.tur || 'sınav') + ' başvurunuz alınmıştır. Sınav tarihi ve yeri hakkında sizinle ' + esc(fmtPhone(r.velTel)) + ' numarası üzerinden iletişime geçilecektir.</div></div></div>');
   }
 
 
@@ -27451,7 +27472,7 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   }
 
   // ------------------------------------------------------------------ YÖNETİCİ EKRANI
-  var S = { pages: {}, apps: {}, open: {}, f: {}, started: false, tpl: '', tplS: '', sel: null, sx: {} };
+  var S = { pages: {}, apps: {}, open: {}, f: {}, started: false, tpl: '', tplS: '', sel: null, sx: {}, ft: {} };
   function isAdm() { try { return !!(currentUser && currentUser.role === 'admin'); } catch (e) { return false; } }
   function allBranches() { try { return isMainAdmin() || !currentUser.branch || currentUser.branch === 'Tümü'; } catch (e) { return false; } }
   function scopeB() { try { if (typeof scopeBranches === 'function') { var s = scopeBranches(); if (s && s.length) return s; } } catch (e) {} return allBranches() ? BR.slice() : [currentUser && currentUser.branch].filter(Boolean); }
@@ -27460,6 +27481,7 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
     if (S.started) return; if (!ready()) { setTimeout(start, 800); return; } S.started = true;
     fbDb.ref('bursPages').on('value', function(s) { S.pages = s.val() || {}; later(); });
     fbDb.ref('bursApp').on('value', function(s) { S.apps = s.val() || {}; later(); });
+    fbDb.ref('bursAyar/formSablon').on('value', function(s) { S.ft = s.val() || {}; later(); });
     fbDb.ref('bursAyar/sablon').on('value', function(s) { S.tpl = s.val() || ''; });
     fbDb.ref('bursAyar/sonucSablon').on('value', function(s) { S.tplS = s.val() || ''; });
     fbDb.ref('smsKuyruk').on('value', function(s) { S.q = s.val() || {}; });
@@ -27480,7 +27502,7 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
     o.innerHTML = '<div style="background:#f8fafc;border-radius:16px;max-width:1180px;margin:0 auto;padding:14px 16px 20px;font-size:13.5px;color:#0f172a;font-family:inherit">' +
       '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b style="flex:1;font-size:19px;min-width:220px">🎓 Bursluluk / Tanışma Sınavı Başvuruları</b>' + (mg ? B('＋ Yeni Başvuru Sayfası', 'bvPageEdit(\'\')', '#16a34a') : '') + B('✉ Mesaj şablonu', 'bvTplOpen()', '#0f766e') + B('✕ Kapat', 'bvClose()', '#64748b') + '</div>' +
       '<div style="background:#fff7ed;border:1px solid #fed7aa;border-left:5px solid #FF7F00;border-radius:12px;padding:9px 12px;font-size:12.5px;line-height:1.55;margin-bottom:12px">Her başvuru sayfası için bir <b>link</b> ve <b>karekod</b> oluşur; reklam ve mesajlarda kullanabilirsiniz. Başvurular, seçilen <b>şubeye</b> göre ilgili şube ekranına düşer; ana kurumda iki şube birlikte görünür (şube filtresiyle ayrılır). Aynı T.C. veya aynı ad soyad ile ikinci başvuru alınmaz.</div>' +
-      (P.length ? P.map(pageCard).join('') : '<div style="text-align:center;color:#64748b;padding:30px;background:#fff;border-radius:12px">Henüz başvuru sayfası yok.' + (mg ? ' <b>＋ Yeni Başvuru Sayfası</b> ile oluşturun.' : '') + '</div>') + '</div>';
+      (P.length ? P.map(pageCard).join('') : '<div style="text-align:center;color:#64748b;padding:30px;background:#fff;border-radius:12px">Henüz başvuru sayfası yok.' + (mg ? ' Aşağıdaki <b>Başvuru Şablonları</b> bölümünden <b>⚡ Şablonla Sayfa Oluştur</b> ile tek tıkla oluşturun.' : '') + '</div>') + tplSection() + '</div>';
   }
   function pageCard(p) {
     var mg = canManage(), A = appsOf(p.id), open = S.open[p.id] !== false, aktif = p.aktif !== false, pend = A.filter(function(a) { return !(a.msg && a.msg.durum === 'gonderildi'); }).length;
@@ -27514,9 +27536,66 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   window.bvQ = function(pid, v) { fOf(pid).q = v; clearTimeout(window.__bvQt); window.__bvQt = setTimeout(function() { draw(); var e = document.getElementById('bvq_' + pid); if (e) { e.focus(); e.setSelectionRange(v.length, v.length); } }, 350); };
 
   // ---- sayfa oluştur / düzenle / sil
+  // ---- v389: başvuru formu şablonları (listeleme / düzenleme / şablondan sayfa)
+  function tplStd() { var a = {}; FKEYS.forEach(function(k) { a[k] = { et: DEFAL[k], on: true, req: true }; }); return { ad: 'Standart Başvuru Formu', tur: TURLER[1], aciklama: '', pageAd: '{{YIL}} Bursluluk Sınavı Başvurusu', form: { alan: a, sube: BR.slice(), sev: SEVS.slice() }, builtin: true }; }
+  function tplAll() {
+    var o = {}; o.std = Object.assign({}, tplStd(), S.ft.std || {}, { builtin: true }); Object.keys(S.ft).forEach(function(k) { if (k !== 'std' && S.ft[k]) o[k] = S.ft[k]; });
+    return Object.keys(o).map(function(k) { return Object.assign({ id: k }, o[k]); }).sort(function(a, b) { return a.id === 'std' ? -1 : b.id === 'std' ? 1 : (a.created || 0) - (b.created || 0); });
+  }
+  function tplById(id) { return tplAll().filter(function(t) { return t.id === id; })[0] || null; }
+  function tplSummary(t) { var C = fcfg(t), on = FKEYS.filter(function(k) { return C.alan[k].on; }).map(function(k) { return C.alan[k].et; }); return on.join(' · ') + '<br><span style="color:#64748b">Şubeler: ' + C.sube.map(function(b) { return b.replace(' ŞUBESİ', ''); }).join(', ') + ' · Sınıflar: ' + (C.sev.length === SEVS.length ? 'hepsi' : C.sev.join(', ')) + '</span>'; }
+  function tplSection() {
+    var mg = canManage(), L = tplAll();
+    return '<div style="background:#fff;border:1px solid #d6e1f0;border-radius:14px;margin-top:6px;overflow:hidden"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;background:#f0fdf4;border-bottom:1px solid #d6e1f0"><b style="flex:1;font-size:15.5px;min-width:200px">📋 Başvuru Şablonları</b>' + (mg ? B('＋ Yeni Şablon', 'bvFtEdit(\'\')', '#16a34a') : '') + '</div>' +
+      '<div style="padding:8px 12px;font-size:12.5px;color:#475569;line-height:1.5">Şablon, başvuru formundaki alanları (ad soyad, T.C., doğum tarihi, okul, okul no, sınıf, veli, veli telefonu, şube…) ve varsayılan sayfa bilgilerini tek seferde belirler. <b>Şablonla Sayfa Oluştur</b> dediğinizde başvuru sayfası, link ve karekod hemen hazır olur. Şablonu istediğiniz zaman düzenleyebilirsiniz; düzenleme yalnızca bundan sonra oluşturulacak sayfalara uygulanır.</div>' +
+      '<div style="padding:0 12px 12px">' + L.map(function(t) {
+        return '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:9px 11px;margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><div style="flex:1;min-width:240px"><b>' + esc(t.ad) + '</b> <span style="background:#e2e8f0;border-radius:20px;padding:1px 8px;font-size:11px;font-weight:700">' + esc(t.tur || '') + '</span>' + (t.builtin ? ' <span style="background:#dbeafe;color:#1d4ed8;border-radius:20px;padding:1px 8px;font-size:11px;font-weight:700">varsayılan</span>' : '') + '<div style="font-size:12px;margin-top:3px;line-height:1.5">' + tplSummary(t) + '</div></div><div>' +
+          (mg ? B('⚡ Şablonla Sayfa Oluştur', 'bvFtUse(\'' + t.id + '\')', '#0201E3') + B('✏ Düzenle', 'bvFtEdit(\'' + t.id + '\')', '#64748b') + B('⧉ Kopyala', 'bvFtCopy(\'' + t.id + '\')', '#0f766e') + (t.builtin ? (S.ft.std ? B('↺ Varsayılana dön', 'bvFtDel(\'std\')', '#d97706') : '') : B('🗑', 'bvFtDel(\'' + t.id + '\')', '#dc2626')) : '') + '</div></div>';
+      }).join('') + '</div></div>';
+  }
+  function yilNow(t) { return String(t || '').replace(/\{\{YIL\}\}/g, curYil().split('-')[0]); }
+  function newPageFrom(t) { var C = fcfg(t); return { ad: yilNow(t.pageAd) || t.ad, tur: t.tur || TURLER[1], yil: curYil(), aciklama: t.aciklama || '', aktif: true, sablon: t.id, form: C, created: Date.now() }; }
+  window.bvFtUse = function(id) {
+    if (!canManage()) return; var t = tplById(id); if (!t) return; if (!ready()) { alert('Bulut bağlantısı yok.'); return; }
+    var nid = 'bp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), o = newPageFrom(t);
+    fbDb.ref('bursPages/' + nid).set(o).then(function() { S.pages[nid] = o; draw(); bvQr(nid); }, function() { alert('Sayfa oluşturulamadı. Bağlantınızı kontrol edin.'); });
+  };
+  window.bvFtEdit = function(id) {
+    if (!canManage()) return; var t = id ? tplById(id) : { ad: '', tur: TURLER[1], aciklama: '', pageAd: '{{YIL}} Bursluluk Sınavı Başvurusu', form: fcfg(null) }, C = fcfg(t), inp = 'width:100%;box-sizing:border-box;padding:7px;border:1px solid #9db4d6;border-radius:8px;font-size:13.5px;margin:3px 0 8px', th = 'text-align:left;padding:5px 6px;background:#f1f5f9;font-size:12px', td = 'padding:4px 6px;border-bottom:1px solid #e2e8f0';
+    box('bvFt', '<b style="font-size:16px">' + (id ? 'Şablonu Düzenle' : 'Yeni Başvuru Şablonu') + '</b><div style="margin-top:8px"><label><b>Şablon adı *</b></label><input id="ft_ad" style="' + inp + '" value="' + esc(t.ad) + '" placeholder="Örn. Bursluluk Sınavı Başvuru Formu">' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:170px"><label><b>Sınav türü</b></label><select id="ft_tur" style="' + inp + '">' + TURLER.map(function(x) { return '<option' + (t.tur === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div><div style="flex:2;min-width:220px"><label><b>Sayfa adı kalıbı</b> <small style="color:#64748b">({{YIL}} = yıl)</small></label><input id="ft_pg" style="' + inp + '" value="' + esc(t.pageAd || '') + '"></div></div>' +
+      '<label><b>Başvuru sayfası açıklaması</b> <small style="color:#64748b">(isteğe bağlı)</small></label><textarea id="ft_ac" rows="3" style="' + inp + '">' + esc(t.aciklama || '') + '</textarea>' +
+      '<b>Form alanları</b><table style="width:100%;border-collapse:collapse;margin:4px 0 8px"><thead><tr><th style="' + th + '">Alan başlığı</th><th style="' + th + '">Formda olsun</th><th style="' + th + '">Zorunlu</th></tr></thead><tbody>' +
+      FKEYS.map(function(k) { var a = C.alan[k], lk = !!LOCK[k]; return '<tr><td style="' + td + '"><input id="ft_et_' + k + '" style="width:100%;box-sizing:border-box;padding:5px;border:1px solid #9db4d6;border-radius:6px;font-size:13px" value="' + esc(a.et) + '"></td><td style="' + td + ';text-align:center"><input type="checkbox" id="ft_on_' + k + '"' + (a.on ? ' checked' : '') + (lk ? ' disabled' : '') + '></td><td style="' + td + ';text-align:center"><input type="checkbox" id="ft_rq_' + k + '"' + (a.req ? ' checked' : '') + (lk ? ' disabled' : '') + '></td></tr>'; }).join('') + '</tbody></table>' +
+      '<div style="font-size:11.5px;color:#64748b;margin-bottom:8px">Ad soyad, T.C., doğum tarihi, veli telefonu ve şube her zaman formda ve zorunludur (mükerrer kontrolü, sonuç sorgulama ve bildirim bunlara dayanır).</div>' +
+      '<b>Seçilebilecek şubeler</b> <small style="color:#64748b">(tek şube seçerseniz form o şubeye otomatik atanır)</small><div style="margin:4px 0 8px">' + BR.map(function(b, i) { return '<label style="margin-right:14px;cursor:pointer"><input type="checkbox" class="ft_sb" value="' + b + '"' + (C.sube.indexOf(b) > -1 ? ' checked' : '') + '> ' + b + '</label>'; }).join('') + '</div>' +
+      '<b>Seçilebilecek sınıf seviyeleri</b><div style="margin:4px 0 4px;display:flex;flex-wrap:wrap;gap:4px 12px">' + SEVS.map(function(s2) { return '<label style="cursor:pointer"><input type="checkbox" class="ft_sv" value="' + s2 + '"' + (C.sev.indexOf(s2) > -1 ? ' checked' : '') + '> ' + (s2 === 'Mezun' ? s2 : s2 + '. sınıf') + '</label>'; }).join('') + '</div></div>' +
+      '<div style="text-align:right;margin-top:10px">' + B('Kaydet', 'bvFtSave(\'' + (id || '') + '\')', '#16a34a') + B('Vazgeç', 'document.getElementById(\'bvFt\').remove()', '#64748b') + '</div>', 640);
+  };
+  window.bvFtSave = function(id) {
+    var ad = document.getElementById('ft_ad').value.trim(); if (!ad) { alert('Şablon adı zorunludur.'); return; } if (!ready()) { alert('Bulut bağlantısı yok.'); return; }
+    var alan = {}; FKEYS.forEach(function(k) { alan[k] = { et: document.getElementById('ft_et_' + k).value.trim() || DEFAL[k], on: LOCK[k] ? true : document.getElementById('ft_on_' + k).checked, req: LOCK[k] ? true : document.getElementById('ft_rq_' + k).checked }; });
+    var sb = [].slice.call(document.querySelectorAll('.ft_sb:checked')).map(function(e) { return e.value; }), sv = [].slice.call(document.querySelectorAll('.ft_sv:checked')).map(function(e) { return e.value; });
+    if (!sb.length) { alert('En az bir şube seçili olmalıdır.'); return; } if (!sv.length) { alert('En az bir sınıf seviyesi seçili olmalıdır.'); return; }
+    var old = id ? tplById(id) : null, nid = id || ('ft' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4));
+    var o = { ad: ad, tur: document.getElementById('ft_tur').value, pageAd: document.getElementById('ft_pg').value.trim(), aciklama: document.getElementById('ft_ac').value.trim(), form: { alan: alan, sube: sb, sev: sv }, created: (old && old.created) || Date.now() };
+    fbDb.ref('bursAyar/formSablon/' + nid).set(o).then(function() { S.ft[nid] = o; var e = document.getElementById('bvFt'); if (e) e.remove(); draw(); }, function() { alert('Şablon kaydedilemedi. Firebase kurallarında bursAyar yoluna yazma izni olduğundan emin olun.'); });
+  };
+  window.bvFtCopy = function(id) {
+    var t = tplById(id); if (!t || !canManage()) return; var nid = 'ft' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), o = { ad: t.ad + ' (kopya)', tur: t.tur, pageAd: t.pageAd || '', aciklama: t.aciklama || '', form: fcfg(t), created: Date.now() };
+    fbDb.ref('bursAyar/formSablon/' + nid).set(o).then(function() { S.ft[nid] = o; draw(); bvFtEdit(nid); });
+  };
+  window.bvFtDel = function(id) {
+    var t = tplById(id); if (!t || !canManage()) return; if (!confirm(id === 'std' ? 'Varsayılan şablon ilk haline döndürülsün mü?' : '"' + t.ad + '" şablonu silinsin mi?\n(Bu şablonla oluşturulmuş sayfalar etkilenmez.)')) return;
+    fbDb.ref('bursAyar/formSablon/' + id).remove().then(function() { delete S.ft[id]; draw(); });
+  };
+  window.bvPageTplPick = function(tid) {
+    var t = tplById(tid); if (!t) return; var g = function(i) { return document.getElementById(i); };
+    if (g('bvp_tur')) g('bvp_tur').value = t.tur || TURLER[1]; if (g('bvp_ac') && !g('bvp_ac').value.trim()) g('bvp_ac').value = t.aciklama || ''; if (g('bvp_ad') && !g('bvp_ad').value.trim()) g('bvp_ad').value = yilNow(t.pageAd) || t.ad;
+  };
   window.bvPageEdit = function(id) {
-    if (!canManage()) return; var p = id ? S.pages[id] : null, v = p || { ad: '', tur: TURLER[1], yil: curYil(), aciklama: '', aktif: true }, inp = 'width:100%;box-sizing:border-box;padding:8px;border:1px solid #9db4d6;border-radius:8px;font-size:14px;margin:3px 0 8px';
-    box('bvPg', '<b style="font-size:16px">' + (id ? 'Başvuru Sayfasını Düzenle' : 'Yeni Başvuru Sayfası') + '</b><div style="margin-top:8px"><label><b>Sayfa adı *</b></label><input id="bvp_ad" style="' + inp + '" value="' + esc(v.ad) + '" placeholder="Örn. 2026 Bursluluk Sınavı Başvurusu">' +
+    if (!canManage()) return; var p = id ? S.pages[id] : null, v = p || { ad: yilNow((tplById('std') || {}).pageAd || ''), tur: TURLER[1], yil: curYil(), aciklama: '', aktif: true }, inp = 'width:100%;box-sizing:border-box;padding:8px;border:1px solid #9db4d6;border-radius:8px;font-size:14px;margin:3px 0 8px';
+    box('bvPg', '<b style="font-size:16px">' + (id ? 'Başvuru Sayfasını Düzenle' : 'Yeni Başvuru Sayfası') + '</b><div style="margin-top:8px"><label><b>Form şablonu</b> <small style="color:#64748b">(form alanlarını belirler)</small></label><select id="bvp_sb" style="' + inp + '" onchange="bvPageTplPick(this.value)">' + (id ? '<option value="">Mevcut form ayarları korunsun</option>' : '') + tplAll().map(function(t) { return '<option value="' + t.id + '"' + (!id && t.id === 'std' ? ' selected' : '') + '>' + esc(t.ad) + '</option>'; }).join('') + '</select><label><b>Sayfa adı *</b></label><input id="bvp_ad" style="' + inp + '" value="' + esc(v.ad) + '" placeholder="Örn. 2026 Bursluluk Sınavı Başvurusu">' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:180px"><label><b>Sınav türü</b></label><select id="bvp_tur" style="' + inp + '">' + TURLER.map(function(t) { return '<option' + (v.tur === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div><div style="flex:1;min-width:140px"><label><b>Eğitim yılı</b></label><input id="bvp_yil" style="' + inp + '" value="' + esc(v.yil) + '"></div></div>' +
       '<label><b>Başvuru sayfasında görünecek açıklama</b> <small style="color:#64748b">(isteğe bağlı: sınav tarihi, ödül vb.)</small></label><textarea id="bvp_ac" rows="4" style="' + inp + '">' + esc(v.aciklama || '') + '</textarea><label style="cursor:pointer"><input type="checkbox" id="bvp_akt"' + (v.aktif !== false ? ' checked' : '') + '> Başvurular açık</label></div>' +
       '<div style="text-align:right;margin-top:10px">' + B('Kaydet', 'bvPageSave(\'' + (id || '') + '\')', '#16a34a') + B('Vazgeç', 'document.getElementById(\'bvPg\').remove()', '#64748b') + '</div>');
@@ -27524,6 +27603,7 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   window.bvPageSave = function(id) {
     var ad = document.getElementById('bvp_ad').value.trim(); if (!ad) { alert('Sayfa adı zorunludur.'); return; } if (!ready()) { alert('Bulut bağlantısı yok.'); return; }
     var old = id ? S.pages[id] : null, nid = id || ('bp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)), o = { ad: ad, tur: document.getElementById('bvp_tur').value, yil: document.getElementById('bvp_yil').value.trim() || curYil(), aciklama: document.getElementById('bvp_ac').value.trim(), aktif: document.getElementById('bvp_akt').checked, created: (old && old.created) || Date.now() };
+    var tsel = document.getElementById('bvp_sb') ? document.getElementById('bvp_sb').value : '', tt = tsel ? tplById(tsel) : null; if (tt) { o.sablon = tt.id; o.form = fcfg(tt); } else if (old) { if (old.sablon) o.sablon = old.sablon; if (old.form) o.form = old.form; }
     fbDb.ref('bursPages/' + nid).set(o).then(function() { S.pages[nid] = o; var e = document.getElementById('bvPg'); if (e) e.remove(); draw(); if (!id) bvQr(nid); }, function() { alert('Kaydedilemedi. Bağlantınızı kontrol edin.'); });
   };
   window.bvToggle = function(id) { var p = S.pages[id]; if (!p || !canManage()) return; fbDb.ref('bursPages/' + id + '/aktif').set(p.aktif === false); };
@@ -27687,10 +27767,20 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   else if (sncp) startSonuc(sncp);
   else {
     setInterval(function() { try { if (!S.started && isAdm() && ready()) start(); } catch (e) {} }, 3000);
+    // Bursluluk: ayrı modül (kendi kartı, yalnızca yönetici)
+    try { if (typeof canModule === 'function' && !window.__bvCM) { window.__bvCM = 1; var _cmB = canModule; canModule = function(m) { if (m === 'burs') return !!(currentUser && currentUser.role === 'admin'); return _cmB.apply(this, arguments); }; } } catch (e) {}
+    window.bvOpenSonuc = function() { Object.keys(S.pages).forEach(function(k) { S.sx[k] = true; }); bvOpen(); setTimeout(function() { Object.keys(S.pages).forEach(function(k) { S.sx[k] = true; }); draw(); }, 600); };
     var iv = setInterval(function() {
       try {
-        if (typeof HUB_MENUS === 'undefined') return; var c = HUB_MENUS.filter(function(m) { return m.items.some(function(i) { return i.name === 'Öğrenci Kayıt'; }); })[0]; if (!c) return;
-        if (!c.items.some(function(i) { return i.name === 'Bursluluk / Tanışma Başvuruları'; })) c.items.push({ name: 'Bursluluk / Tanışma Başvuruları', key: 'kayit', desc: 'Başvuru sayfası (link + karekod), gelen başvurular, Excel raporu, kursa kayıt', go: function() { bvOpen(); } });
+        if (typeof HUB_MENUS === 'undefined') return;
+        // eski yerleşimi (Kurs Kayıt altındaki satır) temizle
+        HUB_MENUS.forEach(function(m) { if (m.id !== 'burs') m.items = m.items.filter(function(i) { return i.name !== 'Bursluluk / Tanışma Başvuruları'; }); });
+        if (!HUB_MENUS.some(function(m) { return m.id === 'burs'; })) {
+          var at = HUB_MENUS.map(function(m) { return m.id; }).indexOf('kayit'), col = '#7c3aed'; try { if (typeof BKM_C !== 'undefined' && BKM_C.orange) col = BKM_C.orange; } catch (e) {}
+          HUB_MENUS.splice(at > -1 ? at + 1 : HUB_MENUS.length, 0, { id: 'burs', title: 'BURSLULUK MODÜLÜ', icon: 'fa-award', color: col, items: [
+            { name: 'Başvuru Sayfaları ve Başvurular', key: 'burs', desc: 'Tanışma ve bursluluk sınavı başvuru sayfaları (link + karekod), gelen başvurular, filtre, Excel, kursa kayıt', go: function() { bvOpen(); } },
+            { name: 'Sınav Sonuçları', key: 'burs', desc: 'Sınavı bağla, sonuç yükle, başvuranlarla eşleştir, sonuçları yayınla, veliye bağlantı gönder', go: function() { bvOpenSonuc(); } } ] });
+        }
         clearInterval(iv); try { hubRender(); } catch (e) {}
       } catch (e) {}
     }, 500);
