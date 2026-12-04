@@ -2,6 +2,8 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
+  <script>try{if(/[?&](basvuru|sonuc|giris)=/.test(location.search))document.documentElement.className+=' bkmPub'}catch(e){}</script>
+  <style>html.bkmPub body{background:#f4f7ff!important}html.bkmPub body>*:not(#bvPub){visibility:hidden!important}html.bkmPub body::after{content:"Yükleniyor…";position:fixed;left:0;right:0;top:40%;text-align:center;font:600 16px system-ui,sans-serif;color:#475569}</style>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>BKM AKADEMİ SANAL KOÇ - Etüt & Takip Portalı</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -10113,12 +10115,12 @@
     try {
       if (!firebase.auth || /[?&](basvuru|sonuc|giris)=/.test(location.search)) return;
       var a = firebase.auth(), shown = false, first = true;
-      var css = '#bkmGate{position:fixed;inset:0;z-index:2147483000;background:linear-gradient(135deg,#0201E3,#1e3a8a);display:flex;align-items:center;justify-content:center;font-family:system-ui,Segoe UI,Arial,sans-serif;padding:16px}#bkmGate .c{background:#fff;border-radius:16px;padding:28px 24px;width:100%;max-width:360px;box-shadow:0 20px 60px rgba(0,0,0,.35)}#bkmGate h2{margin:0 0 4px;font-size:20px;color:#0f172a}#bkmGate p{margin:0 0 16px;font-size:13px;color:#64748b}#bkmGate input{width:100%;box-sizing:border-box;padding:12px;margin:0 0 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px}#bkmGate button{width:100%;padding:13px;border:0;border-radius:10px;background:#0201E3;color:#fff;font-size:15px;font-weight:700;cursor:pointer}#bkmGate button[disabled]{opacity:.6}#bkmGate .e{color:#dc2626;font-size:13px;min-height:18px;margin:2px 0 8px}';
+      var css = '#bkmGate{position:fixed;inset:0;z-index:2147483000;background:linear-gradient(135deg,#0201E3,#1e3a8a);display:flex;align-items:center;justify-content:center;font-family:system-ui,Segoe UI,Arial,sans-serif;padding:16px}#bkmGate .c{background:#fff;border-radius:16px;padding:28px 24px;width:100%;max-width:360px;box-shadow:0 20px 60px rgba(0,0,0,.35)}#bkmGate h2{margin:0 0 4px;font-size:20px;color:#0f172a}#bkmGate p{margin:0 0 16px;font-size:13px;color:#64748b;text-align:center}#bkmGate input{width:100%;box-sizing:border-box;padding:12px;margin:0 0 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px}#bkmGate button{width:100%;padding:13px;border:0;border-radius:10px;background:#0201E3;color:#fff;font-size:15px;font-weight:700;cursor:pointer}#bkmGate button[disabled]{opacity:.6}#bkmGate .e{color:#dc2626;font-size:13px;min-height:18px;margin:2px 0 8px}';
       function show() {
         if (document.getElementById('bkmGate')) return;
         if (!document.getElementById('bkmGateCss')) { var st = document.createElement('style'); st.id = 'bkmGateCss'; st.textContent = css; document.head.appendChild(st); }
         var o = document.createElement('div'); o.id = 'bkmGate';
-        o.innerHTML = '<form class="c" id="bkmGateF" autocomplete="on"><h2>BKM Sanal Koç</h2><p>Güvenlik girişi. Lütfen yönetici hesabınızla giriş yapın.</p><input id="bkmGateE" type="email" name="email" autocomplete="username" placeholder="E-posta" required><input id="bkmGateP" type="password" name="password" autocomplete="current-password" placeholder="Şifre" required><div class="e" id="bkmGateM"></div><button type="submit" id="bkmGateB">Giriş yap</button></form>';
+        o.innerHTML = '<form class="c" id="bkmGateF" autocomplete="on"><div style="text-align:center;margin-bottom:10px"><img id="bkmGateL" alt="BKM Akademi" style="width:84px;height:84px;object-fit:contain;border-radius:18px" src="'+(/^data:image\//.test(window.BKM_LOGO||'')?window.BKM_LOGO:'./icon-192.png')+'"></div><h2 style="text-align:center">BKM Sanal Koç</h2><p>Güvenlik girişi. Lütfen yönetici hesabınızla giriş yapın.</p><input id="bkmGateE" type="email" name="email" autocomplete="username" placeholder="E-posta" required><input id="bkmGateP" type="password" name="password" autocomplete="current-password" placeholder="Şifre" required><div class="e" id="bkmGateM"></div><button type="submit" id="bkmGateB">Giriş yap</button></form>';
         document.body.appendChild(o);
         document.getElementById('bkmGateF').addEventListener('submit', function(ev) {
           ev.preventDefault();
