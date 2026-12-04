@@ -25443,7 +25443,7 @@ window.BKM_OKUL_PROJE = ["Cumhuriyet Kız Anadolu İmam Hatip Lisesi (Proje Okul
 // v261: KAYIT SONRASI VELİYE BİLGİLENDİRME MESAJI (kullanıcı adı + şifre) — kuyruk + WhatsApp/SMS, SMS entegrasyonuna hazır
 (function() {
   'use strict';
-  var Q = {}, TPL = '', SITE = 'https://bkm-sanalkoc.vercel.app', DEF = 'Sayın {{VELI_ADI}}, {{OGRENCI_ADI}} adlı öğrencinizin {{KURUM}} kaydı yapılmıştır. Hoş geldiniz! Öğrenci giriş bilgileri — Kullanıcı adı: {{KULLANICI_ADI}} Şifre: {{SIFRE}} Giriş: {{SITE}}', V = { f: 'bekliyor' };
+  var Q = {}, TPL = '', SITE = 'https://sanalkoc.bkmakademi.com', DEF = 'Sayın {{VELI_ADI}}, {{OGRENCI_ADI}} adlı öğrencinizin {{KURUM}} kaydı yapılmıştır. Hoş geldiniz! Öğrenci giriş bilgileri — Kullanıcı adı: {{KULLANICI_ADI}} Şifre: {{SIFRE}} Giriş: {{SITE}}', V = { f: 'bekliyor' };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function fold(s) { return String(s || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o'); }
   function isAdm() { try { return !!(currentUser && currentUser.role === 'admin'); } catch (e) { return false; } }
@@ -27642,7 +27642,7 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   }
   function fdate(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '.' + p[1] + '.' + p[0] : (iso || ''); }
   function tsFmt(t) { if (!t) return ''; var d = new Date(t); return ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + d.getFullYear() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
-  var PROD = 'https://bkm-sanal-koc.web.app/';
+  var PROD = 'https://sanalkoc.bkmakademi.com/';
   function baseUrl() { return /^https?:$/.test(location.protocol) ? location.origin + location.pathname.replace(/index\.html$/, '') : PROD; }
   function linkOf(id) { return baseUrl() + '?basvuru=' + id; }
   window.__bvPure = { tcOk: tcOk, phone10: phone10, parseDate: parseDate, fold: fold, linkOf: linkOf };
@@ -29495,7 +29495,7 @@ return req("index"); })();
 (function() {
   'use strict';
   var BR = ['ÇARŞI ŞUBESİ', 'KARŞIYAKA ŞUBESİ'];
-  var PROD = 'https://bkm-sanal-koc.web.app/';
+  var PROD = 'https://sanalkoc.bkmakademi.com/';
   var DEFZIL = '09:00-09:40\n09:50-10:30\n10:40-11:20\n11:30-12:10\n13:00-13:40\n13:50-14:30\n14:40-15:20\n15:30-16:10';
   var ONLINE_MS = 70000;
   var T = { ayar: {}, cihaz: {}, durum: {}, started: false, view: 'ogr', ok: false };
