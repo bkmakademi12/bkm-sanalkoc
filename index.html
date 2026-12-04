@@ -540,6 +540,7 @@
   <!-- Google Firebase Realtime Database SDK (Canlı Senkronizasyon) -->
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -10106,8 +10107,41 @@
   // Firebase App Check (reCAPTCHA v3) site anahtarı: Firebase konsolu › App Check › Uygulamalar'dan alıp tırnakların içine yapıştırın. Boşsa App Check kapalıdır.
   var BKM_APPCHECK_KEY = '';
 
+
+  // v434: Güvenlik girişi (Firebase Authentication). Herkese açık sayfalar (?basvuru, ?sonuc, ?giris) bunun dışındadır.
+  function bkmAuthGate() {
+    try {
+      if (!firebase.auth || /[?&](basvuru|sonuc|giris)=/.test(location.search)) return;
+      var a = firebase.auth(), shown = false, first = true;
+      var css = '#bkmGate{position:fixed;inset:0;z-index:2147483000;background:linear-gradient(135deg,#0201E3,#1e3a8a);display:flex;align-items:center;justify-content:center;font-family:system-ui,Segoe UI,Arial,sans-serif;padding:16px}#bkmGate .c{background:#fff;border-radius:16px;padding:28px 24px;width:100%;max-width:360px;box-shadow:0 20px 60px rgba(0,0,0,.35)}#bkmGate h2{margin:0 0 4px;font-size:20px;color:#0f172a}#bkmGate p{margin:0 0 16px;font-size:13px;color:#64748b}#bkmGate input{width:100%;box-sizing:border-box;padding:12px;margin:0 0 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px}#bkmGate button{width:100%;padding:13px;border:0;border-radius:10px;background:#0201E3;color:#fff;font-size:15px;font-weight:700;cursor:pointer}#bkmGate button[disabled]{opacity:.6}#bkmGate .e{color:#dc2626;font-size:13px;min-height:18px;margin:2px 0 8px}';
+      function show() {
+        if (document.getElementById('bkmGate')) return;
+        if (!document.getElementById('bkmGateCss')) { var st = document.createElement('style'); st.id = 'bkmGateCss'; st.textContent = css; document.head.appendChild(st); }
+        var o = document.createElement('div'); o.id = 'bkmGate';
+        o.innerHTML = '<form class="c" id="bkmGateF" autocomplete="on"><h2>BKM Sanal Koç</h2><p>Güvenlik girişi. Lütfen yönetici hesabınızla giriş yapın.</p><input id="bkmGateE" type="email" name="email" autocomplete="username" placeholder="E-posta" required><input id="bkmGateP" type="password" name="password" autocomplete="current-password" placeholder="Şifre" required><div class="e" id="bkmGateM"></div><button type="submit" id="bkmGateB">Giriş yap</button></form>';
+        document.body.appendChild(o);
+        document.getElementById('bkmGateF').addEventListener('submit', function(ev) {
+          ev.preventDefault();
+          var b = document.getElementById('bkmGateB'), m = document.getElementById('bkmGateM');
+          b.disabled = true; m.textContent = '';
+          a.signInWithEmailAndPassword(document.getElementById('bkmGateE').value.trim(), document.getElementById('bkmGateP').value).catch(function(er) {
+            var c = (er && er.code) || '';
+            m.textContent = /wrong-password|invalid-credential|user-not-found|invalid-email/.test(c) ? 'E-posta veya şifre hatalı.' : /too-many/.test(c) ? 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.' : /network/.test(c) ? 'İnternet bağlantısı yok.' : 'Giriş yapılamadı (' + c + ').';
+            b.disabled = false;
+          });
+        });
+      }
+      a.onAuthStateChanged(function(u) {
+        if (u) { var g = document.getElementById('bkmGate'); if (g) g.remove(); if (shown) { try { location.reload(); } catch (e) {} } }
+        else { shown = true; if (document.body) show(); else document.addEventListener('DOMContentLoaded', show); }
+        first = false;
+      });
+    } catch (eG) { console.warn('Güvenlik girişi başlatılamadı:', eG); }
+  }
+
   try {
     firebase.initializeApp(firebaseConfig);
+    bkmAuthGate();
     try { if (BKM_APPCHECK_KEY && firebase.appCheck) { if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') self.FIREBASE_APPCHECK_DEBUG_TOKEN = true; firebase.appCheck().activate(BKM_APPCHECK_KEY, true); console.log('✅ App Check etkin'); } } catch (acErr) { console.warn('App Check başlatılamadı:', acErr); }
     fbDb = firebase.database();
     try { window.BKMYIL && window.BKMYIL.patch(fbDb); } catch (eY) { console.warn(eY); }
@@ -27681,8 +27715,8 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
     var inp = function(k, lab, ph, type, extra) { return '<label class="f">' + lab + '</label><input type="' + (type || 'text') + '" id="bv_' + k + '" value="' + esc(v[k] || '') + '" placeholder="' + esc(ph || '') + '" autocomplete="off" ' + (extra || '') + '>' + er(k); };
     var C = fcfg(p), A = C.alan, lb = function(k) { return esc(A[k].et) + (A[k].req ? ' *' : ''); }; if (C.sube.length === 1 && !PUB.sube) PUB.sube = C.sube[0];
     var FLD = {
-      ad: function() { return inp('ad', lb('ad'), 'Örn. Ayşe Yılmaz'); },
-      tc: function() { return inp('tc', lb('tc'), '11 haneli', 'tel', 'inputmode="numeric" maxlength="11"'); },
+      ad: function() { return inp('ad', lb('ad'), 'Örn. Ayşe Yılmaz', 'text', 'onblur="bvDupCheck()"'); },
+      tc: function() { return inp('tc', lb('tc'), '11 haneli', 'tel', 'inputmode="numeric" maxlength="11" oninput="bvDupCheck()" onblur="bvDupCheck()"'); },
       dogum: function() { return inp('dogum', lb('dogum'), 'GG.AA.YYYY  örn. 14.03.2013', 'tel', 'inputmode="numeric" maxlength="10" oninput="bvDateMask(this)"'); },
       okul: function() { return inp('okul', lb('okul'), 'Okulunuzun adı'); },
       okulNo: function() { return inp('okulNo', lb('okulNo'), 'Okul numaranız', 'tel', 'inputmode="numeric" maxlength="8"'); },
@@ -27696,8 +27730,40 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
       '<input type="text" id="bv_hp" value="" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0" aria-hidden="true">' +
       (errs._ ? '<div class="er" style="font-size:14px;margin-top:12px;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:10px">' + esc(errs._) + '</div>' : '') +
       '<button type="button" class="bt" id="bvGo" onclick="bvSubmit()">Başvuruyu Gönder</button><div class="nt">Verdiğiniz bilgiler yalnızca sınav başvuru ve kayıt işlemleri için kullanılacaktır. Aynı T.C. kimlik numarası veya aynı ad soyad ile birden fazla başvuru alınmaz.</div></div>');
+    setTimeout(function() { try { window.bvDupCheck(); } catch (x) {} }, 30);
   }
   window.bvDateMask = function(el) { var d = el.value.replace(/\D/g, '').slice(0, 8), o = d; if (d.length > 4) o = d.slice(0, 2) + '.' + d.slice(2, 4) + '.' + d.slice(4); else if (d.length > 2) o = d.slice(0, 2) + '.' + d.slice(2); el.value = o; };
+  // v432: ad soyad + T.C. girilir girilmez, diğer alanları doldurmadan 'zaten başvurunuz var' uyarısı
+  var DUPK = '', DUPM = '';
+  function dupShow(msg) {
+    var old = document.getElementById('bvDup'); if (old) old.remove();
+    var btn = document.getElementById('bvGo');
+    if (!msg) { if (btn && btn.getAttribute('data-dup')) { btn.disabled = false; btn.textContent = 'Başvuruyu Gönder'; btn.removeAttribute('data-dup'); } return; }
+    var anc = document.getElementById('bv_tc') || document.getElementById('bv_ad'); if (!anc) return;
+    var d = document.createElement('div'); d.id = 'bvDup'; d.style.cssText = 'margin-top:10px;background:#fff7ed;border:2px solid #FF7F00;border-radius:12px;padding:11px 13px;font-size:14px;line-height:1.55;color:#7c2d12;font-weight:600';
+    d.innerHTML = '<div style="font-size:15px;font-weight:800;color:#c2410c;margin-bottom:3px">✅ Zaten başvurunuz var</div>' + esc(msg);
+    anc.insertAdjacentElement('afterend', d);
+    if (btn) { btn.disabled = true; btn.textContent = 'Başvurunuz zaten alınmış'; btn.setAttribute('data-dup', '1'); }
+  }
+  window.bvDupCheck = function() {
+    try {
+      if (!PUB || !ready()) return;
+      var g = function(k) { var e = document.getElementById('bv_' + k); return e ? String(e.value || '').replace(/\s+/g, ' ').trim() : ''; };
+      var ad = g('ad'), tc = g('tc'), okK = /^\d{11}$/.test(tc) && tcOk(tc) && ad.length >= 5 && ad.split(' ').filter(Boolean).length >= 2;
+      var key = okK ? PUB.id + '|' + tc + '|' + fold(ad) : '';
+      if (!key) { DUPK = ''; DUPM = ''; dupShow(''); return; }
+      if (key === DUPK) { dupShow(DUPM); return; }
+      DUPK = key; DUPM = ''; dupShow('');
+      var pid = PUB.id, nk = fold(ad);
+      Promise.all([fbDb.ref('bursKey/' + pid + '/tc_' + tc).once('value'), fbDb.ref('bursKey/' + pid + '/ad_' + nk).once('value')]).then(function(r) {
+        if (DUPK !== key) return;
+        var a = r[0].val(), b = r[1].val(), kay = function(v) { return typeof v === 'string' && v.charAt(0) === 'k'; };
+        DUPM = a ? (kay(a) ? 'Bu T.C. kimlik numarası ile BKM Akademi\'de zaten kaydınız bulunmaktadır. Yeniden başvuru yapmanıza gerek yoktur.' : 'Bu T.C. kimlik numarası ile bu sınav için başvurunuz alınmıştır. Tekrar başvuru yapmanıza gerek yoktur.')
+          : b ? (kay(b) ? 'Bu ad soyad ile BKM Akademi\'de zaten kaydınız bulunmaktadır. Yeniden başvuru yapmanıza gerek yoktur.' : 'Bu ad soyad ile bu sınav için başvurunuz alınmıştır. Tekrar başvuru yapmanıza gerek yoktur.') : '';
+        dupShow(DUPM);
+      }, function() { /* okuma izni yoksa denetim gönderim anında yapılır */ });
+    } catch (e) {}
+  };
   window.bvPickSube = function(b) { if (!PUB) return; PUB.sube = b; document.querySelectorAll('#bvPub .sb label').forEach(function(l) { var i = l.querySelector('input'); l.className = i && i.value === b ? 'on' : ''; }); };
   function pubRead() { var g = function(k) { var e = document.getElementById('bv_' + k); return e ? String(e.value || '').replace(/\s+/g, ' ').trim() : ''; }; return { ad: g('ad'), tc: g('tc'), dogum: g('dogum'), okul: g('okul'), okulNo: g('okulNo'), sinif: g('sinif'), veli: g('veli'), velTel: g('velTel'), hp: g('hp') }; }
   function pubValidate(v) {
@@ -28070,24 +28136,42 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
   function impToday() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function impBr(x) { var f = fold(x); for (var i = 0; i < BR.length; i++) if (BR[i] === x || fold(BR[i]) === f) return BR[i]; return ''; }
   function impScan(pid) {
-    var ky = window.ky, p = S.pages[pid], R = { ok: [], sinif: 0, tc: 0, var: 0, sube: 0, tot: 0 }; if (!ky || !p) return null;
+    var ky = window.ky, p = S.pages[pid], R = { ok: [], sinif: 0, tc: 0, var: 0, sube: 0, tot: 0, bad: [], noTel: [] }; if (!ky || !p) return null;
     var sev = fcfg(p).sev.map(String), sc = scopeB(), ex = S.apps[pid] || {}, tcs = {}, nms = {}; Object.keys(ex).forEach(function(k) { tcs[ex[k].tc] = 1; nms[fold(ex[k].ad)] = 1; });
     var last = {}; Object.keys(ky.kyt || {}).forEach(function(id) { var k = ky.kyt[id]; if (!k || !k.ogrId || k.durum === 'pasif') return; try { if (k.yil && window.BKMYIL && window.BKMYIL.dayEnd(k.yil) <= impToday()) return; } catch (e) {} if (!last[k.ogrId] || String(k.yil || '') > String(last[k.ogrId].k.yil || '')) last[k.ogrId] = { id: id, k: k }; });
     Object.keys(last).forEach(function(oid) {
       var o = ky.ogr[oid], k = last[oid].k; if (!o) return; var sb = impBr(k.sube); if (!sb || sc.indexOf(sb) < 0) { R.sube++; return; } R.tot++;
-      var tc = String(o.tc || '').trim(); if ((o.kimlikTuru || 'TC') !== 'TC' || !tcOk(tc)) { R.tc++; return; }
-      var sv = String(k.seviye || ''); if (sev.indexOf(sv) < 0) { R.sinif++; return; } if (tcs[tc]) { R.var++; return; }
+      var sv = String(k.seviye || ''); if (sev.indexOf(sv) < 0) { R.sinif++; return; }
+      var tc = String(o.tc || '').trim(), adx = up(((o.ad || '') + ' ' + (o.soyad || '')).trim()) || '(adsız kayıt)', why = '';
+      if ((o.kimlikTuru || 'TC') !== 'TC') why = 'Yabancı / farklı kimlik türü (T.C. değil)'; else if (!tc) why = 'T.C. kimlik no boş'; else if (!/^\d{11}$/.test(tc)) why = 'T.C. 11 haneli değil (' + tc.length + ' hane yazılmış)'; else if (!tcOk(tc)) why = 'T.C. geçersiz (sağlama tutmuyor, yazım hatası olabilir)';
+      if (why) { R.tc++; R.bad.push({ ad: adx, sinif: sv, sube: sb, sorun: why }); return; }
+      if (tcs[tc]) { R.var++; return; }
       var vl = (o.veliler || []).filter(function(v) { return v; }), vt = '', vn = ''; vl.forEach(function(v) { if (!vt && phone10(v.tel)) { vt = phone10(v.tel); vn = ((v.ad || '') + ' ' + (v.soyad || '')).trim(); } }); if (!vn && vl[0]) vn = ((vl[0].ad || '') + ' ' + (vl[0].soyad || '')).trim(); if (!vt) vt = phone10(o.tel) || '';
-      R.ok.push({ oid: oid, kid: last[oid].id, tc: tc, ad: up(((o.ad || '') + ' ' + (o.soyad || '')).trim()), dogum: o.dogum || '', okul: k.okul || '', sinif: sv, sube: sb, veli: up(vn), velTel: vt });
+      if (!vt) R.noTel.push({ ad: up(((o.ad || '') + ' ' + (o.soyad || '')).trim()), sinif: sv, sube: sb }); R.ok.push({ oid: oid, kid: last[oid].id, tc: tc, ad: up(((o.ad || '') + ' ' + (o.soyad || '')).trim()), dogum: o.dogum || '', okul: k.okul || '', sinif: sv, sube: sb, veli: up(vn), velTel: vt });
     }); return R;
   }
+  function impBadHtml(R) {
+    var cmp = function(a, b) { return (a.sube || '').localeCompare(b.sube || '', 'tr') || (parseInt(a.sinif, 10) || 0) - (parseInt(b.sinif, 10) || 0) || (a.ad || '').localeCompare(b.ad || '', 'tr'); }, h = '';
+    if (R.bad.length) {
+      h += '<details open style="margin-top:10px;border:2px solid #F00000;border-radius:10px;background:#fff5f5"><summary style="cursor:pointer;padding:8px 10px;font-weight:800;color:#b91c1c">⚠ Bilgisi eksik / yanlış olan öğrenciler (' + R.bad.length + ')</summary><div style="padding:0 10px 10px"><div style="font-size:12px;color:#7f1d1d;margin:2px 0 6px;line-height:1.5">Sınıf seviyesi bu sınava uygun, ancak T.C. bilgisi nedeniyle <b>aktarılamadı</b>. Kurs Kayıt → öğrenci kartında düzeltip aktarımı tekrar çalıştırın.</div><div style="max-height:34vh;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><tr style="background:#fee2e2;text-align:left"><th style="padding:4px 6px">Ad Soyad</th><th style="padding:4px 6px">Sınıf</th><th style="padding:4px 6px">Şube</th><th style="padding:4px 6px">Sorun</th></tr>' +
+        R.bad.slice().sort(cmp).map(function(x) { return '<tr style="border-top:1px solid #fecaca"><td style="padding:4px 6px;font-weight:700">' + esc(x.ad) + '</td><td style="padding:4px 6px">' + esc(x.sinif) + '</td><td style="padding:4px 6px">' + esc(String(x.sube).replace('ŞUBESİ', '')) + '</td><td style="padding:4px 6px;color:#b91c1c">' + esc(x.sorun) + '</td></tr>'; }).join('') + '</table></div><div style="margin-top:6px">' + B('⬇ Listeyi indir (CSV)', 'bvImpCsv()', '#b91c1c') + '</div></div></details>';
+    }
+    if (R.noTel.length) h += '<details style="margin-top:8px;border:1px solid #fed7aa;border-radius:10px;background:#fff7ed"><summary style="cursor:pointer;padding:7px 10px;font-weight:700;color:#9a3412">ℹ Veli telefonu eksik / geçersiz (' + R.noTel.length + ') — aktarılır, ama mesaj gidemez</summary><div style="padding:0 10px 8px;font-size:12.5px;line-height:1.6;max-height:22vh;overflow:auto">' + R.noTel.slice().sort(cmp).map(function(x) { return esc(x.ad) + ' <span style="color:#64748b">(' + esc(x.sinif) + '. sınıf, ' + esc(String(x.sube).replace('ŞUBESİ', '')) + ')</span>'; }).join('<br>') + '</div></details>';
+    return h;
+  }
+  var BVIMP_PID = '';
+  window.bvImpCsv = function() {
+    var R = BVIMP_PID ? impScan(BVIMP_PID) : null; if (!R || !R.bad.length) { alert('Liste boş.'); return; }
+    var q = function(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }, rows = [['Ad Soyad', 'Sınıf', 'Şube', 'Sorun']].concat(R.bad.map(function(x) { return [x.ad, x.sinif, x.sube, x.sorun]; }));
+    var blob = new Blob(['\ufeff' + rows.map(function(r) { return r.map(q).join(';'); }).join('\r\n')], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Bilgisi-eksik-ogrenciler.csv'; document.body.appendChild(a); a.click(); setTimeout(function() { a.remove(); URL.revokeObjectURL(a.href); }, 500);
+  };
   window.bvImp = function(pid) {
     if (!isAdm()) return; if (!ready()) { alert('Bulut bağlantısı yok.'); return; } var p = S.pages[pid]; if (!p) return; try { if (typeof window.kyStart === 'function') window.kyStart(); } catch (e) {}
-    var R = impScan(pid); if (!R) { alert('Kurs Kayıt modülü verisi henüz yüklenmedi. Birkaç saniye sonra tekrar deneyin.'); return; } var by = {}; R.ok.forEach(function(x) { by[x.sube] = (by[x.sube] || 0) + 1; });
+    var R = impScan(pid); if (!R) { alert('Kurs Kayıt modülü verisi henüz yüklenmedi. Birkaç saniye sonra tekrar deneyin.'); return; } BVIMP_PID = pid; var by = {}; R.ok.forEach(function(x) { by[x.sube] = (by[x.sube] || 0) + 1; });
     box('bvIm', '<b style="font-size:16px">👥 Kayıtlı öğrencileri aktar — ' + esc(p.ad) + '</b><div style="font-size:12.5px;color:#475569;margin:6px 0 8px;line-height:1.55">Kurs Kayıt modülündeki <b>aktif (devam eden)</b> öğrenciler bu sayfaya <b>kayıtlı</b> başvuru olarak eklenir. Bu öğrenciler linkten başvurmaya çalışırsa <b>"zaten kaydınız bulunmaktadır"</b> uyarısı görür. Aktarılan öğrencilere "başvurunuz alınmıştır" mesajı gitmez.</div>' +
       (R.ok.length ? '<div style="padding:8px 10px;background:#f1f5f9;border-radius:10px"><b>Aktarılacak şubeler</b>' + Object.keys(by).map(function(b) { return '<label style="display:block;cursor:pointer;margin-top:3px"><input type="checkbox" class="bvim_b" value="' + esc(b) + '" checked> ' + esc(b) + ' — <b>' + by[b] + '</b> öğrenci</label>'; }).join('') + '</div>' : '<div style="padding:12px;text-align:center;color:#64748b">Aktarılacak yeni öğrenci yok.</div>') +
-      '<div style="font-size:12px;color:#64748b;margin-top:8px;line-height:1.6">Toplam aktif kayıt (şubenizde): <b>' + R.tot + '</b>' + (R.var ? '<br>• ' + R.var + ' öğrenci bu sayfada zaten var, atlandı' : '') + (R.sinif ? '<br>• ' + R.sinif + ' öğrenci bu sayfanın sınıf seviyeleri dışında, atlandı' : '') + (R.tc ? '<br>• ' + R.tc + ' öğrencinin T.C. kimlik no geçersiz/yabancı kimlik, atlandı' : '') + '</div>' +
-      '<div style="text-align:right;margin-top:10px">' + (R.ok.length ? B('✓ Aktar', 'bvImpRun(\'' + pid + '\')', '#16a34a') : '') + B('Kapat', 'document.getElementById(\'bvIm\').remove()', '#64748b') + '</div>', 520);
+      '<div style="font-size:12px;color:#64748b;margin-top:8px;line-height:1.6">Toplam aktif kayıt (şubenizde): <b>' + R.tot + '</b>' + (R.var ? '<br>• ' + R.var + ' öğrenci bu sayfada zaten var, atlandı' : '') + (R.sinif ? '<br>• ' + R.sinif + ' öğrenci bu sayfanın sınıf seviyeleri dışında, atlandı' : '') + (R.tc ? '<br>• ' + R.tc + ' öğrencinin bilgisi eksik/yanlış, atlandı (aşağıdaki listede)' : '') + '</div>' + impBadHtml(R) +
+      '<div style="text-align:right;margin-top:10px">' + (R.ok.length ? B('✓ Aktar', 'bvImpRun(\'' + pid + '\')', '#16a34a') : '') + B('Kapat', 'document.getElementById(\'bvIm\').remove()', '#64748b') + '</div>', 640);
   };
   window.bvImpRun = function(pid) {
     if (!isAdm() || !ready()) return; var R = impScan(pid); if (!R) return; var pick = {}; [].slice.call(document.querySelectorAll('#bvIm .bvim_b:checked')).forEach(function(e) { pick[e.value] = 1; });
