@@ -27915,7 +27915,9 @@ window.__DD_HTML = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n<meta charset=\
     fbDb.ref('smsKuyruk').on('value', function(s) { S.q = s.val() || {}; S.qOk = true; later(); });
     fbDb.ref('bursAyar/otoMsg').on('value', function(s) { S.oto = s.val(); S.otoOk = true; later(); });
   }
-  var lt = null; function later() { clearTimeout(lt); lt = setTimeout(function() { autoNo(); autoQ(); if (document.getElementById('bvOv') && !S.busy) draw(); }, 150); }
+  var lt = null; function typing() { var ae = document.activeElement; return !!(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.closest && ae.closest('#bvOv')); }
+  function later() { clearTimeout(lt); lt = setTimeout(function() { autoNo(); autoQ(); redraw(); }, 150); }
+  function redraw() { if (!document.getElementById('bvOv') || S.busy) return; if (typing()) { clearTimeout(lt); lt = setTimeout(redraw, 1200); return; } draw(); }
   // v399: başvuru yönetici ekranına düştüğünde "başvurunuz alınmıştır" mesajı otomatik olarak mesaj kuyruğuna eklenir
   function autoQ() {
     try {
