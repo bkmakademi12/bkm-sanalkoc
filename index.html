@@ -32197,13 +32197,17 @@ return req("index"); })();
       return fbDb.ref('uyeler/' + uid).once('value').then(function(sn) { return { uid: uid, rec: sn.val() || {} }; }).catch(function() { return { uid: uid, rec: {} }; });
     }).then(function(r) {
       ent.password = pw;                       /* yalnızca bu çağrı süresince bellekte */
-      try { prev.apply(ctx, args); } finally { ent.password = ''; }
+      var wa = window.usersData, added = false;   /* giriş kodu window.usersData'yı okur; farklı bir dizi ise girdiyi geçici ekle */
+      if (Array.isArray(wa) && wa !== usersData && wa.indexOf(ent) < 0 && !wa.some(function(x) { return x && x.username === ent.username; })) { wa.push(ent); added = true; }
+      wa && Array.isArray(wa) && wa.forEach(function(x) { if (x && x !== ent && x.authOnly && x.username === ent.username) x.password = pw; });
+      var le = $('loginError'); if (le) le.classList.add('hidden');
+      try { prev.apply(ctx, args); } finally { ent.password = ''; if (added) { var ix = wa.indexOf(ent); if (ix > -1) wa.splice(ix, 1); } wa && Array.isArray(wa) && wa.forEach(function(x) { if (x && x.authOnly && x.username === ent.username) x.password = ''; }); }
       busy = false;
       if (currentUser && String(currentUser.username) === tc) {
         errHide(); try { var g = $('welcomeGate'); if (g) g.classList.add('hidden'); var gp = $('gatePass'); if (gp) gp.value = ''; } catch (e) {}
         currentUser.authUid = r.uid; try { localStorage.setItem('bkm_active_session_user', JSON.stringify(currentUser)); } catch (e) {}
         if (r.rec.sd) { try { localStorage.setItem(PEND, tc); } catch (e) {} setTimeout(function() { forceDlg(tc, pw); }, 400); }
-      } else errShow('Giriş tamamlanamadı, tekrar deneyin.');
+      } else { var le2 = $('loginError'); if (!le2 || le2.classList.contains('hidden') || /Kontrol ediliyor/.test(le2.innerText)) errShow('Şifre doğru, ancak giriş tamamlanamadı (kurum kodunu kontrol edin).'); }
     }).catch(function(e) {
       busy = false; var c = (e && e.code) || '';
       errShow(/user-not-found|wrong-password|invalid-credential|invalid-login/.test(c) ? 'Kullanıcı adı (T.C.) veya şifre hatalı!' : /too-many/.test(c) ? 'Çok fazla deneme yapıldı, birkaç dakika sonra tekrar deneyin.' : /network/.test(c) ? 'İnternet bağlantısı yok.' : 'Giriş yapılamadı: ' + (c || (e && e.message) || ''));
