@@ -2709,9 +2709,10 @@
 
   <!-- REHBERLİK GÖRÜŞMELERİ -->
   <div id="rgModule" class="hidden" style="position:fixed;inset:0;z-index:44;overflow:auto;background:#f1f5f9">
+    <div style="height:6px;background:linear-gradient(90deg,#FF7F00 0 25%,#F00000 25% 50%,#0201E3 50% 75%,#4CA5FF 75% 100%)"></div>
     <div class="qs-top">
       <button type="button" onclick="rgBack()" class="qs-btn" style="background:#475569"><i class="fa-solid fa-arrow-left"></i> Rehberlik</button>
-      <b style="color:#0f172a;font-size:16px">Rehberlik Görüşmeleri</b><span></span>
+      <b id="rgTitle" style="color:#14213D;font-size:16px">Rehberlik Görüşmeleri</b><span></span>
     </div>
     <div id="rgTabs" class="qs-tabs"></div>
     <div id="rgBody" style="max-width:1100px;margin:0 auto;padding:12px"></div>
@@ -12190,14 +12191,17 @@
   function rgInScope(r) { return scopeBranches().indexOf(r.branch) > -1; }
   function openRg() {
     if (!canRg()) return; rgInit(); var sc = scopeBranches();
-    rgTab = currentUser.role === 'student' ? 'own' : 'ogrenci'; rgBr = sc[0]; rgCls = CLASSES[0];
+    rgTab = currentUser.role === 'student' ? 'ownO' : 'ogrenci'; rgBr = sc[0]; rgCls = CLASSES[0];
     $('rgModule').classList.remove('hidden'); rgRender();
   }
   function rgRender() {
     if (!$('rgBody') || $('rgModule').classList.contains('hidden')) return;
-    var tabs = currentUser.role === 'student' ? [['own', 'Görüşmelerim']] : [['ogrenci', 'Öğrenci Görüşmesi'], ['veli', 'Veli Görüşmesi']].concat(rgCanReport() ? [['rapor', 'Kayıtlar & Rapor']] : []);
-    $('rgTabs').innerHTML = tabs.map(function(t){ return '<button type="button" class="' + (rgTab === t[0] ? 'on' : '') + '" onclick="rgTab=\'' + t[0] + '\';rgRender()">' + t[1] + '</button>'; }).join('');
-    $('rgBody').innerHTML = rgTab === 'rapor' ? rgReportHtml() : rgTab === 'own' ? rgOwnHtml() : rgEntryHtml(rgTab);
+    var stu = currentUser.role === 'student', cntT = function(v) { return Object.values(RG).filter(function(r){ return r.student === currentUser.username && !r.gizli && (r.type === 'veli') === v; }).length; };
+    var tabs = stu ? [['ownO', 'Öğrenci Görüşmeleri (' + cntT(false) + ')', '#FF7F00'], ['ownV', 'Veli Görüşmeleri (' + cntT(true) + ')', '#0201E3']] : [['ogrenci', 'Öğrenci Görüşmesi', '#FF7F00'], ['veli', 'Veli Görüşmesi', '#0201E3']].concat(rgCanReport() ? [['rapor', 'Kayıtlar & Rapor', '#F00000']] : []);
+    if ($('rgTitle')) $('rgTitle').innerText = stu ? 'Rehberlik Görüşmelerim' : 'Rehberlik Görüşmeleri';
+    if (!document.getElementById('rgTbCss')) { var cs = document.createElement('style'); cs.id = 'rgTbCss'; cs.textContent = '#rgBody .qs-tbl thead th{background:#14213D;color:#fff}#rgBody .qs-tbl tbody tr:nth-child(even){background:#f8fafc}'; document.head.appendChild(cs); }
+    $('rgTabs').innerHTML = '<div style="display:flex;gap:8px;flex-wrap:wrap;padding:10px 12px;max-width:1100px;margin:0 auto">' + tabs.map(function(t){ var on = rgTab === t[0]; return '<button type="button" onclick="rgTab=\'' + t[0] + '\';rgRender()" style="cursor:pointer;font-family:inherit;font-weight:800;font-size:14px;padding:9px 18px;border-radius:999px;border:2px solid ' + t[2] + ';background:' + (on ? t[2] : '#fff') + ';color:' + (on ? '#fff' : t[2]) + ';box-shadow:' + (on ? '0 3px 10px rgba(20,33,61,.2)' : 'none') + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    $('rgBody').innerHTML = rgTab === 'rapor' ? rgReportHtml() : (rgTab === 'ownO' || rgTab === 'ownV') ? rgOwnHtml(rgTab === 'ownV') : rgEntryHtml(rgTab);
   }
   var rgSel = { ogrenci: {}, veli: {} }, rgQ = '', rgTxt = { ogrenci: '', veli: '' }, rgLv = '';
   /* v284: ayrıntılı görüşme formu: konu, görüşme şekli, alınan karar/önlem, takip tarihi */
@@ -12284,9 +12288,17 @@
     rgPut({ id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), type: type, student: un, name: u.name, class: u.class, branch: u.branch, date: (rgDateSel && rgDateSel <= todayKey() ? rgDateSel : todayKey()), detail: det, by: currentUser.username, byName: currentUser.name, ts: Date.now() });
     delete rgDraft[type + '|' + un]; rgRender();
   }
-  function rgOwnHtml() {
-    var mine = Object.values(RG).filter(function(r){ return r.student === currentUser.username && !r.gizli; }).sort(function(a, b){ return b.ts - a.ts; });
-    return mine.map(function(r){ return '<div class="qs-card"><b>' + (r.type === 'veli' ? 'Veli Görüşmesi' : 'Öğrenci Görüşmesi') + '</b> <span style="color:#64748b;font-size:12px">' + trDate(r.date) + ' · ' + r.byName + '</span><div style="margin-top:4px">' + r.detail + '</div></div>'; }).join('') || '<div class="qs-card" style="text-align:center;color:#64748b">Kayıtlı görüşme yok.</div>';
+  function rgOwnHtml(isV) {
+    var mine = Object.values(RG).filter(function(r){ return r.student === currentUser.username && !r.gizli && (r.type === 'veli') === !!isV; }).sort(function(a, b){ return String(b.date).localeCompare(String(a.date)) || (b.ts || 0) - (a.ts || 0); });
+    var E = function(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+    var accent = isV ? '#0201E3' : '#FF7F00';
+    if (!mine.length) return '<div style="background:#fff;border-radius:14px;padding:26px;text-align:center;color:#64748b;box-shadow:0 2px 8px rgba(20,33,61,.08)">Bu türde kayıtlı görüşme yok.</div>';
+    var th = 'style="padding:10px 12px;text-align:left;font-size:12px;letter-spacing:.3px;white-space:nowrap"', td = 'style="padding:10px 12px;vertical-align:top;font-size:13.5px;border-bottom:1px solid #e8edf5;color:#1e293b"';
+    var rows = mine.map(function(r, i) {
+      var note = (r.notu || '').trim() || (!r.konu && !r.onlem ? String(r.detail || '') : ''), karar = (r.onlem || '').trim();
+      return '<tr style="background:' + (i % 2 ? '#f8fafc' : '#fff') + '"><td ' + td + ' nowrap><b style="color:' + accent + '">' + trDate(r.date) + '</b></td><td ' + td + '>' + (r.konu ? '<b>' + E(r.konu) + '</b>' : '<span style="color:#94a3b8">—</span>') + (r.sekil ? '<div style="font-size:11.5px;color:#64748b;margin-top:2px">' + E(r.sekil) + '</div>' : '') + '</td><td ' + td + '>' + (E(note).replace(/\n/g, '<br>') || '<span style="color:#94a3b8">—</span>') + '</td><td ' + td + '>' + (karar ? E(karar).replace(/\n/g, '<br>') : '<span style="color:#94a3b8">—</span>') + (r.takip ? '<div style="margin-top:4px;font-size:12px;font-weight:800;color:#b45309">⏰ Takip: ' + trDate(r.takip) + '</div>' : '') + '</td><td ' + td + '>' + E(r.byName || '') + '</td></tr>';
+    }).join('');
+    return '<div style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 14px rgba(20,33,61,.1)"><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:680px"><thead><tr style="background:' + accent + ';color:#fff"><th ' + th + '>TARİH</th><th ' + th + '>KONU</th><th ' + th + '>GÖRÜŞME NOTU</th><th ' + th + '>ALINAN KARAR / ÖNLEM</th><th ' + th + '>GÖRÜŞEN</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
   }
   // ---- Kayıtlar & rapor (admin / rehber / müdür) ----
   function rgFiltered() {
