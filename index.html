@@ -12165,14 +12165,14 @@
   try { RG = JSON.parse(localStorage.getItem('bkm_rg_records_v1')) || {}; } catch(e) {}
   // Yetki: personel varsayılan olarak görür, öğrenci yalnızca yönetici izin verirse
   if (MODS.every(function(m){ return m[0] !== 'rg'; })) MODS.push(['rg', 'Rehberlik Görüşmeleri']);
-  function rgDefaults() { ['mudur', 'rehber', 'ogretmen'].forEach(function(g){ rolePerms[g] = rolePerms[g] || {}; if (rolePerms[g].rg === undefined) rolePerms[g].rg = 1; }); rolePerms.ogrenci = rolePerms.ogrenci || {}; rolePerms.veli = rolePerms.veli || {}; }
+  function rgDefaults() { ['mudur', 'rehber', 'ogretmen'].forEach(function(g){ rolePerms[g] = rolePerms[g] || {}; if (rolePerms[g].rg === undefined) rolePerms[g].rg = 1; }); rolePerms.ogrenci = rolePerms.ogrenci || {}; rolePerms.veli = rolePerms.veli || {}; if (!rolePerms.ogrenci.rgAuto) { rolePerms.ogrenci.rg = 1; rolePerms.ogrenci.rgAuto = 1; } }
   rgDefaults();
   if (typeof fbDb !== 'undefined' && fbDb && isCloudReady) fbDb.ref('rolePerms').on('value', function(){ rgDefaults(); });
   var _permSave = permSave;
   permSave = function() {
     var chk = {}; document.querySelectorAll('.pmChk[data-m="rg"]').forEach(function(c){ chk[c.dataset.g] = c.checked ? 1 : 0; });
     _permSave.apply(this, arguments);
-    AUTH_GROUPS.forEach(function(g){ rolePerms[g[0]] = rolePerms[g[0]] || {}; rolePerms[g[0]].rg = chk[g[0]] || 0; });
+    AUTH_GROUPS.forEach(function(g){ rolePerms[g[0]] = rolePerms[g[0]] || {}; rolePerms[g[0]].rg = chk[g[0]] || 0; rolePerms[g[0]].rgAuto = 1; });
     try { localStorage.setItem('bkm_role_perms_v1', JSON.stringify(rolePerms)); if (fbDb && isCloudReady) fbDb.ref('rolePerms').set(rolePerms); } catch(e) {}
   };
   function canRg() { if (!currentUser) return false; if (isMainAdmin()) return true; return !!(rolePerms[userGroup(currentUser)] || {}).rg; }
@@ -12267,7 +12267,7 @@
     var F = rgForm[type], one = nSel === 1 ? Object.keys(sel)[0] : '', inp = 'class="qs-in" style="width:100%;box-sizing:border-box"';
     var bulk = '<div class="rgBulk"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b style="color:#0201E3">Seçili: ' + nSel + ' öğrenci</b><span style="font-size:12px;color:#64748b;flex:1;min-width:140px">' + (nSel ? names.slice(0, 4).join(', ') + (nSel > 4 ? ' +' + (nSel - 4) : '') : 'Listeden öğrenci seçin (birden fazla sınıftan da seçebilirsiniz).') + '</span>' + (nSel ? '<button type="button" class="qs-btn" style="background:#94a3b8" onclick="rgClr()">Seçimi temizle</button>' : '') + '</div>' +
       (one ? rgPrevHtml(one, type) : '') +
-      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:8px"><label style="font-size:12px;font-weight:800;color:#334155">Görüşme konusu<input ' + inp + ' list="rgKonuL" placeholder="Konu seçin veya yazın" value="' + String(F.konu || '').replace(/"/g, '&quot;') + '" oninput="rgFormSet(\'konu\',this.value)"><datalist id="rgKonuL">' + RG_KONU.map(function(k) { return '<option value="' + k + '">'; }).join('') + '</datalist></label>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:8px"><label style="font-size:12px;font-weight:800;color:#334155">Görüşme konusu<input ' + inp + ' list="rgKonuL" placeholder="Konu seçin veya yazın" value="' + String(F.konu || '').replace(/"/g, '&quot;') + '" onfocus="this.dataset.v=this.value;this.value=\'\'" onblur="if(!this.value)this.value=this.dataset.v||\'\';rgFormSet(\'konu\',this.value)" oninput="rgFormSet(\'konu\',this.value)"><datalist id="rgKonuL">' + RG_KONU.map(function(k) { return '<option value="' + k + '">'; }).join('') + '</datalist></label>' +
       '<label style="font-size:12px;font-weight:800;color:#334155">Görüşme şekli<select ' + inp + ' onchange="rgFormSet(\'sekil\',this.value)">' + RG_SEKIL.map(function(k) { return '<option' + (k === F.sekil ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></label>' +
       '<label style="font-size:12px;font-weight:800;color:#334155">Takip tarihi <small style="font-weight:400;color:#64748b">(isteğe bağlı)</small><input ' + inp + ' type="date" min="' + td + '" value="' + (F.takip || '') + '" onchange="rgFormSet(\'takip\',this.value)"></label>' +
       '<label style="font-size:12px;font-weight:800;color:#b45309;display:flex;align-items:center;gap:6px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:6px 10px;align-self:end"><input type="checkbox"' + (F.gizli ? ' checked' : '') + ' onchange="rgFormSet(\'gizli\',this.checked?1:0)"> 🔒 Öğrenci ve veli görmesin</label></div>' +
