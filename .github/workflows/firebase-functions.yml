@@ -1,0 +1,38 @@
+name: Firebase Functions'a yayinla
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - ana
+    paths:
+      - 'functions/**'
+      - 'firebase.json'
+      - '.github/workflows/firebase-functions.yml'
+  workflow_dispatch: {}
+
+concurrency:
+  group: firebase-functions
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Paketleri kur
+        working-directory: functions
+        run: npm install --no-audit --no-fund
+      - name: Servis hesabi dosyasini yaz
+        env:
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
+      - name: Fonksiyonu yayinla
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: npx --yes firebase-tools@13 deploy --only functions:ogrSifreSifirla --project bkm-sanal-koc --non-interactive --force
