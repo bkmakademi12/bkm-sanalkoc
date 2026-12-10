@@ -16831,7 +16831,7 @@
         if (cls) {
           if (!branchesData[br] || !Array.isArray(branchesData[br][cls])) { alert('"' + b.ad + '" için sanal sınıfta ' + cls + ' masası tanımlı değil; öğrenciler masalara aktarılamadı.'); }
           else cur.forEach(function(id) {
-            var o = ky.ogr[id]; if (!o) return; var nm = up(((o.ad || '') + ' ' + (o.soyad || '')).trim()), un = o.portal, u = un ? usersData.filter(function(x) { return x.username === un; })[0] : null;
+            var o = ky.ogr[id]; if (!o) return; var nm = up(((o.ad || '') + ' ' + (o.soyad || '')).trim()), un = o.portal || (function(t) { return (t.length === 11 && usersData.some(function(x) { return x.username === t; })) ? t : ''; })(String(o.tc || '').replace(/\D/g, '')), u = un ? usersData.filter(function(x) { return x.username === un; })[0] : null;
             var onDesk = u && (branchesData[br][cls] || []).some(function(d) { return d && d.username && String(d.username).toLowerCase() === String(u.username).toLowerCase(); });
             if (u && u.branch === br && u.class === cls && onDesk) return;
             var free = pickDesk(br, cls, vac);
@@ -32310,7 +32310,13 @@ return req("index"); })();
         var kycTc = {}; Object.keys(ky.ogr || {}).forEach(function(i) { var o = ky.ogr[i]; if (o && o.tc) kycTc[String(o.tc).trim()] = 1; });
         var grp = {}; usersData.forEach(function(u) { if (u && u.role === 'student') { var k = String(u.name || '').toLowerCase() + '|' + (u.branch || ''); (grp[k] = grp[k] || []).push(u); } });
         var drop = [];
-        Object.keys(grp).forEach(function(k) { var g = grp[k]; if (g.length < 2) return; var ok = g.filter(function(u) { return kycTc[String(u.username).trim()]; }); if (ok.length === 1) g.forEach(function(u) { if (u !== ok[0]) drop.push(u); }); });
+        Object.keys(grp).forEach(function(k) { var g = grp[k]; if (g.length < 2) return; var ok = g.filter(function(u) { return kycTc[String(u.username).trim()]; }); if (ok.length === 1) g.forEach(function(u) { if (u !== ok[0]) drop.push({ d: u, k: ok[0] }); }); });
+        drop.forEach(function(p) {
+          var d = p.d, kp = p.k;
+          if (d.deskIndex != null && kp.deskIndex == null) { kp.branch = d.branch; kp.class = d.class; kp.deskIndex = d.deskIndex; try { var dk = (branchesData[d.branch][d.class] || []).filter(function(x) { return x.deskNumber === d.deskIndex && String(x.username || '') === String(d.username); })[0]; if (dk) { dk.username = kp.username; dk.studentName = kp.name; } } catch (e5) {} }
+          Object.keys(ky.ogr || {}).forEach(function(i) { var o = ky.ogr[i]; if (o && o.portal === d.username) { o.portal = kp.username; try { fbDb.ref('kursKayit/ogr/' + i + '/portal').set(kp.username); } catch (e6) {} } });
+        });
+        drop = drop.map(function(p) { return p.d; });
         if (drop.length) { var kept2 = usersData.filter(function(u) { return drop.indexOf(u) < 0; }); usersData.length = 0; kept2.forEach(function(x) { usersData.push(x); }); saveData(); console.log('v508: ' + drop.length + ' fazla öğrenci girişi silindi'); }
       } catch (e3) {}
       try {
