@@ -15606,12 +15606,25 @@
       closePop(); if (undo) { upd(id, { durum: 'aktif', ayrilma: null }); return; }
       ask('Ayrılma işle', '<div class="ky-r"><label>Ayrılma Tarihi</label><div class="ky-f"><input type="date" id="kyAskD" value="' + now() + '"></div></div>', function() { var d = document.getElementById('kyAskD').value; if (!d) return false; upd(id, { durum: 'pasif', ayrilma: d }); });
     };
+    /* v492: öğrencinin son kaydı silinince portal hesabı + masası + Firebase giriş kaydı da silinir */
+    function kyDropPortal(o) {
+      var names = {}; [o.portal, o.tc].forEach(function(v) { v = String(v || '').trim().toLowerCase(); if (v) names[v] = 1; });
+      var hit = (typeof usersData !== 'undefined' ? usersData : []).filter(function(u) { return u && u.role === 'student' && names[String(u.username || '').trim().toLowerCase()]; });
+      hit.forEach(function(st) {
+        try { var arr = (branchesData[st.branch] || {})[st.class]; if (Array.isArray(arr)) { var d = arr.filter(function(x) { return x && x.deskNumber === st.deskIndex && String(x.username || '').toLowerCase() === String(st.username).toLowerCase(); })[0]; if (d) { d.studentName = ''; d.username = ''; d.status = 'empty'; } } } catch (e) {}
+        try { if (typeof mkClearUser === 'function') mkClearUser(st.username); } catch (e) {}
+      });
+      if (hit.length) { usersData = usersData.filter(function(u) { return hit.indexOf(u) < 0; }); try { saveData(); } catch (e) {} try { renderStudentList(); } catch (e) {} try { renderDesks(); } catch (e) {} }
+      var tc = String(o.tc || '').trim();
+      if (/^\d{11}$/.test(tc) && ready()) { fbDb.ref('uyeTc/' + tc).once('value').then(function(sn) { var uid = sn.val(); if (uid) { fbDb.ref('uyeler/' + uid).remove(); fbDb.ref('uyeTc/' + tc).remove(); } }).catch(function() {}); }
+    }
     window.kyDel = function(id) {
       var k = ky.kyt[id], o = k && ky.ogr[k.ogrId]; if (!k || !ready()) { if (!ready()) alert('Bulut bağlantısı yok; işlem yapılamadı.'); return; }
-      if (!confirm((o ? up(o.ad + ' ' + o.soyad) : 'Öğrenci') + ' — ' + k.yil + ' kaydı silinsin mi?\n(Portal hesabı etkilenmez.)')) return;
+      var otherK = Object.keys(ky.kyt).some(function(x) { return x !== id && ky.kyt[x].ogrId === k.ogrId; });
+      if (!confirm((o ? up(o.ad + ' ' + o.soyad) : 'Öğrenci') + ' — ' + k.yil + ' kaydı silinsin mi?\n' + (otherK ? '(Öğrencinin başka yıl kaydı var; portal hesabı KALIR.)' : '(Öğrencinin başka kaydı yok: portal hesabı, masası ve giriş hesabı da SİLİNİR.)'))) return;
       delete ky.kyt[id]; put(ROOT + '/kyt/' + id, null);
       var other = Object.keys(ky.kyt).some(function(x) { return ky.kyt[x].ogrId === k.ogrId; });
-      if (!other && o) { delete ky.ogr[k.ogrId]; put(ROOT + '/ogr/' + k.ogrId, null); delete ky.foto[k.ogrId]; put(FOTO + '/' + k.ogrId, null); saveFotoLocal(); }
+      if (!other && o) { delete ky.ogr[k.ogrId]; put(ROOT + '/ogr/' + k.ogrId, null); delete ky.foto[k.ogrId]; put(FOTO + '/' + k.ogrId, null); saveFotoLocal(); try { kyDropPortal(o); } catch (e) { console.warn('Portal hesabı silinemedi', e); } }
       saveLocal(); kyRender();
     };
     function ask(title, body, ok) {
@@ -15861,6 +15874,7 @@
         h += '<div style="grid-column:1/-1;margin:10px 0 2px;padding:8px 10px;border-left:4px solid #FF7F00;background:#fff7ed;border-radius:8px;font-size:12.5px;color:#334155"><b>🔑 Öğrenci Giriş Bilgileri</b> — Kayıt tamamlanınca bu bilgilerle hesap oluşur ve veliye mesaj olarak iletilmek üzere hazırlanır.</div>';
         h += fld('Kullanıcı Adı', inp('acc.un', w.acc.un, 'ad_soyad_sube', 'text', 'data-req="1" autocomplete="off"'), true, !String(w.acc.un || '').trim());
         h += fld('Şifre', inp('acc.pw', w.acc.pw, 'Şifre', 'text', 'data-req="1" autocomplete="off"') + '<button type="button" class="ky-b out" style="margin-left:6px;height:32px" onclick="kyAccGen()" title="Yeni şifre oluştur"><i class="fa-solid fa-rotate"></i> Oluştur</button>', true, String(w.acc.pw || '').length < 4);
+        h += '<div class="ky-r"><label></label><div class="ky-f" style="border:0;box-shadow:none"><label style="display:flex;gap:8px;align-items:center;cursor:pointer;font-size:13px;color:#334155"><input type="checkbox" ' + (o.sifreDegis ? 'checked' : '') + ' onchange="ky.w.ogr.sifreDegis=this.checked?1:0" style="width:18px;height:18px"> İlk girişte şifre değiştirmek zorunlu olsun</label></div></div>';
         if (w.mode === 'edit') { h += fld('Ayrılma Tarihi', inp('kyt.ayrilma', k.ayrilma || '', '', 'date', ''), false); }
       } else if (s === 2) {
         h += (o.adresler || []).map(function(a, i) {
@@ -15953,7 +15967,8 @@
         if (ac.existing && ac.own && un0 !== ac.own && accUser(ac.own)) { if (window.bkmRenameStu && confirm('Kullanıcı adı "' + ac.own + '" → "' + un0 + '" olarak değişsin mi?\nÖğrencinin tüm kayıtları yeni kullanıcı adına taşınır; öğrenci yeni adla giriş yapmalı.')) { window.bkmRenameStu(ac.own, un0, oid); } else { un0 = ac.own; } }
         ux = accUser(un0);
         if (ux) { ux.password = pw0; if (!ux.name) ux.name = nm0; } else { usersData.push({ username: un0, password: pw0, role: 'student', name: nm0, branch: k.sube, class: /^\d-[A-G]$/.test(cl) ? cl : '' }); }
-        o.portal = un0; ky.ogr[oid].portal = un0; put(ROOT + '/ogr/' + oid + '/portal', un0); try { saveData(); } catch (e4) {}
+        o.portal = un0; ky.ogr[oid].portal = un0; put(ROOT + '/ogr/' + oid + '/portal', un0);
+        try { var tcS = String(o.tc || '').replace(/\D/g, ''); if (tcS.length === 11 && window.fbDb) { fbDb.ref('uyeTc/' + tcS).once('value').then(function(sn) { var u = sn.val(); if (u) return fbDb.ref('uyeler/' + u + '/sd').set(o.sifreDegis ? 1 : 0); }).catch(function() {}); } } catch (e6) {} try { saveData(); } catch (e4) {}
         if (w.mode !== 'edit' && window.bkmKayitMsg) bkmKayitMsg(o, un0, pw0, k.sube, oid);
       } catch (e3) {}
       saveLocal(); kyWizClose(); kyRender();
@@ -31965,7 +31980,7 @@ return req("index"); })();
     Object.keys(ky.kyt || {}).forEach(function(id) { var k = ky.kyt[id]; if (!k || k.durum === 'pasif') return; var o = ky.ogr[k.ogrId]; if (!o) return; var t = String(o.tc || '').trim(); if (t) cnt[t] = (cnt[t] || 0) + 1; });
     Object.keys(ky.kyt || {}).forEach(function(id) {
       var k = ky.kyt[id]; if (!k || k.durum === 'pasif') return; var o = ky.ogr[k.ogrId]; if (!o) return;
-      var tc = String(o.tc || '').trim(), row = { tc: tc, ad: up((o.ad || '') + ' ' + (o.soyad || '')), sube: k.sube || '', seviye: String(k.seviye || ''), sinif: up(k.sinif), created: k.created || 0 };
+      var tc = String(o.tc || '').trim(), row = { sd: o.sifreDegis ? 1 : 0, tc: tc, ad: up((o.ad || '') + ' ' + (o.soyad || '')), sube: k.sube || '', seviye: String(k.seviye || ''), sinif: up(k.sinif), created: k.created || 0 };
       var why = !tc ? 'T.C. kimlik no boş' : !/^\d+$/.test(tc) ? 'T.C.’de rakam dışı karakter var' : tc.length !== 11 ? 'T.C. ' + tc.length + ' haneli (11 olmalı)' : !tcOk(tc) ? 'T.C. doğrulama kuralına uymuyor (yanlış yazılmış)' : cnt[tc] > 1 && seen[tc] ? 'Aynı T.C. başka bir öğrencide de var' : '';
       if (why) { bad.push({ ad: row.ad, sube: row.sube, seviye: row.seviye, sinif: row.sinif, tc: tc, why: why }); return; }
       if (seen[tc]) return; seen[tc] = 1; out.push(row);
@@ -32017,7 +32032,7 @@ return req("index"); })();
         else if (/operation-not-allowed/.test(code)) { log('⚠ Firebase Authentication’da “E-posta/Şifre” girişi kapalı.', '#b91c1c'); S.stat.hata++; break; }
         else { S.stat.hata++; log('✖ ' + r.ad + ' — ' + (e.message || code), '#c2410c'); }
       }
-      if (uid) { try { await fbDb.ref('uyeler/' + uid).set({ rol: 'ogrenci', tc: r.tc, ad: r.ad, sube: r.sube, seviye: r.seviye, sinif: r.sinif, t: Date.now() }); await fbDb.ref('uyeTc/' + r.tc).set(uid); } catch (e3) { log('⚠ ' + r.ad + ' rol kaydı yazılamadı: ' + e3.message, '#b91c1c'); S.stat.hata++; } }
+      if (uid) { try { await fbDb.ref('uyeler/' + uid).set({ rol: 'ogrenci', tc: r.tc, ad: r.ad, sube: r.sube, seviye: r.seviye, sinif: r.sinif, sd: r.sd || 0, t: Date.now() }); await fbDb.ref('uyeTc/' + r.tc).set(uid); } catch (e3) { log('⚠ ' + r.ad + ' rol kaydı yazılamadı: ' + e3.message, '#b91c1c'); S.stat.hata++; } }
       try { await auth.signOut(); } catch (e4) {}
       S.stat.i = i + 1; if (i % 5 === 0) render(); await sleep(1200);
     }
@@ -32040,7 +32055,7 @@ return req("index"); })();
         var r = neu[i], em = r.tc + '@' + DOM, pw = r.tc.slice(-6), uid = '';
         try { var c = await auth.createUserWithEmailAndPassword(em, pw); uid = c.user.uid; }
         catch (e) { var code = (e && e.code) || ''; if (/email-already-in-use/.test(code)) { try { var c2 = await auth.signInWithEmailAndPassword(em, pw); uid = c2.user.uid; } catch (e2) {} } else if (/too-many|quota|operation-not-allowed/.test(code)) { S.autoPause = Date.now() + 3600000; break; } else { S.autoPause = Date.now() + 600000; break; } }
-        if (uid) { try { await fbDb.ref('uyeler/' + uid).set({ rol: 'ogrenci', tc: r.tc, ad: r.ad, sube: r.sube, seviye: r.seviye, sinif: r.sinif, t: Date.now(), oto: 1 }); await fbDb.ref('uyeTc/' + r.tc).set(uid); S.have[r.tc] = uid; if (S.open) { log('✔ (otomatik) ' + r.ad + ' — hesap açıldı', '#059669'); render(); } } catch (e3) { S.autoPause = Date.now() + 600000; break; } }
+        if (uid) { try { await fbDb.ref('uyeler/' + uid).set({ rol: 'ogrenci', tc: r.tc, ad: r.ad, sube: r.sube, seviye: r.seviye, sinif: r.sinif, sd: r.sd || 0, t: Date.now(), oto: 1 }); await fbDb.ref('uyeTc/' + r.tc).set(uid); S.have[r.tc] = uid; if (S.open) { log('✔ (otomatik) ' + r.ad + ' — hesap açıldı', '#059669'); render(); } } catch (e3) { S.autoPause = Date.now() + 600000; break; } }
         try { await auth.signOut(); } catch (e4) {} await sleep(3000);
       }
     } catch (e) { S.autoPause = Date.now() + 600000; }
@@ -32056,6 +32071,102 @@ return req("index"); })();
     m.items.push({ name: 'Öğrenci Giriş Hesapları', key: 'ogrAuth', desc: 'Rol bazlı güvenli giriş hazırlığı: öğrenciler için Firebase hesabı oluşturur (yalnızca ana admin)', go: function() { window.oaOpen(); } });
   }
   try { var _cmO = canModule; canModule = function(m) { if (m === 'ogrAuth') return isAdm(); return _cmO.apply(this, arguments); }; } catch (e) {}
+  addMenu(); try { if (typeof hubRender === 'function') hubRender(); } catch (e) {}
+})();
+</script>
+<script>
+/* v494: ESKİ ÖĞRENCİ VERİLERİNİ TEMİZLE — yalnızca ana admin. Ad-soyad tabanlı eski öğrenci hesaplarını ve onlara bağlı kayıtları siler.
+   Deneme sonuçları, Kurs Kayıt, muhasebe, bursluluk, personel hesapları ve T.C. hesapları (uyeler/uyeTc) SİLİNMEZ. */
+(function() {
+  var S = { open: false, busy: false, scan: null, log: [] };
+  function E(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function $(id) { return document.getElementById(id); }
+  function isAdm() { try { return !!currentUser && String(currentUser.username || '').toLowerCase() === 'admin'; } catch (e) { return false; } }
+  function cloud() { try { return typeof fbDb !== 'undefined' && fbDb && isCloudReady; } catch (e) { return false; } }
+  function dec(k) { try { return decodeURIComponent(k); } catch (e) { return k; } }
+  function arr(v) { return Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === 'object' ? Object.keys(v).map(function(k) { return v[k]; }).filter(function(x) { return x && typeof x === 'object'; }) : []); }
+  function yilOk() { try { return !window.BKMYIL || window.BKMYIL.Y === window.BKMYIL.LEG; } catch (e) { return true; } }
+  function log(t, c) { S.log.push({ t: t, c: c || '' }); var el = $('otLog'); if (el) { el.innerHTML = S.log.map(function(l) { return '<div style="color:' + (l.c || '#334155') + '">' + E(l.t) + '</div>'; }).join(''); el.scrollTop = el.scrollHeight; } }
+  function ensure() {
+    if ($('otOv')) return;
+    var d = document.createElement('div'); d.id = 'otOv'; d.style.cssText = 'position:fixed;inset:0;z-index:99990;background:#f1f5f9;overflow:auto;display:none;font-family:inherit';
+    d.innerHTML = '<div style="max-width:900px;margin:0 auto;padding:14px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><h2 style="margin:0;flex:1;font-size:20px">🧹 Eski Öğrenci Verilerini Temizle</h2><button onclick="otClose()" style="padding:8px 12px;border:0;border-radius:8px;background:#e2e8f0;font-weight:700;cursor:pointer">✕ Kapat</button></div><div id="otBody"></div></div>';
+    document.body.appendChild(d);
+  }
+  var KEEP = ['Deneme sonuçları ve soru bankası (olc*)', 'Kurs Kayıt, kayıt fotoğrafları, kurs kataloğu', 'Yeni T.C. hesapları (uyeler, uyeTc)', 'Muhasebe (acc_*)', 'Bursluluk modülü (burs*)', 'Personel hesapları (müdür, koç) ve personel bildirimleri', 'Rehberlik kayıtları, ödev kitapları (odKitap), kurum ayarları'];
+  function render() {
+    var b = $('otBody'); if (!b) return; var sc = S.scan;
+    var h = '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6;margin-bottom:10px"><b>Bu işlem GERİ ALINAMAZ.</b> Önce veritabanı yedeğinizi aldığınızdan emin olun. Önce “Say” ile neyin silineceğini görün.</div>';
+    h += '<div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap"><button onclick="otScan()" ' + (S.busy ? 'disabled' : '') + ' style="padding:9px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:800;cursor:pointer">🔍 Say (silmeden)</button></div>';
+    if (sc) {
+      h += '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:10px"><b>Silinecekler</b><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tbody>' + sc.rows.map(function(r) { return '<tr style="border-top:1px solid #f1f5f9"><td style="padding:4px 8px">' + E(r[0]) + '</td><td style="padding:4px 8px;text-align:right;font-weight:700">' + r[1] + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      h += '<div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:12px;margin-bottom:10px"><b>Korunacaklar</b><ul style="margin:6px 0 0 18px;font-size:13px">' + KEEP.map(function(k) { return '<li>' + E(k) + '</li>'; }).join('') + '</ul></div>';
+      h += '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:10px"><label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="otBk" style="width:18px;height:18px"> Veritabanı yedeğini aldım</label><div style="margin-top:8px;font-size:13px">Onaylamak için <b>SİL</b> yazın: <input id="otTxt" style="border:1px solid #cbd5e1;border-radius:6px;padding:5px 8px;width:90px"> <button onclick="otRun()" ' + (S.busy ? 'disabled' : '') + ' style="padding:9px 14px;border:0;border-radius:8px;background:#dc2626;color:#fff;font-weight:800;cursor:pointer;margin-left:6px">🗑 Temizle</button></div><div style="font-size:12px;color:#64748b;margin-top:6px">İşlem bitince sayfa yenilenir. Açık başka oturum (ör. müdür) varsa önce onu kapatın.</div></div>';
+    }
+    h += '<div id="otLog" style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px;height:200px;overflow:auto;font:12px/1.5 monospace"></div>';
+    b.innerHTML = h; log && S.log.length && (function() { var l = S.log; S.log = []; l.forEach(function(x) { log(x.t, x.c); }); })();
+  }
+  async function read(p) { var sn = await fbDb.ref(p).once('value'); return sn.val(); }
+  async function gather() {
+    var G = {}; ['usersData', 'passwordOverrides', 'studentBooks', 'booksById', 'dailyReports', 'reportsById', 'notifications', 'notifById', 'deskLog', 'pokes', 'teacherPresence', 'studentPhotos', 'parentPins', 'gelisimHedef', 'veliBulten', 'odOdev', 'odDurum', 'randevu'].forEach(function(k) { G[k] = null; });
+    var keys = Object.keys(G); for (var i = 0; i < keys.length; i++) { G[keys[i]] = await read(keys[i]); log('okundu: ' + keys[i]); }
+    G.ogr = await read('kursKayit/ogr');
+    var us = arr(G.usersData), stu = {}, nStu = 0; us.forEach(function(u) { if (u.role === 'student') { stu[u.username] = 1; nStu++; } });
+    var staff = us.filter(function(u) { return u.role !== 'student'; });
+    var inv = function(n) { return n && (stu[n.targetUsername] || stu[n.senderUsername] || n.senderRole === 'student'); };
+    var nots = arr(G.notifications).filter(inv).length, nbi = Object.keys(G.notifById || {}).filter(function(k) { return inv(G.notifById[k]); }).length;
+    var pwK = Object.keys(G.passwordOverrides || {}).filter(function(k) { return stu[dec(k)]; });
+    var tpK = Object.keys(G.teacherPresence || {}).filter(function(k) { return stu[dec(k)]; });
+    var portal = Object.keys(G.ogr || {}).filter(function(k) { return G.ogr[k] && G.ogr[k].portal; });
+    var cnt = function(v) { return v == null ? 0 : (Array.isArray(v) ? v.filter(Boolean).length : (v.__empty ? 0 : Object.keys(v).length)); };
+    var rows = [['Öğrenci hesapları (usersData)', nStu], ['Öğrenci şifre kayıtları (passwordOverrides)', pwK.length], ['Kitap atamaları (studentBooks + booksById)', cnt(G.studentBooks) + ' + ' + cnt(G.booksById)], ['Günlük raporlar (dailyReports + reportsById)', cnt(G.dailyReports) + ' + ' + cnt(G.reportsById)], ['Öğrenciyle ilgili bildirimler', nots + ' + ' + nbi], ['Masa kaydı (deskLog)', cnt(G.deskLog)], ['Dürtmeler (pokes)', cnt(G.pokes)], ['Öğretmen yoklaması – öğrenci anahtarlı', tpK.length], ['Öğrenci fotoğrafları (studentPhotos)', cnt(G.studentPhotos)], ['Veli PIN (parentPins)', cnt(G.parentPins)], ['Gelişim hedefleri', cnt(G.gelisimHedef)], ['Veli bülteni (veliBulten)', cnt(G.veliBulten)], ['Ödev atama + durum (odOdev, odDurum)', cnt(G.odOdev) + ' + ' + cnt(G.odDurum)], ['Randevu', cnt(G.randevu)], ['Kayıt kartlarındaki eski portal kullanıcı adı alanı', portal.length]];
+    return { G: G, stu: stu, staff: staff, nStu: nStu, pwK: pwK, tpK: tpK, portal: portal, inv: inv, rows: rows };
+  }
+  window.otScan = async function() {
+    if (!isAdm() || S.busy) return; if (!cloud()) { alert('Bulut bağlantısı yok.'); return; }
+    if (!yilOk()) { alert('Eğitim yılı olarak 2026-2027 seçili olmalı.'); return; }
+    S.busy = true; S.log = []; S.scan = null; render();
+    try { S.scan = await gather(); log('Sayım tamam.', '#059669'); } catch (e) { log('Okuma hatası: ' + e.message, '#b91c1c'); }
+    S.busy = false; render();
+  };
+  window.otRun = async function() {
+    if (!isAdm() || S.busy || !S.scan) return;
+    if (!$('otBk').checked) { alert('Önce yedek aldığınızı işaretleyin.'); return; }
+    if (($('otTxt').value || '').trim().toLocaleUpperCase('tr') !== 'SİL') { alert('Onay için SİL yazın.'); return; }
+    if (!confirm('Eski öğrenci verileri KALICI olarak silinecek. Devam edilsin mi?')) return;
+    S.busy = true; render();
+    try {
+      var sc = await gather(), G = sc.G;  /* silmeden hemen önce taze okuma */
+      if (!sc.staff.some(function(u) { return u.role === 'admin'; })) throw new Error('Yönetici hesabı bulunamadı, işlem iptal.');
+      var now = Date.now(), up = {}, keepUsers = sc.staff;
+      up['usersData'] = keepUsers;
+      sc.pwK.forEach(function(k) { up['passwordOverrides/' + k] = null; });
+      up['studentBooks'] = { __empty: true }; up['booksById'] = null; up['booksDeleted'] = null;
+      up['dailyReports'] = { __empty: true }; up['reportsById'] = null; up['reportsDeleted'] = null; up['reportsClearedAt'] = now;
+      var kn = arr(G.notifications).filter(function(n) { return !sc.inv(n); });
+      up['notifications'] = kn.length ? kn : { __empty: true };
+      Object.keys(G.notifById || {}).forEach(function(k) { if (sc.inv(G.notifById[k])) up['notifById/' + k] = null; });
+      ['deskLog', 'pokes', 'studentPhotos', 'parentPins', 'gelisimHedef', 'veliBulten', 'odOdev', 'odDurum', 'randevu'].forEach(function(k) { up[k] = null; });
+      sc.tpK.forEach(function(k) { up['teacherPresence/' + k] = null; });
+      sc.portal.forEach(function(k) { up['kursKayit/ogr/' + k + '/portal'] = null; });
+      log('Veritabanına yazılıyor…', '#0f172a');
+      /* açık sayfanın eski veriyi geri yazmaması için bellek ve yerel önbellek de temizlenir */
+      try { usersData = keepUsers; studentBooks = []; dailyReports = []; notifications = kn; } catch (e1) {}
+      try { bkById = {}; bkDeleted = {}; bkLegacy = []; lastBkJson = {}; repById = {}; repDeleted = {}; repLegacy = []; lastRepJson = {}; } catch (e2) {}
+      try { ['bkm_users_data_v14', 'bkm_student_books_v14', 'bkm_daily_reports_v14', 'bkm_notifications_v14', 'bkm_reports_backup_v1', 'bkm_homework_data_v14'].forEach(function(k) { localStorage.removeItem(k); }); localStorage.setItem('bkm_reports_cleared_seen', String(now)); } catch (e3) {}
+      await fbDb.ref().update(up);
+      log('✔ Silme tamamlandı. Sayfa yenileniyor…', '#059669');
+      setTimeout(function() { location.reload(); }, 2500);
+    } catch (e) { log('✖ Hata: ' + e.message, '#b91c1c'); S.busy = false; render(); }
+  };
+  window.otOpen = function() { if (!isAdm()) { alert('Bu bölüm yalnızca ana admin içindir.'); return; } ensure(); S.open = true; $('otOv').style.display = 'block'; document.body.style.overflow = 'hidden'; render(); };
+  window.otClose = function() { if (S.busy) { alert('İşlem sürüyor.'); return; } S.open = false; $('otOv').style.display = 'none'; document.body.style.overflow = ''; };
+  function addMenu() {
+    var m = (window.HUB_MENUS || []).filter(function(x) { return x.id === 'kayit'; })[0];
+    if (!m || m.items.some(function(i) { return i.key === 'ogrTemizle'; })) return;
+    m.items.push({ name: 'Eski Öğrenci Verilerini Temizle', key: 'ogrTemizle', desc: 'Ad-soyad tabanlı eski öğrenci hesapları ve bağlı kayıtlar (önce sayım gösterir, yalnızca ana admin)', go: function() { window.otOpen(); } });
+  }
+  try { var _cmT = canModule; canModule = function(m) { if (m === 'ogrTemizle') return isAdm(); return _cmT.apply(this, arguments); }; } catch (e) {}
   addMenu(); try { if (typeof hubRender === 'function') hubRender(); } catch (e) {}
 })();
 </script>
