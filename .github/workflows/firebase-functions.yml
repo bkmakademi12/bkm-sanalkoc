@@ -35,4 +35,4 @@ jobs:
       - name: Fonksiyonu yayinla
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
-        run: npx --yes firebase-tools@latest deploy --only functions:ogrSifreSifirla --project bkm-sanal-koc --non-interactive --force
+        run: npx --yes firebase-tools@latest deploy --only functions --project bkm-sanal-koc --non-interactive --force
