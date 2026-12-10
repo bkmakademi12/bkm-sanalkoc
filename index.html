@@ -32189,6 +32189,7 @@ return req("index"); })();
   var busy = false;
   function tmo(pr, ms, what) { return new Promise(function(res, rej) { var t = setTimeout(function() { rej({ code: 'zaman-asimi', message: what }); }, ms); pr.then(function(v) { clearTimeout(t); res(v); }, function(e) { clearTimeout(t); rej(e); }); }); }
   function authLogin(tc, pw, ent, prev, ctx, args) {
+    var kod0 = ''; try { var kk = document.querySelectorAll('[id=loginKurum]'); for (var q = 0; q < kk.length; q++) if (kk[q].value) kod0 = kk[q].value; } catch (e) {}
     busy = true; errShow('Kontrol ediliyor… (1/3 şifre)');
     var app = null, cred = null;
     try { app = firebase.initializeApp(firebaseConfig, 'bkmLg' + Date.now()); } catch (e) { busy = false; errShow('Bağlantı kurulamadı, tekrar deneyin.'); return; }
@@ -32203,9 +32204,10 @@ return req("index"); })();
       if (Array.isArray(wa) && wa !== usersData && wa.indexOf(ent) < 0 && !wa.some(function(x) { return x && x.username === ent.username; })) { wa.push(ent); added = true; }
       wa && Array.isArray(wa) && wa.forEach(function(x) { if (x && x !== ent && x.authOnly && x.username === ent.username) x.password = pw; });
       var le = $('loginError'); if (le) le.classList.add('hidden');
+      try { var kk2 = document.querySelectorAll('[id=loginKurum]'); console.log('v501: kurum kutusu sayısı', kk2.length, 'başta:', kod0, 'şimdi:', kk2[0] && kk2[0].value); for (var q2 = 0; q2 < kk2.length; q2++) { if (!kk2[q2].value && kod0) kk2[q2].value = kod0; } } catch (e) {}
       console.log('v498: uygulama girişi başlıyor'); try { prev.apply(ctx, args); } catch (pe) { console.error('v497 giriş hatası', pe); errShow('Giriş hatası: ' + (pe && pe.message ? pe.message : pe)); } finally { ent.password = ''; if (added) { var ix = wa.indexOf(ent); if (ix > -1) wa.splice(ix, 1); } wa && Array.isArray(wa) && wa.forEach(function(x) { if (x && x.authOnly && x.username === ent.username) x.password = ''; }); }
       busy = false; var appErr = ''; try { var le3 = $('loginError'); appErr = le3 && !le3.classList.contains('hidden') ? le3.innerText : ''; } catch (e) {} console.log('v500: uygulama mesajı=', appErr);
-      if (!(currentUser && String(currentUser.username) === tc)) { try { manual(ent, tc); } catch (me) { console.error('v499 manuel giriş', me); } } console.log('v498: giriş adımı tamam, currentUser=', currentUser && currentUser.username);
+      if (!(currentUser && String(currentUser.username) === tc)) { try { manual(ent, tc, kod0); } catch (me) { console.error('v499 manuel giriş', me); } } console.log('v498: giriş adımı tamam, currentUser=', currentUser && currentUser.username);
       if (currentUser && String(currentUser.username) === tc) {
         errHide(); try { var g = $('welcomeGate'); if (g) g.classList.add('hidden'); var gp = $('gatePass'); if (gp) gp.value = ''; } catch (e) {}
         currentUser.authUid = r.uid; try { localStorage.setItem('bkm_active_session_user', JSON.stringify(currentUser)); } catch (e) {}
@@ -32217,8 +32219,8 @@ return req("index"); })();
     }).then(function() { try { if (app) app.delete(); } catch (e) {} });
   }
   /* Uygulamanın giriş zinciri sessizce reddederse: şifre Firebase'de doğrulanmış olduğundan oturumu burada açarız (kurum denetimiyle) */
-  function manual(ent, tc) {
-    var kod = ($('loginKurum') ? $('loginKurum').value : '') || '', n = function(x) { return String(x || '').replace(/İ/g, 'I').replace(/ı/g, 'i').replace(/[çÇ]/g, 'C').replace(/[ğĞ]/g, 'G').replace(/[öÖ]/g, 'O').replace(/[şŞ]/g, 'S').replace(/[üÜ]/g, 'U').toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+  function manual(ent, tc, kod0) {
+    var kod = ($('loginKurum') ? $('loginKurum').value : '') || kod0 || '', n = function(x) { return String(x || '').replace(/İ/g, 'I').replace(/ı/g, 'i').replace(/[çÇ]/g, 'C').replace(/[ğĞ]/g, 'G').replace(/[öÖ]/g, 'O').replace(/[şŞ]/g, 'S').replace(/[üÜ]/g, 'U').toUpperCase().replace(/[^A-Z0-9]/g, ''); };
     var list = Array.isArray(window.KURUMLAR) ? window.KURUMLAR : [];
     var k = list.filter(function(x) { return x && n(x.kod) === n(kod); })[0];
     if (k && k.durum === 'pasif') { errShow('Bu kurum şu an pasif durumda.'); return; }
