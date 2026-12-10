@@ -31946,12 +31946,13 @@ return req("index"); })();
 })();
 </script>
 <script>
-/* v490: ÖĞRENCİ GİRİŞ HESAPLARI (Firebase Authentication hazırlığı) — yalnızca ana admin.
+/* v491: ÖĞRENCİ GİRİŞ HESAPLARI (Firebase Authentication hazırlığı) — yalnızca ana admin.
    Aktif öğrenciler için  {TC}@ogr.bkmakademi.com  hesabı açar (ilk şifre: TC'nin son 6 hanesi) ve rolünü uyeler/{uid} altına yazar.
    Bu adım MEVCUT girişi, kuralları ve bursluluk modülünü DEĞİŞTİRMEZ; sonraki rol bazlı giriş için altyapıdır. */
 (function() {
   var DOM = 'ogr.bkmakademi.com';
-  var S = { open: false, busy: false, stop: false, log: [], stat: null, list: [] };
+  var S = { open: false, busy: false, stop: false, log: [], stat: null, list: [], bad: 0, badList: [], have: null, auto: false, autoPause: 0 };
+  var AUTO_FROM = Date.UTC(2026, 11, 10, 7, 0, 0);   /* bu tarihten sonra açılan kayıtlar için otomatik hesap */
   function E(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function $(id) { return document.getElementById(id); }
   function up(s) { return String(s == null ? '' : s).toLocaleUpperCase('tr').trim(); }
@@ -31960,14 +31961,20 @@ return req("index"); })();
   function cloud() { try { return typeof fbDb !== 'undefined' && fbDb && isCloudReady; } catch (e) { return false; } }
   function sleep(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
   function build() {
-    var ky = window.ky || { ogr: {}, kyt: {} }, seen = {}, out = [], bad = 0;
+    var ky = window.ky || { ogr: {}, kyt: {} }, seen = {}, out = [], bad = [], cnt = {};
+    Object.keys(ky.kyt || {}).forEach(function(id) { var k = ky.kyt[id]; if (!k || k.durum === 'pasif') return; var o = ky.ogr[k.ogrId]; if (!o) return; var t = String(o.tc || '').trim(); if (t) cnt[t] = (cnt[t] || 0) + 1; });
     Object.keys(ky.kyt || {}).forEach(function(id) {
       var k = ky.kyt[id]; if (!k || k.durum === 'pasif') return; var o = ky.ogr[k.ogrId]; if (!o) return;
-      var tc = String(o.tc || '').trim(); if (!tcOk(tc)) { bad++; return; } if (seen[tc]) return; seen[tc] = 1;
-      out.push({ tc: tc, ad: up((o.ad || '') + ' ' + (o.soyad || '')), sube: k.sube || '', seviye: String(k.seviye || ''), sinif: up(k.sinif) });
+      var tc = String(o.tc || '').trim(), row = { tc: tc, ad: up((o.ad || '') + ' ' + (o.soyad || '')), sube: k.sube || '', seviye: String(k.seviye || ''), sinif: up(k.sinif), created: k.created || 0 };
+      var why = !tc ? 'T.C. kimlik no boş' : !/^\d+$/.test(tc) ? 'T.C.’de rakam dışı karakter var' : tc.length !== 11 ? 'T.C. ' + tc.length + ' haneli (11 olmalı)' : !tcOk(tc) ? 'T.C. doğrulama kuralına uymuyor (yanlış yazılmış)' : cnt[tc] > 1 && seen[tc] ? 'Aynı T.C. başka bir öğrencide de var' : '';
+      if (why) { bad.push({ ad: row.ad, sube: row.sube, seviye: row.seviye, sinif: row.sinif, tc: tc, why: why }); return; }
+      if (seen[tc]) return; seen[tc] = 1; out.push(row);
     });
-    S.list = out; S.bad = bad;
+    bad.sort(function(a, b) { return a.ad.localeCompare(b.ad, 'tr'); });
+    S.list = out; S.badList = bad; S.bad = bad.length;
   }
+  function loadHave() { return fbDb.ref('uyeTc').once('value').then(function(sn) { S.have = sn.val() || {}; return S.have; }); }
+  function missing() { var h = S.have || {}; return S.list.filter(function(r) { return !h[r.tc]; }); }
   function log(t, c) { S.log.push({ t: t, c: c || '' }); if (S.log.length > 400) S.log.shift(); renderLog(); }
   function ensure() {
     if ($('oaOv')) return;
@@ -31979,28 +31986,32 @@ return req("index"); })();
   function render() {
     var b = $('oaBody'); if (!b) return; var st = S.stat || {};
     b.innerHTML = '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6;margin-bottom:10px"><b>Ne yapar?</b> Aktif öğrencilerin her biri için Firebase’de <b>TC@' + DOM + '</b> adlı bir giriş hesabı açar. İlk şifre <b>T.C.’nin son 6 hanesi</b>dir. Hesabın rolü (öğrenci, şube, sınıf) ayrıca kaydedilir.<br><b>Ne yapmaz?</b> Şu anki girişi, güvenlik kurallarını ve bursluluk başvurusunu değiştirmez. Öğrenciler bugünkü gibi girmeye devam eder. Birden çok kez çalıştırılabilir; var olanlar atlanır.</div>' +
-      '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:10px"><b>Hazır öğrenci: ' + S.list.length + '</b> (geçerli T.C. kimlik no)' + (S.bad ? ' · <span style="color:#b91c1c">T.C. geçersiz/eksik: ' + S.bad + ' (Kurs Kayıt’ta düzeltin)</span>' : '') +
-      (S.stat ? '<div style="margin-top:6px">Yeni açılan: <b style="color:#059669">' + (st.yeni || 0) + '</b> · Zaten var: <b>' + (st.var || 0) + '</b> · Sorunlu: <b style="color:#c2410c">' + (st.hata || 0) + '</b> · İşlenen: ' + (st.i || 0) + '/' + S.list.length + '</div>' : '') +
+      '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:10px"><b>Hazır öğrenci: ' + S.list.length + '</b> (geçerli T.C. kimlik no)' + (S.bad ? ' · <span style="color:#b91c1c">T.C. geçersiz/eksik: ' + S.bad + '</span>' : '') + (S.have ? '<div style="margin-top:4px">Hesabı <b style="color:#059669">olan: ' + (S.list.length - missing().length) + '</b> · Hesabı <b style="color:#c2410c">eksik: ' + missing().length + '</b> <span style="color:#64748b">(veritabanı kaydına göre)</span></div>' : '') +
+      (S.stat ? '<div style="margin-top:6px">Yeni açılan: <b style="color:#059669">' + (st.yeni || 0) + '</b> · Zaten var: <b>' + (st.var || 0) + '</b> · Sorunlu: <b style="color:#c2410c">' + (st.hata || 0) + '</b> · İşlenen: ' + (st.i || 0) + '</div>' : '') +
       '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' + (S.busy ? '<button onclick="oaStop()" style="padding:9px 14px;border:0;border-radius:8px;background:#dc2626;color:#fff;font-weight:800;cursor:pointer">⏹ Durdur</button>' : '<button onclick="oaRun()" style="padding:9px 14px;border:0;border-radius:8px;background:#059669;color:#fff;font-weight:800;cursor:pointer"' + (S.list.length ? '' : ' disabled') + '>▶ Eksik hesapları oluştur</button>') + '</div></div>' +
+      (S.badList.length ? '<div style="background:#fff;border:1px solid #fecaca;border-radius:10px;padding:12px;margin-bottom:10px"><b style="color:#b91c1c">T.C. bilgisi eksik / hatalı öğrenciler (' + S.badList.length + ')</b> <span style="font-size:12px;color:#64748b">— Kurs Kayıt’ta düzeltince hesapları açılır</span><div style="overflow:auto;max-height:260px;margin-top:6px"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="background:#fee2e2;text-align:left"><th style="padding:5px 8px">Ad Soyad</th><th style="padding:5px 8px">Şube</th><th style="padding:5px 8px">Sınıf</th><th style="padding:5px 8px">Girilen T.C.</th><th style="padding:5px 8px">Sorun</th></tr></thead><tbody>' + S.badList.map(function(r) { return '<tr style="border-top:1px solid #fee2e2"><td style="padding:4px 8px"><b>' + E(r.ad) + '</b></td><td style="padding:4px 8px">' + E(String(r.sube).replace(/\s*ŞUBESİ/i, '')) + '</td><td style="padding:4px 8px">' + E(r.seviye + '-' + r.sinif) + '</td><td style="padding:4px 8px">' + E(r.tc || '—') + '</td><td style="padding:4px 8px;color:#b91c1c">' + E(r.why) + '</td></tr>'; }).join('') + '</tbody></table></div></div>' : '') +
       '<div id="oaLog" style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px;height:260px;overflow:auto;font:12px/1.5 monospace"></div>';
     renderLog();
   }
   window.oaStop = function() { S.stop = true; };
   window.oaRun = async function() {
     if (!isAdm() || S.busy) return; if (!cloud()) { alert('Bulut bağlantısı yok.'); return; }
-    if (!confirm(S.list.length + ' öğrenci için giriş hesabı kontrol edilecek, eksikler oluşturulacak. Devam edilsin mi?')) return;
+    if (!confirm('Hesabı olmayan öğrenciler için giriş hesabı oluşturulacak. Devam edilsin mi?')) return;
+    if (S.autoBusy) { alert('Otomatik hesap açma şu an çalışıyor; birkaç saniye sonra tekrar deneyin.'); return; }
     S.busy = true; S.stop = false; S.stat = { yeni: 0, var: 0, hata: 0, i: 0 }; S.log = []; render();
+    try { await loadHave(); } catch (e0) { log('Mevcut hesap kayıtları okunamadı: ' + e0.message, '#b91c1c'); S.busy = false; render(); return; }
+    var todo = missing(); S.stat['var'] = S.list.length - todo.length; log(S.stat['var'] + ' öğrencinin hesabı kayıtlı, atlandı. Açılacak: ' + todo.length, '#0f172a'); render();
     var app = null, auth = null;
     try { app = firebase.initializeApp(firebaseConfig, 'bkmSec' + Date.now()); auth = app.auth(); } catch (e) { log('Yardımcı bağlantı kurulamadı: ' + e.message, '#b91c1c'); S.busy = false; render(); return; }
-    for (var i = 0; i < S.list.length; i++) {
+    for (var i = 0; i < todo.length; i++) {
       if (S.stop) { log('Durduruldu.', '#b45309'); break; }
-      var r = S.list[i], em = r.tc + '@' + DOM, pw = r.tc.slice(-6), uid = '';
+      var r = todo[i], em = r.tc + '@' + DOM, pw = r.tc.slice(-6), uid = '';
       try {
-        var c = await auth.createUserWithEmailAndPassword(em, pw); uid = c.user.uid; S.stat.yeni++; log('✔ ' + r.ad + ' — hesap açıldı', '#059669');
+        var c = await auth.createUserWithEmailAndPassword(em, pw); uid = c.user.uid; S.stat.yeni++; log('✔ ' + r.ad + ' — hesap açıldı', '#059669'); S.have[r.tc] = uid;
       } catch (e) {
         var code = (e && e.code) || '';
         if (/email-already-in-use/.test(code)) {
-          try { var c2 = await auth.signInWithEmailAndPassword(em, pw); uid = c2.user.uid; S.stat['var']++; log('• ' + r.ad + ' — zaten var', '#64748b'); }
+          try { var c2 = await auth.signInWithEmailAndPassword(em, pw); uid = c2.user.uid; S.stat['var']++; S.have[r.tc] = uid; log('• ' + r.ad + ' — zaten var', '#64748b'); }
           catch (e2) { S.stat['var']++; log('• ' + r.ad + ' — var (şifresi değiştirilmiş; rol kaydı elle kontrol)', '#b45309'); }
         } else if (/too-many|quota/.test(code)) { S.stat.hata++; log('⚠ Firebase hız sınırı: biraz bekleyip tekrar çalıştırın.', '#b91c1c'); break; }
         else if (/operation-not-allowed/.test(code)) { log('⚠ Firebase Authentication’da “E-posta/Şifre” girişi kapalı.', '#b91c1c'); S.stat.hata++; break; }
@@ -32008,12 +32019,36 @@ return req("index"); })();
       }
       if (uid) { try { await fbDb.ref('uyeler/' + uid).set({ rol: 'ogrenci', tc: r.tc, ad: r.ad, sube: r.sube, seviye: r.seviye, sinif: r.sinif, t: Date.now() }); await fbDb.ref('uyeTc/' + r.tc).set(uid); } catch (e3) { log('⚠ ' + r.ad + ' rol kaydı yazılamadı: ' + e3.message, '#b91c1c'); S.stat.hata++; } }
       try { await auth.signOut(); } catch (e4) {}
-      S.stat.i = i + 1; if (i % 5 === 0) render(); await sleep(250);
+      S.stat.i = i + 1; if (i % 5 === 0) render(); await sleep(1200);
     }
     try { await app.delete(); } catch (e5) {}
     S.busy = false; log('Bitti.', '#0f172a'); render();
   };
-  window.oaOpen = function() { if (!isAdm()) { alert('Bu bölüm yalnızca ana admin içindir.'); return; } ensure(); try { if (window.kyStart) kyStart(); } catch (e) {} build(); S.open = true; $('oaOv').style.display = 'block'; document.body.style.overflow = 'hidden'; render(); if (!S.list.length) setTimeout(function() { build(); render(); }, 2500); };
+  window.oaOpen = function() { if (!isAdm()) { alert('Bu bölüm yalnızca ana admin içindir.'); return; } ensure(); try { if (window.kyStart) kyStart(); } catch (e) {} build(); S.open = true; $('oaOv').style.display = 'block'; document.body.style.overflow = 'hidden'; render(); if (cloud()) loadHave().then(function() { render(); }, function() {}); if (!S.list.length) setTimeout(function() { build(); render(); }, 2500); };
+  /* ---- Yeni kayıtlarda otomatik hesap ---- */
+  async function autoTick() {
+    if (S.busy || S.autoBusy || !cloud() || Date.now() < S.autoPause) return;
+    var u = null; try { u = currentUser; } catch (e) {} if (!u || u.role !== 'admin') return;
+    if (!window.ky || !ky.started) return;
+    build(); var neu;
+    try { if (!S.have) await loadHave(); } catch (e) { return; }
+    neu = missing().filter(function(r) { return r.created && r.created >= AUTO_FROM; }); if (!neu.length) return;
+    S.autoBusy = true; var app = null;
+    try {
+      app = firebase.initializeApp(firebaseConfig, 'bkmAuto' + Date.now()); var auth = app.auth();
+      for (var i = 0; i < Math.min(neu.length, 10); i++) {
+        var r = neu[i], em = r.tc + '@' + DOM, pw = r.tc.slice(-6), uid = '';
+        try { var c = await auth.createUserWithEmailAndPassword(em, pw); uid = c.user.uid; }
+        catch (e) { var code = (e && e.code) || ''; if (/email-already-in-use/.test(code)) { try { var c2 = await auth.signInWithEmailAndPassword(em, pw); uid = c2.user.uid; } catch (e2) {} } else if (/too-many|quota|operation-not-allowed/.test(code)) { S.autoPause = Date.now() + 3600000; break; } else { S.autoPause = Date.now() + 600000; break; } }
+        if (uid) { try { await fbDb.ref('uyeler/' + uid).set({ rol: 'ogrenci', tc: r.tc, ad: r.ad, sube: r.sube, seviye: r.seviye, sinif: r.sinif, t: Date.now(), oto: 1 }); await fbDb.ref('uyeTc/' + r.tc).set(uid); S.have[r.tc] = uid; if (S.open) { log('✔ (otomatik) ' + r.ad + ' — hesap açıldı', '#059669'); render(); } } catch (e3) { S.autoPause = Date.now() + 600000; break; } }
+        try { await auth.signOut(); } catch (e4) {} await sleep(3000);
+      }
+    } catch (e) { S.autoPause = Date.now() + 600000; }
+    try { if (app) await app.delete(); } catch (e5) {}
+    S.autoBusy = false;
+  }
+  setInterval(autoTick, 45000); setTimeout(autoTick, 15000);
+  try { if (typeof window.kySave === 'function') { var _ks = window.kySave; window.kySave = function() { var r = _ks.apply(this, arguments); setTimeout(autoTick, 4000); return r; }; } } catch (e) {}
   window.oaClose = function() { if (S.busy) { alert('İşlem sürüyor; önce Durdur’a basın.'); return; } S.open = false; $('oaOv').style.display = 'none'; document.body.style.overflow = ''; };
   function addMenu() {
     var m = (window.HUB_MENUS || []).filter(function(x) { return x.id === 'kayit'; })[0];
