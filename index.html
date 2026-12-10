@@ -32197,15 +32197,12 @@ return req("index"); })();
   }
   function authLogin(tc, pw, ent, prev, ctx, args) {
     var kod0 = visibleKod(); if (!kod0) try { var kk = document.querySelectorAll('[id=loginKurum]'); for (var q = 0; q < kk.length; q++) if (kk[q].value) kod0 = kk[q].value; } catch (e) {}
-    busy = true; errShow('Kontrol ediliyor… (1/3 şifre)');
-    var app = null, cred = null;
+    busy = true; var app = null, cred = null;
     try { app = firebase.initializeApp(firebaseConfig, 'bkmLg' + Date.now()); } catch (e) { busy = false; errShow('Bağlantı kurulamadı, tekrar deneyin.'); return; }
     var auth = app.auth();
     tmo(auth.signInWithEmailAndPassword(tc + '@' + DOM, pw), 20000, 'şifre doğrulama').then(function(c) {
-      cred = c; var uid = c.user.uid; errShow('Kontrol ediliyor… (2/3 hesap bilgisi)');
-      return tmo(fbDb.ref('uyeler/' + uid).once('value'), 6000, 'hesap bilgisi').then(function(sn) { return { uid: uid, rec: sn.val() || {} }; }).catch(function() { return { uid: uid, rec: {} }; });
+      cred = c; var uid = c.user.uid; return tmo(fbDb.ref('uyeler/' + uid).once('value'), 6000, 'hesap bilgisi').then(function(sn) { return { uid: uid, rec: sn.val() || {} }; }).catch(function() { return { uid: uid, rec: {} }; });
     }).then(function(r) {
-      errShow('Kontrol ediliyor… (3/3 giriş)');
       ent.password = pw;                       /* yalnızca bu çağrı süresince bellekte */
       var wa = window.usersData, added = false;   /* giriş kodu window.usersData'yı okur; farklı bir dizi ise girdiyi geçici ekle */
       if (Array.isArray(wa) && wa !== usersData && wa.indexOf(ent) < 0 && !wa.some(function(x) { return x && x.username === ent.username; })) { wa.push(ent); added = true; }
