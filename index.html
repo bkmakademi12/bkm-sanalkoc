@@ -23923,7 +23923,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
   function secUser() {
     var u = S.user, can = isAdmin() || grp() === 'mudur';
     if (!u) return '<div class="ok-c"><h3>🔑 Kullanıcı Bilgisi</h3><div class="ok-m">Bu öğrenciye bağlı portal hesabı bulunamadı.</div></div>';
-    return '<div class="ok-c"><h3>🔑 Kullanıcı Bilgisi</h3>' + (can ? '<div class="ok-kv" style="grid-template-columns:110px 1fr"><b>Kullanıcı adı</b><input class="ok-in" id="okUn" value="' + E(u.username) + '"><b>Şifre</b><input class="ok-in" id="okPw" value="' + E(u.password || '') + '"></div><div style="margin-top:8px"><button class="ok-b" onclick="okUserSave()">Kaydet</button> <span id="okUm" class="ok-m"></span></div><div class="ok-m">Kullanıcı adı değişince öğrencinin tüm kayıtları (masa çalışması, soru çözüm, rehberlik, finans, ödev, fotoğraf vb.) yeni kullanıcı adına otomatik taşınır; öğrenci kartı ise T.C. kayıtlı öğrenci kaydına bağlı kalır.</div>' : '<div class="ok-kv"><b>Kullanıcı adı</b><span>' + E(u.username) + '</span></div>') + '</div>';
+    return '<div class="ok-c"><h3>🔑 Kullanıcı Bilgisi</h3>' + (can && u.authOnly ? '<div class="ok-kv" style="grid-template-columns:110px 1fr"><b>Kullanıcı adı</b><span>' + E(u.username) + ' (T.C.)</span><b>Şifre</b><span class="ok-m" style="margin:0">Güvenle saklanır, görüntülenemez</span></div><div style="margin-top:8px"><button class="ok-b" onclick="okPwReset()">🔄 Şifreyi T.C.’nin son 6 hanesine sıfırla</button> <span id="okUm" class="ok-m"></span></div><div class="ok-m">Sıfırlanınca öğrenci ilk girişte yeni şifre belirlemek zorunda kalır. Veli de aynı hesabı kullanır.</div>' : can ? '<div class="ok-kv" style="grid-template-columns:110px 1fr"><b>Kullanıcı adı</b><input class="ok-in" id="okUn" value="' + E(u.username) + '"><b>Şifre</b><input class="ok-in" id="okPw" value="' + E(u.password || '') + '"></div><div style="margin-top:8px"><button class="ok-b" onclick="okUserSave()">Kaydet</button> <span id="okUm" class="ok-m"></span></div><div class="ok-m">Kullanıcı adı değişince öğrencinin tüm kayıtları (masa çalışması, soru çözüm, rehberlik, finans, ödev, fotoğraf vb.) yeni kullanıcı adına otomatik taşınır; öğrenci kartı ise T.C. kayıtlı öğrenci kaydına bağlı kalır.</div>' : '<div class="ok-kv"><b>Kullanıcı adı</b><span>' + E(u.username) + '</span></div>') + '</div>';
   }
   // ---- kullanıcı adı değişince bu öğrenciye ait tüm kayıtları yeni ada taşı ----
   var MIG_NODES = ['deskLog', 'qsItems', 'rgRecords', 'acc_contracts', 'odOdev', 'odDurum', 'odUyari', 'odOptik', 'odSoru', 'studentPhotos', 'parentPins', 'passwordOverrides', 'examPlans', 'schReqs', 'pokes', 'fcmTokens', 'ogrGorus'];
@@ -23964,8 +23964,20 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
     });
     Promise.all(jobs).then(function() { done(total, errs); });
   }
+  window.okPwReset = function() {
+    var u = S.user, m = document.getElementById('okUm'); if (!u || !u.authOnly) return;
+    var tc = String((S.ogr && S.ogr.tc) || u.username || '').replace(/\D/g, '');
+    if (tc.length !== 11) { m.style.color = '#dc2626'; m.textContent = 'T.C. kimlik numarası geçersiz.'; return; }
+    if (!confirm((S.ogr ? (S.ogr.ad + ' ' + S.ogr.soyad) : u.name) + ' için şifre T.C.’nin son 6 hanesine (' + tc.slice(-6) + ') sıfırlanacak. Devam edilsin mi?')) return;
+    var sp = (currentUser && currentUser.password) || ''; if (!sp) sp = prompt('Yönetici şifrenizi girin:') || ''; if (!sp) return;
+    m.style.color = '#64748b'; m.textContent = 'Sıfırlanıyor…';
+    fetch('https://europe-west1-bkm-sanal-koc.cloudfunctions.net/ogrSifreSifirla', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tc: tc, staffUser: currentUser.username, staffPass: sp }) })
+      .then(function(r) { return r.json().catch(function() { return { ok: false, hata: 'sunucu' }; }); })
+      .then(function(j) { if (j && j.ok) { m.style.color = '#16a34a'; m.textContent = 'Şifre ' + tc.slice(-6) + ' olarak sıfırlandı. İlk girişte değiştirmesi istenecek.'; } else { m.style.color = '#dc2626'; m.textContent = j && j.hata === 'yetki' ? 'Yetkiniz yok (yalnızca müdür/yönetici).' : j && j.hata === 'sube' ? 'Bu öğrenci başka şubede.' : j && j.hata === 'hesap-yok' ? 'Bu öğrencinin giriş hesabı yok.' : 'Sıfırlanamadı (sunucu).'; } })
+      .catch(function() { m.style.color = '#dc2626'; m.textContent = 'Sunucuya ulaşılamadı. Fonksiyon yüklü mü?'; });
+  };
   window.okUserSave = function() {
-    var u = S.user; if (!u) return; var nu = document.getElementById('okUn').value.trim(), pw = document.getElementById('okPw').value.trim(), m = document.getElementById('okUm');
+    var u = S.user; if (!u) return; if (u.authOnly) return; var nu = document.getElementById('okUn').value.trim(), pw = document.getElementById('okPw').value.trim(), m = document.getElementById('okUm');
     if (!nu || !pw) { m.textContent = 'Kullanıcı adı ve şifre boş olamaz.'; return; }
     if (nu.toLowerCase() !== String(u.username).toLowerCase() && usersData.some(function(x) { return x && x !== u && String(x.username).toLowerCase() === nu.toLowerCase(); })) { m.textContent = '"' + nu + '" kullanıcı adı başka bir hesapta var.'; return; }
     var changed = nu !== u.username;
