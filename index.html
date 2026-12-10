@@ -32187,21 +32187,23 @@ return req("index"); })();
 
   /* ---- giriş ---- */
   var busy = false;
+  function tmo(pr, ms, what) { return new Promise(function(res, rej) { var t = setTimeout(function() { rej({ code: 'zaman-asimi', message: what }); }, ms); pr.then(function(v) { clearTimeout(t); res(v); }, function(e) { clearTimeout(t); rej(e); }); }); }
   function authLogin(tc, pw, ent, prev, ctx, args) {
-    busy = true; errShow('Kontrol ediliyor…');
+    busy = true; errShow('Kontrol ediliyor… (1/3 şifre)');
     var app = null, cred = null;
     try { app = firebase.initializeApp(firebaseConfig, 'bkmLg' + Date.now()); } catch (e) { busy = false; errShow('Bağlantı kurulamadı, tekrar deneyin.'); return; }
     var auth = app.auth();
-    auth.signInWithEmailAndPassword(tc + '@' + DOM, pw).then(function(c) {
-      cred = c; var uid = c.user.uid;
-      return fbDb.ref('uyeler/' + uid).once('value').then(function(sn) { return { uid: uid, rec: sn.val() || {} }; }).catch(function() { return { uid: uid, rec: {} }; });
+    tmo(auth.signInWithEmailAndPassword(tc + '@' + DOM, pw), 20000, 'şifre doğrulama').then(function(c) {
+      cred = c; var uid = c.user.uid; errShow('Kontrol ediliyor… (2/3 hesap bilgisi)');
+      return tmo(fbDb.ref('uyeler/' + uid).once('value'), 6000, 'hesap bilgisi').then(function(sn) { return { uid: uid, rec: sn.val() || {} }; }).catch(function() { return { uid: uid, rec: {} }; });
     }).then(function(r) {
+      errShow('Kontrol ediliyor… (3/3 giriş)');
       ent.password = pw;                       /* yalnızca bu çağrı süresince bellekte */
       var wa = window.usersData, added = false;   /* giriş kodu window.usersData'yı okur; farklı bir dizi ise girdiyi geçici ekle */
       if (Array.isArray(wa) && wa !== usersData && wa.indexOf(ent) < 0 && !wa.some(function(x) { return x && x.username === ent.username; })) { wa.push(ent); added = true; }
       wa && Array.isArray(wa) && wa.forEach(function(x) { if (x && x !== ent && x.authOnly && x.username === ent.username) x.password = pw; });
       var le = $('loginError'); if (le) le.classList.add('hidden');
-      try { prev.apply(ctx, args); } finally { ent.password = ''; if (added) { var ix = wa.indexOf(ent); if (ix > -1) wa.splice(ix, 1); } wa && Array.isArray(wa) && wa.forEach(function(x) { if (x && x.authOnly && x.username === ent.username) x.password = ''; }); }
+      try { prev.apply(ctx, args); } catch (pe) { console.error('v497 giriş hatası', pe); errShow('Giriş hatası: ' + (pe && pe.message ? pe.message : pe)); } finally { ent.password = ''; if (added) { var ix = wa.indexOf(ent); if (ix > -1) wa.splice(ix, 1); } wa && Array.isArray(wa) && wa.forEach(function(x) { if (x && x.authOnly && x.username === ent.username) x.password = ''; }); }
       busy = false;
       if (currentUser && String(currentUser.username) === tc) {
         errHide(); try { var g = $('welcomeGate'); if (g) g.classList.add('hidden'); var gp = $('gatePass'); if (gp) gp.value = ''; } catch (e) {}
@@ -32210,7 +32212,7 @@ return req("index"); })();
       } else { var le2 = $('loginError'); if (!le2 || le2.classList.contains('hidden') || /Kontrol ediliyor/.test(le2.innerText)) errShow('Şifre doğru, ancak giriş tamamlanamadı (kurum kodunu kontrol edin).'); }
     }).catch(function(e) {
       busy = false; var c = (e && e.code) || '';
-      errShow(/user-not-found|wrong-password|invalid-credential|invalid-login/.test(c) ? 'Kullanıcı adı (T.C.) veya şifre hatalı!' : /too-many/.test(c) ? 'Çok fazla deneme yapıldı, birkaç dakika sonra tekrar deneyin.' : /network/.test(c) ? 'İnternet bağlantısı yok.' : 'Giriş yapılamadı: ' + (c || (e && e.message) || ''));
+      errShow(/zaman-asimi/.test(c) ? 'Zaman aşımı (' + ((e && e.message) || '') + '). İnternetinizi kontrol edip tekrar deneyin.' : /user-not-found|wrong-password|invalid-credential|invalid-login/.test(c) ? 'Kullanıcı adı (T.C.) veya şifre hatalı!' : /too-many/.test(c) ? 'Çok fazla deneme yapıldı, birkaç dakika sonra tekrar deneyin.' : /network/.test(c) ? 'İnternet bağlantısı yok.' : 'Giriş yapılamadı: ' + (c || (e && e.message) || ''));
     }).then(function() { try { if (app) app.delete(); } catch (e) {} });
   }
   function wrapLogin() {
