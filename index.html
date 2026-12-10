@@ -15965,8 +15965,8 @@
       try {
         var ac = w.acc, un0 = String(ac.un).trim(), pw0 = String(ac.pw).trim(), ux = null, cl = (String(k.seviye).match(/\d+/) || [''])[0] + '-' + String(k.sinif).trim().toUpperCase(), nm0 = (o.ad + ' ' + o.soyad).trim();
         if (ac.existing && ac.own && un0 !== ac.own && accUser(ac.own)) { if (window.bkmRenameStu && confirm('Kullanıcı adı "' + ac.own + '" → "' + un0 + '" olarak değişsin mi?\nÖğrencinin tüm kayıtları yeni kullanıcı adına taşınır; öğrenci yeni adla giriş yapmalı.')) { window.bkmRenameStu(ac.own, un0, oid); } else { un0 = ac.own; } }
-        ux = accUser(un0);
-        if (ux) { ux.password = pw0; if (!ux.name) ux.name = nm0; } else { usersData.push({ username: un0, password: pw0, role: 'student', name: nm0, branch: k.sube, class: /^\d-[A-G]$/.test(cl) ? cl : '' }); }
+        ux = accUser(un0); var tcAuth = /^\d{11}$/.test(un0) && un0 === String(o.tc || '').replace(/\D/g, ''); if (tcAuth) pw0 = un0.slice(-6);
+        if (ux) { if (tcAuth) { ux.authOnly = 1; ux.password = ''; } else ux.password = pw0; if (!ux.name) ux.name = nm0; } else { usersData.push({ username: un0, password: tcAuth ? '' : pw0, authOnly: tcAuth ? 1 : undefined, role: 'student', name: nm0, branch: k.sube, class: /^\d-[A-G]$/.test(cl) ? cl : '' }); }
         o.portal = un0; ky.ogr[oid].portal = un0; put(ROOT + '/ogr/' + oid + '/portal', un0);
         try { var tcS = String(o.tc || '').replace(/\D/g, ''); if (tcS.length === 11 && window.fbDb) { fbDb.ref('uyeTc/' + tcS).once('value').then(function(sn) { var u = sn.val(); if (u) return fbDb.ref('uyeler/' + u + '/sd').set(o.sifreDegis ? 1 : 0); }).catch(function() {}); } } catch (e6) {} try { saveData(); } catch (e4) {}
         if (w.mode !== 'edit' && window.bkmKayitMsg) bkmKayitMsg(o, un0, pw0, k.sube, oid);
@@ -32168,6 +32168,114 @@ return req("index"); })();
   }
   try { var _cmT = canModule; canModule = function(m) { if (m === 'ogrTemizle') return isAdm(); return _cmT.apply(this, arguments); }; } catch (e) {}
   addMenu(); try { if (typeof hubRender === 'function') hubRender(); } catch (e) {}
+})();
+</script>
+<script>
+/* v495: ÖĞRENCİ T.C. GİRİŞİ (Firebase Authentication ile şifre doğrulama).
+   Öğrenci kullanıcı adı = T.C.; şifre Firebase hesabında tutulur (usersData'da şifre YOK).
+   Veli de aynı girişi kullanır. Aynı hesap birden çok cihazda açılabilir. Eski girişler (personel vb.) ve bursluluk etkilenmez. */
+(function() {
+  var DOM = 'ogr.bkmakademi.com', PEND = 'bkm_sd_pending';
+  function $(id) { return document.getElementById(id); }
+  function up(s) { return String(s == null ? '' : s).toLocaleUpperCase('tr').trim(); }
+  function cloud() { try { return typeof fbDb !== 'undefined' && fbDb && isCloudReady; } catch (e) { return false; } }
+  function isAdm() { try { return !!currentUser && String(currentUser.username || '').toLowerCase() === 'admin'; } catch (e) { return false; } }
+  function tcOk(t) { try { return window.kyTcOk ? window.kyTcOk(String(t || '')) : /^\d{11}$/.test(String(t || '')); } catch (e) { return false; } }
+  function errShow(msg) { ['loginError', 'gateError'].forEach(function(id) { var el = $(id); if (el) { el.innerText = msg; el.classList.remove('hidden'); } }); }
+  function errHide() { ['loginError', 'gateError'].forEach(function(id) { var el = $(id); if (el) el.classList.add('hidden'); }); }
+  function entry(un) { return (Array.isArray(usersData) ? usersData : []).filter(function(u) { return u && u.role === 'student' && u.authOnly && String(u.username) === un; })[0]; }
+
+  /* ---- giriş ---- */
+  var busy = false;
+  function authLogin(tc, pw, ent, prev, ctx, args) {
+    busy = true; errShow('Kontrol ediliyor…');
+    var app = null, cred = null;
+    try { app = firebase.initializeApp(firebaseConfig, 'bkmLg' + Date.now()); } catch (e) { busy = false; errShow('Bağlantı kurulamadı, tekrar deneyin.'); return; }
+    var auth = app.auth();
+    auth.signInWithEmailAndPassword(tc + '@' + DOM, pw).then(function(c) {
+      cred = c; var uid = c.user.uid;
+      return fbDb.ref('uyeler/' + uid).once('value').then(function(sn) { return { uid: uid, rec: sn.val() || {} }; }).catch(function() { return { uid: uid, rec: {} }; });
+    }).then(function(r) {
+      ent.password = pw;                       /* yalnızca bu çağrı süresince bellekte */
+      try { prev.apply(ctx, args); } finally { ent.password = ''; }
+      busy = false;
+      if (currentUser && String(currentUser.username) === tc) {
+        errHide(); try { var g = $('welcomeGate'); if (g) g.classList.add('hidden'); var gp = $('gatePass'); if (gp) gp.value = ''; } catch (e) {}
+        currentUser.authUid = r.uid; try { localStorage.setItem('bkm_active_session_user', JSON.stringify(currentUser)); } catch (e) {}
+        if (r.rec.sd) { try { localStorage.setItem(PEND, tc); } catch (e) {} setTimeout(function() { forceDlg(tc, pw); }, 400); }
+      } else errShow('Giriş tamamlanamadı, tekrar deneyin.');
+    }).catch(function(e) {
+      busy = false; var c = (e && e.code) || '';
+      errShow(/user-not-found|wrong-password|invalid-credential|invalid-login/.test(c) ? 'Kullanıcı adı (T.C.) veya şifre hatalı!' : /too-many/.test(c) ? 'Çok fazla deneme yapıldı, birkaç dakika sonra tekrar deneyin.' : /network/.test(c) ? 'İnternet bağlantısı yok.' : 'Giriş yapılamadı: ' + (c || (e && e.message) || ''));
+    }).then(function() { try { if (app) app.delete(); } catch (e) {} });
+  }
+  function wrapLogin() {
+    var prev = handleLogin;
+    handleLogin = function(e) {
+      try { if (e && e.preventDefault) e.preventDefault(); } catch (x) {}
+      var u = $('loginUsername'), p = $('loginPassword'), tc = u ? String(u.value).trim() : '', pw = p ? String(p.value).trim() : '';
+      var ent = /^\d{11}$/.test(tc) ? entry(tc) : null;
+      if (!ent || !pw) return prev.apply(this, arguments);
+      if (busy) return;
+      return authLogin(tc, pw, ent, prev, this, arguments);
+    };
+    try {
+      var pg = gateLogin;
+      gateLogin = function(e) {
+        var u = $('gateUser'), p = $('gatePass'), tc = u ? String(u.value).trim() : '';
+        if (/^\d{11}$/.test(tc) && entry(tc) && p && p.value.trim()) { if (e) try { e.preventDefault(); } catch (x) {} $('loginUsername').value = tc; $('loginPassword').value = p.value.trim(); handleLogin(); return; }
+        return pg.apply(this, arguments);
+      };
+    } catch (e) {}
+  }
+
+  /* ---- ilk girişte zorunlu şifre değişimi ---- */
+  function forceDlg(tc, oldPw) {
+    if ($('sdOv')) return;
+    var d = document.createElement('div'); d.id = 'sdOv'; d.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.92);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit';
+    d.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:380px;width:100%;padding:18px"><h3 style="margin:0 0 6px;font-size:18px">🔑 Yeni şifre belirleyin</h3><div style="font-size:13px;color:#475569;margin-bottom:10px">Güvenliğiniz için ilk girişte şifrenizi değiştirmeniz gerekiyor. Aynı hesabı veli de kullanabilir.</div>' +
+      '<input id="sdOld" type="password" placeholder="Mevcut şifre" autocomplete="current-password" value="' + (oldPw ? String(oldPw).replace(/"/g, '&quot;') : '') + '" style="width:100%;margin-bottom:8px;padding:9px;border:1px solid #cbd5e1;border-radius:8px">' +
+      '<input id="sdNew" type="password" placeholder="Yeni şifre (en az 6 karakter)" autocomplete="new-password" style="width:100%;margin-bottom:8px;padding:9px;border:1px solid #cbd5e1;border-radius:8px">' +
+      '<input id="sdNew2" type="password" placeholder="Yeni şifre (tekrar)" autocomplete="new-password" style="width:100%;margin-bottom:8px;padding:9px;border:1px solid #cbd5e1;border-radius:8px">' +
+      '<div id="sdErr" style="color:#b91c1c;font-size:12px;min-height:16px;margin-bottom:6px"></div><button id="sdGo" style="width:100%;padding:10px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:800;cursor:pointer">Şifreyi Değiştir</button></div>';
+    document.body.appendChild(d);
+    $('sdGo').onclick = function() {
+      var o = $('sdOld').value, n = $('sdNew').value, n2 = $('sdNew2').value, er = $('sdErr');
+      if (n.length < 6) { er.innerText = 'Yeni şifre en az 6 karakter olmalı.'; return; }
+      if (n !== n2) { er.innerText = 'Şifreler aynı değil.'; return; }
+      if (n === o) { er.innerText = 'Yeni şifre eskisinden farklı olmalı.'; return; }
+      $('sdGo').disabled = true; er.style.color = '#334155'; er.innerText = 'Kaydediliyor…';
+      var app = firebase.initializeApp(firebaseConfig, 'bkmSd' + Date.now()), uid = '';
+      app.auth().signInWithEmailAndPassword(tc + '@' + DOM, o).then(function(c) { uid = c.user.uid; return c.user.updatePassword(n); }).then(function() {
+        try { fbDb.ref('uyeler/' + uid + '/sd').set(0); } catch (e) {}
+        try { localStorage.removeItem(PEND); } catch (e) {} d.remove(); alert('✅ Şifreniz değiştirildi. Bundan sonra yeni şifrenizle girin.');
+      }).catch(function(e) { $('sdGo').disabled = false; er.style.color = '#b91c1c'; er.innerText = /wrong-password|invalid-credential/.test((e && e.code) || '') ? 'Mevcut şifre hatalı.' : 'Değiştirilemedi: ' + ((e && e.code) || (e && e.message) || ''); }).then(function() { try { app.delete(); } catch (e) {} });
+    };
+  }
+  function pendingCheck() { try { var t = localStorage.getItem(PEND); if (t && currentUser && String(currentUser.username) === t) forceDlg(t, ''); } catch (e) {} }
+
+  /* ---- kayıtlı öğrencileri uygulamaya (şifresiz) ekle: yalnızca ana admin oturumunda ---- */
+  function syncStudents() {
+    try {
+      if (!isAdm() || !cloud() || !Array.isArray(usersData) || !window.ky || !window.ky.ogr) return;
+      var have = {}; usersData.forEach(function(u) { if (u && u.username) have[String(u.username).toLowerCase()] = 1; });
+      var add = [];
+      Object.keys(ky.kyt || {}).forEach(function(id) {
+        var k = ky.kyt[id]; if (!k || k.durum === 'pasif') return; var o = ky.ogr[k.ogrId]; if (!o) return;
+        var tc = String(o.tc || '').trim(); if (!/^\d{11}$/.test(tc) || !tcOk(tc) || have[tc]) return; have[tc] = 1;
+        var cl = (String(k.seviye || '').match(/\d+/) || [''])[0] + '-' + String(k.sinif || '').trim().toUpperCase();
+        add.push({ username: tc, password: '', authOnly: 1, role: 'student', name: up((o.ad || '') + ' ' + (o.soyad || '')), branch: k.sube || '', class: /^\d-[A-G]$/.test(cl) ? cl : '' });
+      });
+      if (!add.length) return;
+      add.forEach(function(x) { usersData.push(x); }); saveData();
+      console.log('v495: ' + add.length + ' öğrenci uygulamaya eklendi');
+    } catch (e) { console.warn(e); }
+  }
+  window.bkmSyncStudents = syncStudents;
+
+  wrapLogin(); setTimeout(pendingCheck, 1500);
+  setInterval(syncStudents, 60000); setTimeout(syncStudents, 20000);
+  try { if (typeof window.kySave === 'function') { var _ks2 = window.kySave; window.kySave = function() { var r = _ks2.apply(this, arguments); setTimeout(syncStudents, 3000); return r; }; } } catch (e) {}
 })();
 </script>
 </body>
