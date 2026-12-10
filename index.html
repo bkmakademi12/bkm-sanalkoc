@@ -32203,8 +32203,8 @@ return req("index"); })();
       if (Array.isArray(wa) && wa !== usersData && wa.indexOf(ent) < 0 && !wa.some(function(x) { return x && x.username === ent.username; })) { wa.push(ent); added = true; }
       wa && Array.isArray(wa) && wa.forEach(function(x) { if (x && x !== ent && x.authOnly && x.username === ent.username) x.password = pw; });
       var le = $('loginError'); if (le) le.classList.add('hidden');
-      try { prev.apply(ctx, args); } catch (pe) { console.error('v497 giriş hatası', pe); errShow('Giriş hatası: ' + (pe && pe.message ? pe.message : pe)); } finally { ent.password = ''; if (added) { var ix = wa.indexOf(ent); if (ix > -1) wa.splice(ix, 1); } wa && Array.isArray(wa) && wa.forEach(function(x) { if (x && x.authOnly && x.username === ent.username) x.password = ''; }); }
-      busy = false;
+      console.log('v498: uygulama girişi başlıyor'); try { prev.apply(ctx, args); } catch (pe) { console.error('v497 giriş hatası', pe); errShow('Giriş hatası: ' + (pe && pe.message ? pe.message : pe)); } finally { ent.password = ''; if (added) { var ix = wa.indexOf(ent); if (ix > -1) wa.splice(ix, 1); } wa && Array.isArray(wa) && wa.forEach(function(x) { if (x && x.authOnly && x.username === ent.username) x.password = ''; }); }
+      busy = false; errShow('Kontrol ediliyor… (4/4 oturum açılıyor)'); console.log('v498: giriş adımı tamam, currentUser=', currentUser && currentUser.username);
       if (currentUser && String(currentUser.username) === tc) {
         errHide(); try { var g = $('welcomeGate'); if (g) g.classList.add('hidden'); var gp = $('gatePass'); if (gp) gp.value = ''; } catch (e) {}
         currentUser.authUid = r.uid; try { localStorage.setItem('bkm_active_session_user', JSON.stringify(currentUser)); } catch (e) {}
