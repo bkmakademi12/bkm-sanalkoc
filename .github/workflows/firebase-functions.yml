@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Paketleri kur
         working-directory: functions
         run: npm install --no-audit --no-fund
@@ -35,4 +35,4 @@ jobs:
       - name: Fonksiyonu yayinla
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
-        run: npx --yes firebase-tools@13 deploy --only functions:ogrSifreSifirla --project bkm-sanal-koc --non-interactive --force
+        run: npx --yes firebase-tools@latest deploy --only functions:ogrSifreSifirla --project bkm-sanal-koc --non-interactive --force
