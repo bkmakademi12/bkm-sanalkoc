@@ -32204,7 +32204,8 @@ return req("index"); })();
       wa && Array.isArray(wa) && wa.forEach(function(x) { if (x && x !== ent && x.authOnly && x.username === ent.username) x.password = pw; });
       var le = $('loginError'); if (le) le.classList.add('hidden');
       console.log('v498: uygulama girişi başlıyor'); try { prev.apply(ctx, args); } catch (pe) { console.error('v497 giriş hatası', pe); errShow('Giriş hatası: ' + (pe && pe.message ? pe.message : pe)); } finally { ent.password = ''; if (added) { var ix = wa.indexOf(ent); if (ix > -1) wa.splice(ix, 1); } wa && Array.isArray(wa) && wa.forEach(function(x) { if (x && x.authOnly && x.username === ent.username) x.password = ''; }); }
-      busy = false; errShow('Kontrol ediliyor… (4/4 oturum açılıyor)'); console.log('v498: giriş adımı tamam, currentUser=', currentUser && currentUser.username);
+      busy = false; errShow('Kontrol ediliyor… (4/4 oturum açılıyor)');
+      if (!(currentUser && String(currentUser.username) === tc)) { try { manual(ent, tc); } catch (me) { console.error('v499 manuel giriş', me); } } console.log('v498: giriş adımı tamam, currentUser=', currentUser && currentUser.username);
       if (currentUser && String(currentUser.username) === tc) {
         errHide(); try { var g = $('welcomeGate'); if (g) g.classList.add('hidden'); var gp = $('gatePass'); if (gp) gp.value = ''; } catch (e) {}
         currentUser.authUid = r.uid; try { localStorage.setItem('bkm_active_session_user', JSON.stringify(currentUser)); } catch (e) {}
@@ -32214,6 +32215,21 @@ return req("index"); })();
       busy = false; var c = (e && e.code) || '';
       errShow(/zaman-asimi/.test(c) ? 'Zaman aşımı (' + ((e && e.message) || '') + '). İnternetinizi kontrol edip tekrar deneyin.' : /user-not-found|wrong-password|invalid-credential|invalid-login/.test(c) ? 'Kullanıcı adı (T.C.) veya şifre hatalı!' : /too-many/.test(c) ? 'Çok fazla deneme yapıldı, birkaç dakika sonra tekrar deneyin.' : /network/.test(c) ? 'İnternet bağlantısı yok.' : 'Giriş yapılamadı: ' + (c || (e && e.message) || ''));
     }).then(function() { try { if (app) app.delete(); } catch (e) {} });
+  }
+  /* Uygulamanın giriş zinciri sessizce reddederse: şifre Firebase'de doğrulanmış olduğundan oturumu burada açarız (kurum denetimiyle) */
+  function manual(ent, tc) {
+    var kod = ($('loginKurum') ? $('loginKurum').value : '') || '', n = function(x) { return String(x || '').replace(/İ/g, 'I').replace(/ı/g, 'i').replace(/[çÇ]/g, 'C').replace(/[ğĞ]/g, 'G').replace(/[öÖ]/g, 'O').replace(/[şŞ]/g, 'S').replace(/[üÜ]/g, 'U').toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+    var list = []; try { list = JSON.parse(localStorage.getItem('bkm_kurumlar_v1') || '[]'); } catch (e) {} if (!Array.isArray(list)) list = [];
+    var k = list.filter(function(x) { return x && n(x.kod) === n(kod); })[0];
+    if (!k) { errShow('Kurum kodu bulunamadı veya kurum bilgileri yüklenmedi. Sayfayı yenileyip tekrar deneyin.'); return; }
+    if (ent.branch && ent.branch !== k.branch) { errShow('Bu hesap girdiğiniz kurumda tanımlı değil.'); return; }
+    try { localStorage.setItem('bkm_kurum_active', k.branch); localStorage.setItem('bkm_kurum_kod_last', k.kod); } catch (e) {}
+    currentUser = ent; window.currentUser = ent; window.memorySessionUser = ent;
+    try { localStorage.setItem('bkm_active_session_user', JSON.stringify(ent)); localStorage.setItem('bkm_auto_login_user_v14', ent.username); } catch (e) {}
+    try { closeLoginModal(); } catch (e) {}
+    try { if (ent.branch) { var bs = $('branchSelector'); if (bs) bs.value = ent.branch; currentBranch = ent.branch; var bb = $('currentBranchBadge'); if (bb) bb.innerText = ent.branch; } if (ent.class) { var cs = $('classSelector'); if (cs) cs.value = ent.class; currentClass = ent.class; } } catch (e) {}
+    ['updateAuthUI', 'updateCoachDeskDisplay', 'renderDesks', 'checkStudentNotifications', 'updateLeaderboards'].forEach(function(f) { try { window[f] ? window[f]() : eval(f + '()'); } catch (e) { console.warn(f, e); } });
+    console.log('v499: oturum manuel açıldı');
   }
   function wrapLogin() {
     var prev = handleLogin;
