@@ -2468,8 +2468,12 @@
           <button onclick="setTimeFilter('all_time')" id="btnTime_all_time" class="px-2.5 py-1 rounded-lg text-xs font-bold transition bg-slate-800 text-slate-300 hover:bg-slate-700">Toplam (Tümü)</button>
         </div>
 
-        <div class="text-[11px] text-slate-300 font-semibold">
-          Aktif Sınıf: <b class="text-blue-400" id="currentAnalyticsClass">8-A</b> (<span id="currentAnalyticsBranch">ÇARŞI</span>)
+        <div class="text-[11px] text-slate-300 font-semibold flex items-center gap-1.5 flex-wrap">
+          <span style="display:none">Aktif Sınıf: <b id="currentAnalyticsClass">8-A</b> (<span id="currentAnalyticsBranch">ÇARŞI</span>)</span>
+          <span class="text-slate-400 font-bold"><i class="fa-solid fa-school mr-1 text-blue-400"></i>Şube:</span>
+          <select id="anaBr" onchange="anaPick('br',this.value)" style="border:1px solid #94a3b8;border-radius:8px;padding:3px 8px;font-weight:700;font-size:12px;background:#fff;color:#14213D;cursor:pointer"></select>
+          <span class="text-slate-400 font-bold ml-1">Sınıf:</span>
+          <select id="anaCl" onchange="anaPick('cl',this.value)" style="border:1px solid #94a3b8;border-radius:8px;padding:3px 8px;font-weight:700;font-size:12px;background:#fff;color:#14213D;cursor:pointer"></select>
         </div>
       </div>
 
@@ -32355,6 +32359,73 @@ return req("index"); })();
   wrapLogin(); setTimeout(pendingCheck, 1500);
   setInterval(syncStudents, 60000); setTimeout(syncStudents, 20000);
   try { if (typeof window.kySave === 'function') { var _ks2 = window.kySave; window.kySave = function() { var r = _ks2.apply(this, arguments); setTimeout(syncStudents, 3000); return r; }; } } catch (e) {}
+})();
+</script>
+
+<script>
+// v515: Sınıf Performans Raporu — şube ve sınıf seçme alanı (ana ekrandaki seçicilerin izinli listesini kullanır)
+(function() {
+  function opts(id) { var s = document.getElementById(id); return s ? Array.prototype.map.call(s.options, function(o) { return [o.value, o.textContent]; }) : []; }
+  function fill() {
+    try {
+      var b = document.getElementById('anaBr'), c = document.getElementById('anaCl'); if (!b || !c) return;
+      var bo = opts('branchSelector'), co = opts('classSelector');
+      b.innerHTML = bo.map(function(o) { return '<option value="' + o[0] + '"' + (o[0] === currentBranch ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
+      c.innerHTML = co.map(function(o) { return '<option value="' + o[0] + '"' + (o[0] === currentClass ? ' selected' : '') + '>' + String(o[1]).replace(/\s*Salonu$/, '') + '</option>'; }).join('');
+      b.disabled = bo.length < 2;
+    } catch (e) {}
+  }
+  function refresh() {
+    try {
+      document.getElementById('currentAnalyticsClass').innerText = currentClass;
+      document.getElementById('currentAnalyticsBranch').innerText = currentBranch;
+      document.getElementById('analyticsHeaderTitle').innerText = currentBranch + ' - ' + currentClass;
+      fill(); renderConsolidatedAnalyticsTable();
+    } catch (e) { console.warn(e); }
+  }
+  window.anaPick = function(kind, v) {
+    try {
+      if (kind === 'br') { changeBranch(v); } else { changeClass(v); }
+      /* şube değişince sınıf listesi yenilenir; seçili sınıf yeni listede yoksa ilkine geç */
+      var co = opts('classSelector').map(function(o) { return o[0]; });
+      if (co.length && co.indexOf(currentClass) < 0) { changeClass(co[0]); }
+    } catch (e) { console.warn(e); }
+    refresh();
+  };
+  var _o = window.openAnalyticsDashboard;
+  if (typeof _o === 'function') window.openAnalyticsDashboard = function() { var r = _o.apply(this, arguments); fill(); return r; };
+})();
+</script>
+
+<script>
+// v516: Personel Firebase giriş hesaplarını eşitle (yalnızca ana admin). Girişi değiştirmez; yalnızca hesapları hazırlar.
+(function() {
+  var URL = 'https://europe-west1-bkm-sanal-koc.cloudfunctions.net/personelSenkron';
+  function isAdm() { return !!(currentUser && String(currentUser.username).toLowerCase() === 'admin'); }
+  async function call(dry) {
+    var pw = currentUser.password || prompt('Ana admin şifrenizi girin:'); if (!pw) return null;
+    var r = await fetch(URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ staffUser: currentUser.username, staffPass: pw, dry: !!dry }) });
+    var j = {}; try { j = await r.json(); } catch (e) {}
+    if (!r.ok || !j.ok) { alert(j.hata === 'yetki' ? 'Yetki doğrulanamadı: şifre yanlış olabilir.' : 'Hata: ' + (j.hata || r.status)); return null; }
+    return j;
+  }
+  window.perSenkOpen = async function() {
+    if (!isAdm()) { alert('Bu bölüm yalnızca ana admin içindir.'); return; }
+    try {
+      var d = await call(true); if (!d) return;
+      var msg = 'Personel: ' + d.toplam + ' kişi\n• Yeni açılacak hesap: ' + d.olusan + '\n• Zaten olan (şifresi eşitlenecek): ' + d.guncellenen + (d.atlanan.length ? '\n• Atlanan: ' + d.atlanan.join(', ') : '') + '\n\nBu işlem personelin şu anki girişini DEĞİŞTİRMEZ. Devam edilsin mi?';
+      if (!confirm(msg)) return;
+      var r = await call(false); if (!r) return;
+      alert('Tamamlandı.\nYeni açılan: ' + r.olusan + '\nGüncellenen: ' + r.guncellenen + (r.atlanan.length ? '\nAtlanan: ' + r.atlanan.join(', ') : ''));
+    } catch (e) { alert('Bağlantı hatası: ' + e.message); }
+  };
+  function addMenu() {
+    var m = (window.HUB_MENUS || []).filter(function(x) { return x.id === 'kayit'; })[0];
+    if (!m || m.items.some(function(i) { return i.key === 'perSenk'; })) return;
+    m.items.push({ name: 'Personel Giriş Hesaplarını Eşitle', key: 'perSenk', desc: 'Müdür, rehber ve öğretmenler için Firebase giriş hesaplarını hazırlar (güvenlik kuralları için, yalnızca ana admin)', go: function() { window.perSenkOpen(); } });
+  }
+  try { var _cmP = canModule; canModule = function(m) { if (m === 'perSenk') return isAdm(); return _cmP.apply(this, arguments); }; } catch (e) {}
+  addMenu(); try { if (typeof hubRender === 'function') hubRender(); } catch (e) {}
 })();
 </script>
 </body>
