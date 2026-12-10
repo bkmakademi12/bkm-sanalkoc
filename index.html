@@ -32204,7 +32204,7 @@ return req("index"); })();
       wa && Array.isArray(wa) && wa.forEach(function(x) { if (x && x !== ent && x.authOnly && x.username === ent.username) x.password = pw; });
       var le = $('loginError'); if (le) le.classList.add('hidden');
       console.log('v498: uygulama girişi başlıyor'); try { prev.apply(ctx, args); } catch (pe) { console.error('v497 giriş hatası', pe); errShow('Giriş hatası: ' + (pe && pe.message ? pe.message : pe)); } finally { ent.password = ''; if (added) { var ix = wa.indexOf(ent); if (ix > -1) wa.splice(ix, 1); } wa && Array.isArray(wa) && wa.forEach(function(x) { if (x && x.authOnly && x.username === ent.username) x.password = ''; }); }
-      busy = false; errShow('Kontrol ediliyor… (4/4 oturum açılıyor)');
+      busy = false; var appErr = ''; try { var le3 = $('loginError'); appErr = le3 && !le3.classList.contains('hidden') ? le3.innerText : ''; } catch (e) {} console.log('v500: uygulama mesajı=', appErr);
       if (!(currentUser && String(currentUser.username) === tc)) { try { manual(ent, tc); } catch (me) { console.error('v499 manuel giriş', me); } } console.log('v498: giriş adımı tamam, currentUser=', currentUser && currentUser.username);
       if (currentUser && String(currentUser.username) === tc) {
         errHide(); try { var g = $('welcomeGate'); if (g) g.classList.add('hidden'); var gp = $('gatePass'); if (gp) gp.value = ''; } catch (e) {}
@@ -32219,8 +32219,9 @@ return req("index"); })();
   /* Uygulamanın giriş zinciri sessizce reddederse: şifre Firebase'de doğrulanmış olduğundan oturumu burada açarız (kurum denetimiyle) */
   function manual(ent, tc) {
     var kod = ($('loginKurum') ? $('loginKurum').value : '') || '', n = function(x) { return String(x || '').replace(/İ/g, 'I').replace(/ı/g, 'i').replace(/[çÇ]/g, 'C').replace(/[ğĞ]/g, 'G').replace(/[öÖ]/g, 'O').replace(/[şŞ]/g, 'S').replace(/[üÜ]/g, 'U').toUpperCase().replace(/[^A-Z0-9]/g, ''); };
-    var list = []; try { list = JSON.parse(localStorage.getItem('bkm_kurumlar_v1') || '[]'); } catch (e) {} if (!Array.isArray(list)) list = [];
+    var list = Array.isArray(window.KURUMLAR) ? window.KURUMLAR : [];
     var k = list.filter(function(x) { return x && n(x.kod) === n(kod); })[0];
+    if (k && k.durum === 'pasif') { errShow('Bu kurum şu an pasif durumda.'); return; }
     if (!k) { errShow('Kurum kodu bulunamadı veya kurum bilgileri yüklenmedi. Sayfayı yenileyip tekrar deneyin.'); return; }
     if (ent.branch && ent.branch !== k.branch) { errShow('Bu hesap girdiğiniz kurumda tanımlı değil.'); return; }
     try { localStorage.setItem('bkm_kurum_active', k.branch); localStorage.setItem('bkm_kurum_kod_last', k.kod); } catch (e) {}
