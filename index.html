@@ -2723,6 +2723,7 @@
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b id="rgEditTitle">Görüşmeyi Düzenle</b><button type="button" class="qs-btn" style="background:#475569" onclick="document.getElementById('rgEditModal').classList.add('hidden')">Kapat</button></div>
       <label style="font-size:12px;color:#64748b">Görüşme tarihi</label><input id="rgEditDate" type="date" class="qs-in" style="margin-bottom:8px">
       <label style="font-size:12px;color:#64748b">Görüşme detayı</label><textarea id="rgEditDetail" class="qs-in" rows="6"></textarea>
+      <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;font-weight:800;color:#b45309"><input type="checkbox" id="rgEditGizli"> 🔒 Öğrenci ve veli görmesin</label>
       <div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="qs-btn" style="background:#059669;padding:10px 16px" onclick="rgEditSave()">Değişikliği Kaydet</button><button type="button" class="qs-btn" style="background:#64748b" onclick="document.getElementById('rgEditModal').classList.add('hidden')">Vazgeç</button></div>
     </div>
   </div>
@@ -12238,7 +12239,7 @@
     var det = (konu ? 'Konu: ' + konu + ' · ' : '') + (sekil ? 'Şekil: ' + sekil + ' — ' : '') + (note || '') + (onlem ? (note ? ' — ' : '') + 'Alınan karar/önlem: ' + onlem : '') + (takip ? ' — Takip: ' + trDate(takip) : '');
     if (uns.length > 1 && !confirm(uns.length + ' öğrenci için aynı görüşme kaydı oluşturulacak. Onaylıyor musunuz?')) return;
     var date = (rgDateSel && rgDateSel <= todayKey() ? rgDateSel : todayKey()), n = 0;
-    uns.forEach(function(un) { var u = usersData.find(function(x) { return x.username === un; }); if (!u) return; rgPut({ id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) + n, type: type, student: un, name: u.name, class: u.class, branch: u.branch, date: date, detail: det, konu: konu, sekil: sekil, notu: note, onlem: onlem, takip: takip, by: currentUser.username, byName: currentUser.name, ts: Date.now() + n }); n++; });
+    uns.forEach(function(un) { var u = usersData.find(function(x) { return x.username === un; }); if (!u) return; rgPut({ id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) + n, type: type, student: un, name: u.name, class: u.class, branch: u.branch, date: date, detail: det, konu: konu, sekil: sekil, notu: note, onlem: onlem, takip: takip, gizli: F.gizli ? 1 : 0, by: currentUser.username, byName: currentUser.name, ts: Date.now() + n }); n++; });
     rgSel[type] = {}; rgTxt[type] = ''; rgForm[type] = { konu: '', sekil: 'Yüz yüze', onlem: '', takip: '' }; rgRender(); try { alert(n + ' öğrenci için görüşme kaydedildi.'); } catch (e) {}
   };
   window.rgBack = function() { document.getElementById('rgModule').classList.add('hidden'); try { showModules(); } catch (e) {} };
@@ -12268,7 +12269,8 @@
       (one ? rgPrevHtml(one, type) : '') +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:8px"><label style="font-size:12px;font-weight:800;color:#334155">Görüşme konusu<input ' + inp + ' list="rgKonuL" placeholder="Konu seçin veya yazın" value="' + String(F.konu || '').replace(/"/g, '&quot;') + '" oninput="rgFormSet(\'konu\',this.value)"><datalist id="rgKonuL">' + RG_KONU.map(function(k) { return '<option value="' + k + '">'; }).join('') + '</datalist></label>' +
       '<label style="font-size:12px;font-weight:800;color:#334155">Görüşme şekli<select ' + inp + ' onchange="rgFormSet(\'sekil\',this.value)">' + RG_SEKIL.map(function(k) { return '<option' + (k === F.sekil ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></label>' +
-      '<label style="font-size:12px;font-weight:800;color:#334155">Takip tarihi <small style="font-weight:400;color:#64748b">(isteğe bağlı)</small><input ' + inp + ' type="date" min="' + td + '" value="' + (F.takip || '') + '" onchange="rgFormSet(\'takip\',this.value)"></label></div>' +
+      '<label style="font-size:12px;font-weight:800;color:#334155">Takip tarihi <small style="font-weight:400;color:#64748b">(isteğe bağlı)</small><input ' + inp + ' type="date" min="' + td + '" value="' + (F.takip || '') + '" onchange="rgFormSet(\'takip\',this.value)"></label>' +
+      '<label style="font-size:12px;font-weight:800;color:#b45309;display:flex;align-items:center;gap:6px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:6px 10px;align-self:end"><input type="checkbox"' + (F.gizli ? ' checked' : '') + ' onchange="rgFormSet(\'gizli\',this.checked?1:0)"> 🔒 Öğrenci ve veli görmesin</label></div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><textarea class="qs-in" rows="3" style="flex:1;min-width:200px" placeholder="' + (type === 'veli' ? 'Veli görüşmesi detayı' : 'Görüşme detayı') + ' (neler konuşuldu, öğrencinin/velinin tepkisi)… Seçilen herkes için kaydedilir." oninput="rgTxtSet(this.value)">' + String(rgTxt[type] || '').replace(/</g, '&lt;') + '</textarea>' +
       '<textarea class="qs-in" rows="3" style="flex:1;min-width:200px" placeholder="Alınan karar / önlemler (ör. haftalık çalışma planı verildi, 2 hafta sonra tekrar görüşülecek)…" oninput="rgFormSet(\'onlem\',this.value)">' + String(F.onlem || '').replace(/</g, '&lt;') + '</textarea>' +
       '<button type="button" class="qs-btn" style="background:#059669;min-width:150px" onclick="rgSaveSel(\'' + type + '\')">💾 Seçilenlere Kaydet' + (nSel ? ' (' + nSel + ')' : '') + '</button></div></div>';
@@ -12283,7 +12285,7 @@
     delete rgDraft[type + '|' + un]; rgRender();
   }
   function rgOwnHtml() {
-    var mine = Object.values(RG).filter(function(r){ return r.student === currentUser.username; }).sort(function(a, b){ return b.ts - a.ts; });
+    var mine = Object.values(RG).filter(function(r){ return r.student === currentUser.username && !r.gizli; }).sort(function(a, b){ return b.ts - a.ts; });
     return mine.map(function(r){ return '<div class="qs-card"><b>' + (r.type === 'veli' ? 'Veli Görüşmesi' : 'Öğrenci Görüşmesi') + '</b> <span style="color:#64748b;font-size:12px">' + trDate(r.date) + ' · ' + r.byName + '</span><div style="margin-top:4px">' + r.detail + '</div></div>'; }).join('') || '<div class="qs-card" style="text-align:center;color:#64748b">Kayıtlı görüşme yok.</div>';
   }
   // ---- Kayıtlar & rapor (admin / rehber / müdür) ----
@@ -12304,7 +12306,7 @@
       '<div style="margin-top:6px"><input type="date" class="qs-in" style="width:auto;display:inline-block" value="' + rgF.from + '" onchange="rgF.from=this.value;rgRender()"> - <input type="date" class="qs-in" style="width:auto;display:inline-block" value="' + rgF.to + '" onchange="rgF.to=this.value;rgRender()"> <input class="qs-in" style="width:200px;display:inline-block" placeholder="İçerikte ara..." value="' + rgF.q.replace(/"/g, '&quot;') + '" onchange="rgF.q=this.value;rgRender()"> <button class="qs-btn" style="background:#059669" onclick="rgExport()">Excel</button></div>';
     var sum = {}; list.forEach(function(r){ var x = sum[r.student] || (sum[r.student] = { name: r.name, cls: r.class, br: r.branch, o: 0, v: 0, last: '' }); if (r.type === 'veli') x.v++; else x.o++; if (r.date > x.last) x.last = r.date; });
     var srows = Object.keys(sum).sort(function(a, b){ return (sum[b].o + sum[b].v) - (sum[a].o + sum[a].v); }).map(function(k){ var x = sum[k]; return '<tr style="cursor:pointer" onclick="rgF.st=\'' + k.replace(/'/g, "\\'") + '\';rgRender()"><td><b>' + x.name + '</b></td><td>' + x.cls + '</td><td>' + String(x.br).split(' ')[0] + '</td><td>' + x.o + '</td><td>' + x.v + '</td><td>' + (x.o + x.v) + '</td><td>' + trDate(x.last) + '</td></tr>'; }).join('');
-    var drows = list.slice(0, 200).map(function(r){ return '<tr><td>' + trDate(r.date) + '</td><td>' + (r.type === 'veli' ? 'Veli' : 'Öğrenci') + '</td><td><b>' + r.name + '</b></td><td>' + r.class + '</td><td style="max-width:320px">' + r.detail + '</td><td>' + (r.byName || '') + '</td><td>' + (rgCanEdit(r) ? '<a href="#" style="color:#0284c7" onclick="rgEdit(\'' + r.id + '\');return false">düzenle</a>' : '') + '</td>' + (isMainAdmin() || currentUser.role === 'admin' ? '<td><a href="#" style="color:#b91c1c" onclick="rgDel(\'' + r.id + '\');return false">sil</a></td>' : '<td></td>') + '</tr>'; }).join('');
+    var drows = list.slice(0, 200).map(function(r){ return '<tr><td>' + trDate(r.date) + '</td><td>' + (r.type === 'veli' ? 'Veli' : 'Öğrenci') + '</td><td><b>' + r.name + '</b></td><td>' + r.class + '</td><td style="max-width:320px">' + (r.gizli ? '<span title="Öğrenci ve veli görmez" style="color:#b45309">🔒 </span>' : '') + r.detail + '</td><td>' + (r.byName || '') + '</td><td>' + (rgCanEdit(r) ? '<a href="#" style="color:#0284c7" onclick="rgEdit(\'' + r.id + '\');return false">düzenle</a>' : '') + '</td>' + (isMainAdmin() || currentUser.role === 'admin' ? '<td><a href="#" style="color:#b91c1c" onclick="rgDel(\'' + r.id + '\');return false">sil</a></td>' : '<td></td>') + '</tr>'; }).join('');
     return '<div class="qs-card">' + filters + '</div><div class="qs-card" style="overflow-x:auto"><b>Özet — kimle kaç görüşme yapıldı (' + list.length + ' kayıt)</b><table class="qs-tbl"><thead><tr><th>Öğrenci</th><th>Sınıf</th><th>Şube</th><th>Öğrenci Gör.</th><th>Veli Gör.</th><th>Toplam</th><th>Son</th></tr></thead><tbody>' + (srows || '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:14px">Kayıt yok.</td></tr>') + '</tbody></table></div>' +
       '<div class="qs-card" style="overflow-x:auto"><b>Görüşme içerikleri</b><table class="qs-tbl"><thead><tr><th>Tarih</th><th>Tür</th><th>Öğrenci</th><th>Sınıf</th><th>Detay</th><th>Görüşen</th><th></th><th></th></tr></thead><tbody>' + (drows || '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:14px">Kayıt yok.</td></tr>') + '</tbody></table></div>';
   }
@@ -12328,11 +12330,11 @@
   function rgEdit(id) {
     var r = RG[id]; if (!r || !rgCanEdit(r)) { alert('Bu kaydı düzenleme yetkiniz yok.'); return; }
     rgEditId = id; $('rgEditTitle').innerText = (r.type === 'veli' ? 'Veli' : 'Öğrenci') + ' Görüşmesi — ' + r.name;
-    $('rgEditDate').value = r.date; $('rgEditDetail').value = r.detail; $('rgEditModal').classList.remove('hidden');
+    $('rgEditDate').value = r.date; $('rgEditDetail').value = r.detail; $('rgEditGizli').checked = !!r.gizli; $('rgEditModal').classList.remove('hidden');
   }
   function rgEditSave() {
     var r = RG[rgEditId]; if (!r) return; var det = $('rgEditDetail').value.trim(); if (!det) { alert('Görüşme detayı boş olamaz.'); return; }
-    r.detail = det; r.date = $('rgEditDate').value || r.date; r.editedBy = currentUser.name; r.editedTs = Date.now(); rgPut(r);
+    r.detail = det; r.gizli = $('rgEditGizli').checked ? 1 : 0; r.date = $('rgEditDate').value || r.date; r.editedBy = currentUser.name; r.editedTs = Date.now(); rgPut(r);
     $('rgEditModal').classList.add('hidden'); rgRender();
   }
   </script>
@@ -25849,9 +25851,9 @@ window.BKM_OKUL_PROJE = ["Cumhuriyet Kız Anadolu İmam Hatip Lisesi (Proje Okul
     var pe = P.sinav.ex.filter(function(e) { return e.puan > 0; }), pf = null, pl = null, pp = null;
     if (pe.length >= 4) { var f3 = pe.slice(0, 3), l3 = pe.slice(-3), sm = function(a) { return a.reduce(function(t, e) { return t + e.puan; }, 0) / a.length; }; pf = Math.round(sm(f3) * 10) / 10; pl = Math.round(sm(l3) * 10) / 10; if (pf > 0) pp = Math.round((pl - pf) / pf * 1000) / 10; }
     var d0 = addDays(due, -6), un = String(P.u.username || '').toLowerCase(), gr = [];
-    try { gr = Object.keys(RG || {}).map(function(k) { return RG[k]; }).filter(function(r) { return r && r.type === 'ogrenci' && String(r.student || '').toLowerCase() === un && String(r.date || '') >= d0 && String(r.date || '') <= due && String(r.detail || '').trim(); }).sort(function(a, b) { return String(a.date).localeCompare(String(b.date)); }).slice(-3).map(function(r) { return { d: r.date, t: String(r.detail).trim().slice(0, 500) }; }); } catch (e) {}
+    try { gr = Object.keys(RG || {}).map(function(k) { return RG[k]; }).filter(function(r) { return r && !r.gizli && r.type === 'ogrenci' && String(r.student || '').toLowerCase() === un && String(r.date || '') >= d0 && String(r.date || '') <= due && String(r.detail || '').trim(); }).sort(function(a, b) { return String(a.date).localeCompare(String(b.date)); }).slice(-3).map(function(r) { return { d: r.date, t: String(r.detail).trim().slice(0, 500) }; }); } catch (e) {}
     var gm = [], qs = null;
-    try { gm = Object.keys(RG || {}).map(function(k) { return RG[k]; }).filter(function(r) { return r && (r.type === 'ogrenci' || r.type === 'veli') && String(r.student || '').toLowerCase() === un && String(r.date || '') >= d0 && String(r.date || '') <= due; }).sort(function(a, b) { return String(a.date).localeCompare(String(b.date)); }).map(function(r) { return { d: r.date, ty: r.type === 'veli' ? 'v' : 'o' }; }); } catch (e) {}
+    try { gm = Object.keys(RG || {}).map(function(k) { return RG[k]; }).filter(function(r) { return r && !r.gizli && (r.type === 'ogrenci' || r.type === 'veli') && String(r.student || '').toLowerCase() === un && String(r.date || '') >= d0 && String(r.date || '') <= due; }).sort(function(a, b) { return String(a.date).localeCompare(String(b.date)); }).map(function(r) { return { d: r.date, ty: r.type === 'veli' ? 'v' : 'o' }; }); } catch (e) {}
     try {
       var wq = 0, wn = 0, tq = 0, tn = 0, ws = {}, ts = {};
       Object.keys(qsItems || {}).forEach(function(k) { var q = qsItems[k]; if (!q || q.status !== 'done' || String(q.student || '').toLowerCase() !== un) return; var c = +q.count || 0, sj = q.subject || 'Diğer'; tq += c; tn++; ts[sj] = (ts[sj] || 0) + c; if (String(q.doneDate || '') >= d0 && String(q.doneDate || '') <= due) { wq += c; wn++; ws[sj] = (ws[sj] || 0) + c; } });
@@ -32299,6 +32301,24 @@ return req("index"); })();
   function syncStudents() {
     try {
       if (!isAdm() || !cloud() || !Array.isArray(usersData) || !window.ky || !window.ky.ogr) return;
+      /* v507: aynı kullanıcı adlı (T.C.) tekrar eden öğrenci kayıtlarını temizle; aynı adlı farklı T.C.'leri bir kez bildir */
+      var seenU = {}, dupN = 0, before = usersData.length, kept = [];
+      usersData.forEach(function(u) { if (u && u.role === 'student' && u.authOnly) { var k = String(u.username || '').toLowerCase(); if (seenU[k]) { dupN++; return; } seenU[k] = 1; } kept.push(u); });
+      if (dupN) { usersData.length = 0; kept.forEach(function(x) { usersData.push(x); }); saveData(); console.log('v507: ' + dupN + ' tekrar eden öğrenci kaydı silindi'); }
+      try {
+        /* kayıtta (Kurs Kayıt) T.C.'si bulunmayan, aynı adlı fazlalık öğrenci girişini sil */
+        var kycTc = {}; Object.keys(ky.ogr || {}).forEach(function(i) { var o = ky.ogr[i]; if (o && o.tc) kycTc[String(o.tc).trim()] = 1; });
+        var grp = {}; usersData.forEach(function(u) { if (u && u.role === 'student') { var k = String(u.name || '').toLowerCase() + '|' + (u.branch || ''); (grp[k] = grp[k] || []).push(u); } });
+        var drop = [];
+        Object.keys(grp).forEach(function(k) { var g = grp[k]; if (g.length < 2) return; var ok = g.filter(function(u) { return kycTc[String(u.username).trim()]; }); if (ok.length === 1) g.forEach(function(u) { if (u !== ok[0]) drop.push(u); }); });
+        if (drop.length) { var kept2 = usersData.filter(function(u) { return drop.indexOf(u) < 0; }); usersData.length = 0; kept2.forEach(function(x) { usersData.push(x); }); saveData(); console.log('v508: ' + drop.length + ' fazla öğrenci girişi silindi'); }
+      } catch (e3) {}
+      try {
+        var byN = {}; usersData.forEach(function(u) { if (u && u.role === 'student' && u.authOnly) { var k = String(u.name || '').toLowerCase() + '|' + (u.branch || ''); (byN[k] = byN[k] || []).push(u); } });
+        var same = Object.keys(byN).filter(function(k) { return byN[k].length > 1; }).map(function(k) { return byN[k].map(function(u) { return u.name + ' (' + u.username + ', ' + u.class + ')'; }).join('  ↔  '); });
+        var sig = same.join('|');
+        if (same.length && sessionStorage.getItem('bkm_dupN') !== sig) { sessionStorage.setItem('bkm_dupN', sig); alert('Aynı adla birden fazla öğrenci kaydı var (' + same.length + '). Kurs Kayıt\'ta tekrar eden kaydı silin veya T.C.\'sini düzeltin:\n\n' + same.slice(0, 15).join('\n')); }
+      } catch (e2) {}
       var have = {}; usersData.forEach(function(u) { if (u && u.username) have[String(u.username).toLowerCase()] = 1; });
       var add = [];
       Object.keys(ky.kyt || {}).forEach(function(id) {
