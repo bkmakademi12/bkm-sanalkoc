@@ -10128,6 +10128,7 @@
         var o = document.createElement('div'); o.id = 'bkmGate';
         o.innerHTML = '<form class="c" id="bkmGateF" autocomplete="on"><div style="text-align:center;margin-bottom:10px"><img id="bkmGateL" alt="BKM Akademi" style="width:84px;height:84px;object-fit:contain;border-radius:18px" src="'+(/^data:image\//.test(window.BKM_LOGO||'')?window.BKM_LOGO:'./icon-192.png')+'"></div><h2 style="text-align:center">BKM Sanal Koç</h2><p>Güvenlik girişi. Lütfen yönetici hesabınızla giriş yapın.</p><input id="bkmGateE" type="email" name="email" autocomplete="username" placeholder="E-posta" required><input id="bkmGateP" type="password" name="password" autocomplete="current-password" placeholder="Şifre" required><div class="e" id="bkmGateM"></div><button type="submit" id="bkmGateB">Giriş yap</button></form>';
         document.body.appendChild(o);
+        try { if (window.bkmGateExt) window.bkmGateExt(o, a); } catch (eX) {}
         document.getElementById('bkmGateF').addEventListener('submit', function(ev) {
           ev.preventDefault();
           var b = document.getElementById('bkmGateB'), m = document.getElementById('bkmGateM');
@@ -11575,6 +11576,7 @@
     var k = tpKey(username), o = { password: password, ts: Date.now() }; pwOv[k] = o;
     try { localStorage.setItem('bkm_pw_overrides_v1', JSON.stringify(pwOv)); } catch(e) {}
     try { if (fbDb && isCloudReady) fbDb.ref('passwordOverrides/' + k).set(o); } catch(e) {}
+    try { if (window.bkmPwSync) window.bkmPwSync(username, password); } catch(e) {}
   }
   applyPwOv();
   if (typeof fbDb !== 'undefined' && fbDb && isCloudReady) {
@@ -32426,6 +32428,124 @@ return req("index"); })();
   }
   try { var _cmP = canModule; canModule = function(m) { if (m === 'perSenk') return isAdm(); return _cmP.apply(this, arguments); }; } catch (e) {}
   addMenu(); try { if (typeof hubRender === 'function') hubRender(); } catch (e) {}
+})();
+</script>
+
+<script>
+// v517: Tek giriş ekranı — kurum kodu + kullanıcı adı + şifre ile kişinin KENDİ Firebase hesabına giriş (personel).
+// Eski "Yönetici e-postası ile giriş" bağlantı olarak durur. Giriş sonrası sayfa bir kez yenilenir ve uygulamaya otomatik girilir.
+(function() {
+  var DOM_P = 'per.bkmakademi.com', PK = 'bkm_gate_pending';
+  function sha1hex(s) { return crypto.subtle.digest('SHA-1', new TextEncoder().encode(s)).then(function(b) { return Array.prototype.map.call(new Uint8Array(b), function(x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
+  function emailFor(un) { un = String(un).trim().toLowerCase(); if (un.indexOf('@') > -1) return Promise.resolve(un); return sha1hex(un).then(function(h) { return 'p' + h.slice(0, 20) + '@' + DOM_P; }); }
+  function esc(x) { return String(x || '').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+
+  window.bkmGateExt = function(o, a) {
+    try {
+      if (!o || o.getAttribute('data-ext')) return; o.setAttribute('data-ext', '1');
+      var old = o.querySelector('#bkmGateF'); if (!old) return;
+      var f = document.createElement('form'); f.className = 'c'; f.id = 'bkmGateN'; f.autocomplete = 'on';
+      var last = ''; try { last = localStorage.getItem('bkm_kurum_kod_last') || ''; } catch (e) {}
+      f.innerHTML = '<div style="text-align:center;margin-bottom:10px"><img alt="BKM Akademi" style="width:84px;height:84px;object-fit:contain;border-radius:18px" src="' + ((old.querySelector('img') || {}).src || './icon-192.png') + '"></div><h2 style="text-align:center">BKM Sanal Koç</h2><p>Kurum kodunuz, kullanıcı adınız ve şifrenizle giriş yapın.</p>' +
+        '<input id="bkmGateNK" type="text" placeholder="Kurum kodu" autocomplete="organization" value="' + esc(last) + '">' +
+        '<input id="bkmGateNU" type="text" placeholder="Kullanıcı adı" autocomplete="username" required>' +
+        '<input id="bkmGateNP" type="password" placeholder="Şifre" autocomplete="current-password" required>' +
+        '<div class="e" id="bkmGateNM"></div><button type="submit" id="bkmGateNB">Giriş yap</button>' +
+        '<div style="text-align:center;margin-top:12px"><a href="#" id="bkmGateNL" style="font-size:12px;color:#64748b">Yönetici e-postası ile giriş</a></div>';
+      old.style.display = 'none'; old.parentNode.insertBefore(f, old);
+      var back = document.createElement('div'); back.style.cssText = 'text-align:center;margin-top:10px;display:none'; back.innerHTML = '<a href="#" style="font-size:12px;color:#fff">‹ Kullanıcı adı ile girişe dön</a>';
+      old.parentNode.appendChild(back);
+      f.querySelector('#bkmGateNL').onclick = function(ev) { ev.preventDefault(); f.style.display = 'none'; old.style.display = ''; back.style.display = 'block'; };
+      back.firstChild.onclick = function(ev) { ev.preventDefault(); old.style.display = 'none'; f.style.display = ''; back.style.display = 'none'; };
+      f.addEventListener('submit', function(ev) {
+        ev.preventDefault();
+        var m = document.getElementById('bkmGateNM'), b = document.getElementById('bkmGateNB');
+        var k = document.getElementById('bkmGateNK').value.trim(), un = document.getElementById('bkmGateNU').value.trim(), pw = document.getElementById('bkmGateNP').value;
+        m.textContent = '';
+        if (/^\d{11}$/.test(un)) { m.textContent = 'Öğrenci girişi bu ekrandan henüz açık değil.'; return; }
+        b.disabled = true;
+        emailFor(un).then(function(em) {
+          try { sessionStorage.setItem(PK, JSON.stringify({ k: k, u: un, p: pw, t: Date.now() })); } catch (e) {}
+          try { localStorage.removeItem('bkm_active_session_user'); localStorage.removeItem('bkm_auto_login_user_v14'); } catch (e) {}
+          return a.signInWithEmailAndPassword(em, pw);
+        }).catch(function(er) {
+          try { sessionStorage.removeItem(PK); } catch (e) {}
+          var c = (er && er.code) || '';
+          m.textContent = /wrong-password|invalid-credential|user-not-found|invalid-email/.test(c) ? 'Kullanıcı adı veya şifre hatalı. (Şifre yakın zamanda değiştirildiyse yöneticiden "Personel Giriş Hesaplarını Eşitle" işlemini yapmasını isteyin.)' : /too-many/.test(c) ? 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.' : /network/.test(c) ? 'İnternet bağlantısı yok.' : 'Giriş yapılamadı (' + c + ').';
+          b.disabled = false;
+        });
+      });
+    } catch (e) { console.warn('gate ext', e); }
+  };
+  try { var g0 = document.getElementById('bkmGate'); if (g0 && window.firebase && firebase.auth) window.bkmGateExt(g0, firebase.auth()); } catch (e) {}
+
+  /* Yenilemeden sonra: bekleyen giriş varsa uygulamaya otomatik gir */
+  function autoLogin() {
+    var p = null; try { p = JSON.parse(sessionStorage.getItem(PK) || 'null'); } catch (e) {}
+    if (!p) return;
+    try { sessionStorage.removeItem(PK); } catch (e) {}
+    if (!p.t || Date.now() - p.t > 120000 || p.k === '__skip') return;
+    var ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:2147482000;background:linear-gradient(135deg,#0201E3,#1e3a8a);display:flex;align-items:center;justify-content:center;color:#fff;font:600 16px system-ui,Segoe UI,Arial,sans-serif';
+    ov.textContent = 'Giriş yapılıyor…'; (document.body || document.documentElement).appendChild(ov);
+    var done = function() { try { ov.remove(); } catch (e) {} }, t0 = Date.now(), fired = false;
+    var iv = setInterval(function() {
+      try {
+        if (!fired) {
+          var ok = Array.isArray(window.usersData) && window.usersData.length > 0 && document.getElementById('loginUsername') && document.getElementById('loginPassword') && typeof handleLogin === 'function';
+          if (ok) {
+            fired = true;
+            var kk = document.querySelectorAll('[id=loginKurum]'); for (var i = 0; i < kk.length; i++) kk[i].value = p.k || kk[i].value;
+            document.getElementById('loginUsername').value = p.u; document.getElementById('loginPassword').value = p.p; p = null;
+            handleLogin();
+          }
+        } else if (window.currentUser) { clearInterval(iv); setTimeout(done, 400); return; }
+      } catch (e) { console.warn(e); }
+      if (Date.now() - t0 > 30000) { clearInterval(iv); done(); }
+    }, 250);
+  }
+  try {
+    if (window.firebase && firebase.auth) { var off = firebase.auth().onAuthStateChanged(function(u) { try { off(); } catch (e) {} if (u) autoLogin(); else { try { sessionStorage.removeItem(PK); } catch (e) {} } }); }
+  } catch (e) {}
+
+  /* Çıkış: kendi hesabıyla girenlerde Firebase oturumunu da kapat */
+  try {
+    var _lo = window.logout;
+    if (typeof _lo === 'function') window.logout = function() {
+      var r = _lo.apply(this, arguments);
+      try { var u = firebase.auth().currentUser; if (u && /@(per|ogr)\.bkmakademi\.com$/.test(u.email || '')) setTimeout(function() { firebase.auth().signOut(); }, 300); } catch (e) {}
+      return r;
+    };
+  } catch (e) {}
+})();
+</script>
+
+<script>
+// v518: Personel şifresi uygulamada değişince Firebase hesabı da otomatik eşitlenir; yönetici oturumunda arka planda toplu eşitleme.
+(function() {
+  var URL = 'https://europe-west1-bkm-sanal-koc.cloudfunctions.net/personelSifreSenkron', TS = 'bkm_per_sync_ts';
+  function call(body) {
+    try {
+      var u = firebase.auth().currentUser; if (!u) return Promise.resolve(null);
+      return u.getIdToken().then(function(t) { return fetch(URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + t }, body: JSON.stringify(body) }); })
+        .then(function(r) { return r.json(); }).catch(function() { return null; });
+    } catch (e) { return Promise.resolve(null); }
+  }
+  window.bkmPwSync = function(username, password) {
+    try {
+      var ud = (typeof usersData !== 'undefined' && Array.isArray(usersData)) ? usersData : [];
+      var u = ud.filter(function(x) { return x && String(x.username).trim().toLowerCase() === String(username).trim().toLowerCase(); })[0];
+      if (!u || u.role === 'student') return;
+      call({ hedef: username, sifre: password }).then(function(j) { if (j && !j.ok) console.warn('Firebase şifre eşitleme:', j.hata); });
+    } catch (e) {}
+  };
+  setInterval(function() {
+    try {
+      if (!(window.currentUser && window.currentUser.role === 'admin')) return;
+      var last = +localStorage.getItem(TS) || 0; if (Date.now() - last < 6 * 3600 * 1000) return;
+      localStorage.setItem(TS, String(Date.now()));
+      call({ hepsi: true }).then(function(j) { if (!(j && j.ok)) { try { localStorage.removeItem(TS); } catch (e) {} } });
+    } catch (e) {}
+  }, 90000);
 })();
 </script>
 </body>
