@@ -17705,13 +17705,13 @@
   (function() {
     var E = function(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
     var LS_K = 'bkm_kurumlar_v1', LS_A = 'bkm_kurum_active', LS_C = 'bkm_kurum_kod_last';
-    var DEF = [
+    var DEF = (window.BKMYIL && window.BKMYIL.ORG) ? [] : [
       { id: 'carsi', ad: 'BKM AKADEMİ ÇARŞI ŞUBESİ', branch: 'ÇARŞI ŞUBESİ', kod: 'BKMAKADEMICARSI', durum: 'aktif' },
       { id: 'karsiyaka', ad: 'BKM AKADEMİ KARŞIYAKA ŞUBESİ', branch: 'KARŞIYAKA ŞUBESİ', kod: 'BKMAKADEMIKARSIYAKA', durum: 'aktif' } ];
     var KR = window.KURUMLAR = DEF.map(function(d) { return Object.assign({}, d); }); KR.loaded = false;
-    function merge(saved) { if (!saved) return; KR.forEach(function(k) { var s = saved[k.id]; if (s) { if (s.kod) k.kod = String(s.kod); if (s.durum) k.durum = s.durum; } }); }
+    function merge(saved) { if (!saved) return; if (window.BKMYIL && window.BKMYIL.ORG) { Object.keys(saved).forEach(function(id) { var s = saved[id]; if (!s || typeof s !== 'object') return; var k = KR.filter(function(x) { return x.id === id; })[0]; if (!k) { k = { id: id, ad: s.ad || id, branch: s.branch || s.ad || id, kod: '', durum: 'aktif' }; KR.push(k); } if (s.ad) k.ad = String(s.ad); if (s.branch) k.branch = String(s.branch); }); } KR.forEach(function(k) { var s = saved[k.id]; if (s) { if (s.kod) k.kod = String(s.kod); if (s.durum) k.durum = s.durum; } }); }
     try { merge(JSON.parse(localStorage.getItem(LS_K))); } catch (e) {}
-    function cache() { var o = {}; KR.forEach(function(k) { o[k.id] = { kod: k.kod, durum: k.durum }; }); try { localStorage.setItem(LS_K, JSON.stringify(o)); } catch (e) {} }
+    function cache() { var o = {}; KR.forEach(function(k) { o[k.id] = { kod: k.kod, durum: k.durum, ad: k.ad, branch: k.branch }; }); try { localStorage.setItem(LS_K, JSON.stringify(o)); } catch (e) {} }
     function cloud() { return typeof fbDb !== 'undefined' && fbDb && isCloudReady; }
     (function attach(n) {
       if (cloud()) { fbDb.ref('kurumlar').on('value', function(sn) { merge(sn.val()); KR.loaded = true; cache(); }); return; }
@@ -32494,7 +32494,19 @@ return req("index"); })();
 (function() {
   var DOM_P = 'per.bkmakademi.com', PK = 'bkm_gate_pending';
   function sha1hex(s) { return crypto.subtle.digest('SHA-1', new TextEncoder().encode(s)).then(function(b) { return Array.prototype.map.call(new Uint8Array(b), function(x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
-  function emailFor(un) { un = String(un).trim().toLowerCase(); if (un.indexOf('@') > -1) return Promise.resolve(un); return sha1hex(un).then(function(h) { return 'p' + h.slice(0, 20) + '@' + DOM_P; }); }
+  function emailFor(un, org) { un = String(un).trim().toLowerCase(); if (un.indexOf('@') > -1) return Promise.resolve(un); return sha1hex(org ? org + '|' + un : un).then(function(h) { return 'p' + h.slice(0, 20) + '@' + DOM_P; }); }
+  /* v520: kurum kodundan kurumu (org) bul. orgCodes/<KOD> = <orgId> (herkese açık okuma). Bulunamazsa/okunamazsa '' (BKM) döner; kod doğrulamasını uygulama yapar. */
+  var ORGDB = 'https://bkm-sanal-koc-default-rtdb.europe-west1.firebasedatabase.app/orgCodes/';
+  function normKod(s) { return String(s || '').replace(/İ/g, 'I').replace(/ı/g, 'i').replace(/[çÇ]/g, 'C').replace(/[ğĞ]/g, 'G').replace(/[öÖ]/g, 'O').replace(/[şŞ]/g, 'S').replace(/[üÜ]/g, 'U').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function orgFor(k) {
+    var cur = (window.BKMYIL && window.BKMYIL.ORG) || '', n = normKod(k);
+    if (!n) return Promise.resolve(cur);
+    var ac = typeof AbortController === 'function' ? new AbortController() : null, to = ac ? setTimeout(function() { ac.abort(); }, 4000) : 0;
+    return fetch(ORGDB + n + '.json', ac ? { signal: ac.signal } : undefined).then(function(r) { return r.ok ? r.json() : null; }).then(function(v) {
+      if (to) clearTimeout(to);
+      return (typeof v === 'string' && /^[a-z0-9]{2,24}$/.test(v)) ? v : '';
+    }, function() { if (to) clearTimeout(to); return cur; });
+  }
   function esc(x) { return String(x || '').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 
   window.bkmGateExt = function(o, a) {
@@ -32503,13 +32515,13 @@ return req("index"); })();
       var old = o.querySelector('#bkmGateF'); if (!old) return;
       var f = document.createElement('form'); f.className = 'c'; f.id = 'bkmGateN'; f.autocomplete = 'on';
       var last = ''; try { last = localStorage.getItem('bkm_kurum_kod_last') || ''; } catch (e) {}
-      f.innerHTML = '<div style="text-align:center;margin-bottom:10px"><img alt="BKM Akademi" style="width:84px;height:84px;object-fit:contain;border-radius:18px" src="' + ((old.querySelector('img') || {}).src || './icon-192.png') + '"></div><h2 style="text-align:center">BKM Sanal Koç</h2><p>Kurum kodunuz, kullanıcı adınız ve şifrenizle giriş yapın.</p>' +
+      f.innerHTML = '<div style="text-align:center;margin-bottom:10px"><img data-logo="1" alt="BKM Akademi" style="width:84px;height:84px;object-fit:contain;border-radius:18px" src="' + ((old.querySelector('img') || {}).src || './icon-192.png') + '"></div><h2 style="text-align:center">BKM Sanal Koç</h2><p>Kurum kodunuz, kullanıcı adınız ve şifrenizle giriş yapın.</p>' +
         '<input id="bkmGateNK" type="text" placeholder="Kurum kodu" autocomplete="organization" value="' + esc(last) + '">' +
         '<input id="bkmGateNU" type="text" placeholder="Kullanıcı adı" autocomplete="username" required>' +
         '<input id="bkmGateNP" type="password" placeholder="Şifre" autocomplete="current-password" required>' +
         '<div class="e" id="bkmGateNM"></div><button type="submit" id="bkmGateNB">Giriş yap</button>' +
         '<div style="text-align:center;margin-top:12px"><a href="#" id="bkmGateNL" style="font-size:12px;color:#64748b">Yönetici e-postası ile giriş</a></div>';
-      old.style.display = 'none'; old.parentNode.insertBefore(f, old);
+      old.style.display = 'none'; old.parentNode.insertBefore(f, old); try { if (window.BKMORG && window.BKMORG.marka) window.BKMORG.apply(window.BKMORG.marka); } catch (e) {}
       var back = document.createElement('div'); back.style.cssText = 'text-align:center;margin-top:10px;display:none'; back.innerHTML = '<a href="#" style="font-size:12px;color:#fff">‹ Kullanıcı adı ile girişe dön</a>';
       old.parentNode.appendChild(back);
       f.querySelector('#bkmGateNL').onclick = function(ev) { ev.preventDefault(); f.style.display = 'none'; old.style.display = ''; back.style.display = 'block'; };
@@ -32521,7 +32533,10 @@ return req("index"); })();
         m.textContent = '';
         if (/^\d{11}$/.test(un)) { m.textContent = 'Öğrenci girişi bu ekrandan henüz açık değil.'; return; }
         b.disabled = true;
-        emailFor(un).then(function(em) {
+        orgFor(k).then(function(org) {
+          try { if (org) localStorage.setItem('bkm_org', org); else localStorage.removeItem('bkm_org'); } catch (e) {}
+          return emailFor(un, org);
+        }).then(function(em) {
           try { sessionStorage.setItem(PK, JSON.stringify({ k: k, u: un, p: pw, t: Date.now() })); } catch (e) {}
           try { localStorage.removeItem('bkm_active_session_user'); localStorage.removeItem('bkm_auto_login_user_v14'); } catch (e) {}
           return a.signInWithEmailAndPassword(em, pw);
@@ -32548,7 +32563,7 @@ return req("index"); })();
     var iv = setInterval(function() {
       try {
         if (!fired) {
-          var ok = Array.isArray(window.usersData) && window.usersData.length > 0 && document.getElementById('loginUsername') && document.getElementById('loginPassword') && typeof handleLogin === 'function';
+          var ok = Array.isArray(window.usersData) && window.usersData.length > 0 && (!(window.BKMYIL && window.BKMYIL.ORG) || (window.KURUMLAR && window.KURUMLAR.loaded)) && document.getElementById('loginUsername') && document.getElementById('loginPassword') && typeof handleLogin === 'function';
           if (ok) {
             fired = true;
             var kk = document.querySelectorAll('[id=loginKurum]'); for (var i = 0; i < kk.length; i++) kk[i].value = p.k || kk[i].value;
