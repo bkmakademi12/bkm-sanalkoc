@@ -55,3 +55,65 @@ exports.personelSenkron = functions.region(REGION).runWith({ timeoutSeconds: 120
     return res.status(500).json({ ok: false, hata: 'sunucu' });
   }
 });
+
+// ---- Uygulamadan otomatik eşitleme (Firebase oturum belirteci ile yetkilendirilir; şifre gönderilmez/doğrulanmaz) ----
+const OWNER = 'sbhttnhrn@gmail.com';
+exports.personelSifreSenkron = functions.region(REGION).runWith({ timeoutSeconds: 120 }).https.onRequest(async (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  if (req.method === 'OPTIONS') return res.status(204).send('');
+  if (req.method !== 'POST') return res.status(405).json({ ok: false, hata: 'yontem' });
+  try {
+    const m = /^Bearer (.+)$/.exec(String(req.get('Authorization') || ''));
+    if (!m) return res.status(401).json({ ok: false, hata: 'oturum' });
+    let tok;
+    try { tok = await admin.auth().verifyIdToken(m[1]); } catch (e) { return res.status(401).json({ ok: false, hata: 'oturum' }); }
+    const owner = String(tok.email || '').toLowerCase() === OWNER;
+    const isAdm = owner || tok.r === 'admin';
+    if (!isAdm && tok.r !== 'coach') return res.status(403).json({ ok: false, hata: 'yetki' });
+    const b = req.body || {};
+    const db = admin.database();
+    const uv = (await db.ref('usersData').once('value')).val();
+    const list = (Array.isArray(uv) ? uv : Object.values(uv || {})).filter(Boolean);
+    const staff = list.filter((x) => x.role && x.role !== 'student' && x.username);
+    const pwOf = async (u) => {
+      const ov = (await db.ref('passwordOverrides/' + encodeURIComponent(u.username)).once('value')).val();
+      return ov && ov.password ? String(ov.password) : String(u.password || '');
+    };
+    const yap = async (u, pw) => {
+      if (!pw || pw.length < 6 || pw.length > 200) return 'kisa';
+      const email = emailOf(u.username);
+      const claims = { r: u.role === 'admin' ? 'admin' : 'coach', b: u.branch || '', g: u.authGroup || '' };
+      let rec = null;
+      try { rec = await admin.auth().getUserByEmail(email); } catch (e) { if (e.code !== 'auth/user-not-found') throw e; }
+      if (!rec) rec = await admin.auth().createUser({ email, password: pw, displayName: String(u.username), emailVerified: true });
+      else await admin.auth().updateUser(rec.uid, { password: pw, displayName: String(u.username) });
+      await admin.auth().setCustomUserClaims(rec.uid, claims);
+      return 'ok';
+    };
+    if (b.hepsi) {
+      if (!isAdm) return res.status(403).json({ ok: false, hata: 'yetki' });
+      let n = 0, atlanan = 0;
+      for (const u of staff) { const r = await yap(u, await pwOf(u)); if (r === 'ok') n++; else atlanan++; }
+      return res.json({ ok: true, esitlenen: n, atlanan });
+    }
+    const hedef = String(b.hedef || '').trim();
+    const u = staff.find((x) => String(x.username).trim().toLowerCase() === hedef.toLowerCase());
+    if (!u) return res.status(404).json({ ok: false, hata: 'hesap-yok' });
+    const self = String(tok.email || '').toLowerCase() === emailOf(u.username);
+    if (!owner) {
+      if (!self) {
+        if (!isAdm) return res.status(403).json({ ok: false, hata: 'yetki' });
+        if (tok.b && tok.b !== 'Tümü' && tok.b !== u.branch) return res.status(403).json({ ok: false, hata: 'sube' });
+      }
+    }
+    const pw = typeof b.sifre === 'string' && b.sifre ? b.sifre : await pwOf(u);
+    const r = await yap(u, pw);
+    if (r !== 'ok') return res.status(400).json({ ok: false, hata: 'kisa' });
+    return res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ ok: false, hata: 'sunucu' });
+  }
+});
