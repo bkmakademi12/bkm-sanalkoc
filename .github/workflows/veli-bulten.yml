@@ -30,4 +30,5 @@ jobs:
           BKM_URL: https://bkm-sanal-koc.web.app
           BKM_USER: ${{ secrets.BKM_BULTEN_USER }}
           BKM_PASS: ${{ secrets.BKM_BULTEN_PASS }}
+          BKM_KURUM: ${{ secrets.BKM_BULTEN_KURUM }}
         run: node scripts/bulten.js
