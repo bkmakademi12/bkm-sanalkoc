@@ -5,7 +5,12 @@ on:
     - cron: '0 19 * * 0'
     - cron: '20 19 * * 0'
     - cron: '45 19 * * 0'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      hedef:
+        description: 'Boş = tüm kurumlar | bkm | kurum kimliği (örn. parabolsegem)'
+        required: false
+        default: ''
 
 concurrency:
   group: veli-bulten
@@ -14,7 +19,7 @@ concurrency:
 jobs:
   gonder:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,7 +28,7 @@ jobs:
       - name: Playwright kur
         run: |
           npm init -y >/dev/null
-          npm i playwright@1.49.0
+          npm i playwright@1.49.0 firebase-admin@12
           npx playwright install --with-deps chromium
       - name: Bülteni hazırla ve gönder
         env:
@@ -31,4 +36,5 @@ jobs:
           BKM_USER: ${{ secrets.BKM_BULTEN_USER }}
           BKM_PASS: ${{ secrets.BKM_BULTEN_PASS }}
           BKM_KURUM: ${{ secrets.BKM_BULTEN_KURUM }}
-        run: node scripts/bulten.js
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/calistir.js bulten "${{ github.event.inputs.hedef }}"
