@@ -3568,7 +3568,7 @@
     ST.removeItem = function(k) { return rI.call(this, this === window.localStorage ? mapKey(k) : k); };
   }
 
-  var Z = window.BKMYIL = { LEG: LEG, aktif: aktif, Y: Y, calisma: cal, ORG: ORG, orgBase: ORG ? 't/' + ORG : '', mapKey: mapKey, pathFor: pathFor, dayEnd: dayEnd, years: years, rawRef: null, orgRef: null, ready: false,
+  var Z = window.BKMYIL = { rawSet: function(k, v) { try { sI.call(window.localStorage, k, v); } catch (e) {} }, LEG: LEG, aktif: aktif, Y: Y, calisma: cal, ORG: ORG, orgBase: ORG ? 't/' + ORG : '', mapKey: mapKey, pathFor: pathFor, dayEnd: dayEnd, years: years, rawRef: null, orgRef: null, ready: false,
     mapUpdate: function(u) { var o = {}; Object.keys(u || {}).forEach(function(k) { o[pathFor(Y, k)] = u[k]; }); return o; },
     setCalisma: function(y) { try { if (y && y !== aktif) sI.call(localStorage, okey('bkm_yil_calisma'), y); else rI.call(localStorage, okey('bkm_yil_calisma')); } catch (e) {} location.reload(); },
     ddHtml: function(h) {
@@ -3724,7 +3724,7 @@
 
 
     
-    const BRANCHES = ['ÇARŞI ŞUBESİ', 'KARŞIYAKA ŞUBESİ'];
+    const BRANCHES = (function() { try { var Z = window.BKMYIL; if (Z && Z.ORG) { var m = JSON.parse(localStorage.getItem('bkm_marka_v1')); var b = m && m.subeler ? m.subeler.map(function(x) { return x.branch; }).filter(Boolean) : []; return b.length ? b : ['MERKEZ ŞUBESİ']; } } catch (e) {} return ['ÇARŞI ŞUBESİ', 'KARŞIYAKA ŞUBESİ']; })();
     const CLASSES = ['5-A', '6-A', '7-A', '7-B', '7-C', '7-D', '8-A', '8-B', '8-C', '8-D', '8-E', '8-F', '8-G'];
     
     // Temel Akademik Dersler (Kazanım ve Yeni Nesil ayrı girişli)
@@ -32497,7 +32497,7 @@ return req("index"); })();
   function isAdm() { return !!(currentUser && String(currentUser.username).toLowerCase() === 'admin'); }
   async function call(dry) {
     var pw = currentUser.password || prompt('Ana admin şifrenizi girin:'); if (!pw) return null;
-    var r = await fetch(URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ staffUser: currentUser.username, staffPass: pw, dry: !!dry }) });
+    var r = await fetch(URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ staffUser: currentUser.username, staffPass: pw, dry: !!dry, org: (window.BKMYIL && window.BKMYIL.ORG) || '' }) });
     var j = {}; try { j = await r.json(); } catch (e) {}
     if (!r.ok || !j.ok) { alert(j.hata === 'yetki' ? 'Yetki doğrulanamadı: şifre yanlış olabilir.' : 'Hata: ' + (j.hata || r.status)); return null; }
     return j;
@@ -32532,6 +32532,10 @@ return req("index"); })();
   /* v520: kurum kodundan kurumu (org) bul. orgCodes/<KOD> = <orgId> (herkese açık okuma). Bulunamazsa/okunamazsa '' (BKM) döner; kod doğrulamasını uygulama yapar. */
   var ORGDB = 'https://bkm-sanal-koc-default-rtdb.europe-west1.firebasedatabase.app/orgCodes/';
   function normKod(s) { return String(s || '').replace(/İ/g, 'I').replace(/ı/g, 'i').replace(/[çÇ]/g, 'C').replace(/[ğĞ]/g, 'G').replace(/[öÖ]/g, 'O').replace(/[şŞ]/g, 'S').replace(/[üÜ]/g, 'U').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function orgMarka(org) {
+    if (!org) return Promise.resolve();
+    return fetch(ORGDB.replace('orgCodes/', 'orgDir/') + org + '.json').then(function(r) { return r.ok ? r.json() : null; }).then(function(v) { if (v && window.BKMYIL && BKMYIL.rawSet) BKMYIL.rawSet('o:' + org + ':bkm_marka_v1', JSON.stringify(v)); }, function() {});
+  }
   function orgFor(k) {
     var cur = (window.BKMYIL && window.BKMYIL.ORG) || '', n = normKod(k);
     if (!n) return Promise.resolve(cur);
@@ -32569,7 +32573,7 @@ return req("index"); })();
         b.disabled = true;
         orgFor(k).then(function(org) {
           try { if (org) localStorage.setItem('bkm_org', org); else localStorage.removeItem('bkm_org'); } catch (e) {}
-          return emailFor(un, org);
+          return orgMarka(org).then(function() { return emailFor(un, org); });
         }).then(function(em) {
           try { sessionStorage.setItem(PK, JSON.stringify({ k: k, u: un, p: pw, t: Date.now() })); } catch (e) {}
           try { localStorage.removeItem('bkm_active_session_user'); localStorage.removeItem('bkm_auto_login_user_v14'); } catch (e) {}
@@ -32665,7 +32669,7 @@ return req("index"); })();
   var L = { mudur: 'm', rehber: 'r', ogretmen: 't', ogrenci: 'o' };
   var DEFP = { kurs: 'mrto', etut: 'mrto', qs: 'mrto', asistan: 'mr', acc: 'm', kayit: 'm', exam: 'mrt', kmod: 'mrt', burs: 'm', rg: 'mrto',
     uyari: 'mrt', uyari2: 'mrt', dprog: 'mrto', yk: 'mrto', ykt: 'mr', tht: 'mrt', thtY: 'm', ogrsinav: 'o', ogrgs: 'o', ogrg: 'mrt', anket: 'mrto',
-    ogrnabiz: 'mrt', rbsube: 'm', lgsA: 'mr', yetki: '', perSenk: '', ogrAuth: '', ogrTemizle: '' };
+    ogrnabiz: 'mrt', rbsube: 'm', lgsA: 'mr', yetki: '', platform: '', perSenk: '', ogrAuth: '', ogrTemizle: '' };
   // Bölüm bazında istisnalar (öğretmen: sınav sonuçları/analiz/hata kitapçığı görür; deneme tanımlama, kurum sınavı, oturma planı ve ayarlar yalnızca müdür/rehber)
   var DEFK = { 'acc:tea': '', 'exam:denemeler': 'mr', 'exam:sinavlar': 'mrt', 'exam:kurum-sinavlari': 'mr', 'exam:sinav-analizi': 'mrt', 'exam:sinav-karsilastirma': 'mrt',
     'exam:hata-kitapcigi': 'mrt', 'exam:sinav-oturma-plani': 'mr', 'exam:ayarlar': 'm',
@@ -32912,6 +32916,107 @@ return req("index"); })();
     var col = (typeof BKM_C !== 'undefined' && BKM_C.red) || '#F00000';
     H.push({ id: 'yetki', title: 'KULLANICI YETKİLENDİRME', icon: 'fa-user-shield', color: col, items: [
       { name: 'Yetkileri Düzenle', key: 'yetki', staff: 1, vis: function() { return main(); }, desc: 'Hangi grup / kişi hangi modülü ve bölümü görsün', go: function() { open(); } } ] });
+    try { if (typeof hubRender === 'function') hubRender(); } catch (e) {}
+  }
+  addMenu();
+})();
+</script>
+<script>
+// v529: PLATFORM — yeni kurum ekleme/yönetme ekranı (yalnızca BKM ana admini; Cloud Function "platform" çağrılır).
+(function() {
+  'use strict';
+  var URLP = 'https://europe-west1-bkm-sanal-koc.cloudfunctions.net/platform';
+  function main() { try { return isMainAdmin() && !(window.BKMYIL && window.BKMYIL.ORG); } catch (e) { return false; } }
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function pass() { var p = currentUser && currentUser.password; if (!p) p = prompt('Ana admin şifrenizi girin:'); return p || ''; }
+  function api(body) {
+    var pw = pass(); if (!pw) return Promise.resolve({ ok: false, hata: 'iptal' });
+    body.staffUser = 'admin'; body.staffPass = pw;
+    return fetch(URLP, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function(r) { return r.json().catch(function() { return { ok: false, hata: 'http' + r.status }; }); }).catch(function(e) { return { ok: false, hata: 'baglanti' }; });
+  }
+  var HATA = { yetki: 'Yetki doğrulanamadı (ana admin şifresi yanlış olabilir).', kimlik: 'Kurum kimliği 2-24 küçük harf/rakam olmalı ve ayrılmış bir ad olmamalı.', ad: 'Kurum adı 3-80 karakter olmalı.', logo: 'Logo geçersiz (en çok ~150 KB görsel).', sifre: 'Yönetici şifresi en az 6 karakter olmalı.', var: 'Bu kurum kimliği zaten var.', 'kod-var': 'Bu kurum kodu zaten kullanılıyor.', kod: 'Kurum kodu en az 4 harf/rakam olmalı.', 'sube-tekrar': 'Aynı şube adı iki kez yazılmış.', 'sube-var': 'Bu şube zaten var.', yok: 'Kurum bulunamadı.', baglanti: 'Bağlantı kurulamadı.', sunucu: 'Sunucu hatası.', iptal: 'İptal edildi.', http404: 'Sunucu işlevi bulunamadı (Functions henüz yüklenmedi).' };
+  function hata(r) { return HATA[r.hata] || ('Hata: ' + r.hata); }
+  function css() {
+    if (document.getElementById('plCss')) return; var c = document.createElement('style'); c.id = 'plCss';
+    c.textContent = '#plOv{position:fixed;inset:0;z-index:2147482600;background:rgba(15,23,42,.6);display:flex;align-items:flex-start;justify-content:center;padding:2vh 10px;overflow:auto}#plBox{background:#fff;border-radius:14px;width:min(900px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35);color:#0f172a}' +
+      '#plBox .h{display:flex;gap:10px;align-items:center;padding:14px 18px;border-bottom:1px solid #e2e8f0}#plBox .h b{flex:1;font-size:17px}#plBox .b{padding:14px 18px 20px}#plBox button{border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;background:#f1f5f9}#plBox button.p{background:#0201E3;color:#fff}' +
+      '#plBox input,#plBox textarea{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:8px;box-sizing:border-box;font:inherit}#plBox label{display:block;font-size:12px;font-weight:700;color:#475569;margin:10px 0 3px}' +
+      '#plBox .k{border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin:10px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap}#plBox .k img{width:48px;height:48px;object-fit:contain;border-radius:10px;background:#f8fafc}#plBox .g{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}@media(max-width:640px){#plBox .g{grid-template-columns:1fr}}';
+    document.head.appendChild(c);
+  }
+  var LST = [];
+  function box(h) { var b = document.getElementById('plBox'); if (b) b.innerHTML = h; }
+  function open() {
+    if (!main()) { alert('Bu bölüm yalnızca BKM ana admini içindir.'); return; }
+    css(); var o = document.getElementById('plOv'); if (o) o.remove();
+    o = document.createElement('div'); o.id = 'plOv'; o.innerHTML = '<div id="plBox"></div>'; document.body.appendChild(o);
+    box('<div class="h"><b>🏢 Platform</b></div><div class="b">Yükleniyor…</div>'); liste();
+  }
+  function close() { var o = document.getElementById('plOv'); if (o) o.remove(); }
+  function liste() {
+    api({ islem: 'liste' }).then(function(r) {
+      if (!r.ok) { box('<div class="h"><b>🏢 Platform</b><button data-pl="close">Kapat</button></div><div class="b" style="color:#b91c1c">' + E(hata(r)) + '</div>'); return; }
+      LST = r.kurumlar || [];
+      var h = '<div class="h"><b>🏢 Platform — Kurumlar</b><button class="p" data-pl="new">+ Yeni kurum</button><button data-pl="close">Kapat</button></div><div class="b"><div style="color:#64748b;font-size:12px">BKM Akademi ana kurumdur (burada listelenmez). Aşağıdaki kurumlar kendi verileriyle ayrı çalışır; giriş ekranında kendi kurum koduyla girerler.</div>';
+      if (!LST.length) h += '<div style="padding:24px;text-align:center;color:#64748b">Henüz kurum eklenmedi.</div>';
+      LST.forEach(function(k) {
+        h += '<div class="k"><div style="width:14px;height:48px;border-radius:6px;background:' + E(k.renk || '#0201E3') + '"></div><div style="flex:1;min-width:200px"><b>' + E(k.ad) + '</b> <span style="color:#64748b;font-size:12px">(' + E(k.id) + ')</span><div style="font-size:12px;color:#475569;margin-top:2px">' +
+          (k.subeler || []).map(function(s) { return E(s.branch) + ': <code>' + E(s.kod) + '</code>'; }).join(' · ') + '</div></div>' +
+          '<button data-pl="sube" data-id="' + E(k.id) + '">+ Şube</button><button data-pl="marka" data-id="' + E(k.id) + '">Logo / renk</button><button data-pl="sifre" data-id="' + E(k.id) + '">Yönetici şifresi</button></div>';
+      });
+      box(h + '</div>');
+    });
+  }
+  function form() {
+    box('<div class="h"><b>🏢 Yeni kurum</b><button data-pl="liste">‹ Geri</button></div><div class="b"><div class="g">' +
+      '<div><label>Kurum adı</label><input id="plAd" placeholder="Örn. Parabol Segem"></div><div><label>Kısa ad (başlıkta görünür)</label><input id="plKisa" placeholder="Örn. Parabol"></div>' +
+      '<div><label>Kurum kimliği (küçük harf/rakam, sonradan değişmez)</label><input id="plId" placeholder="parabol"></div><div><label>Ana renk</label><input id="plRenk" type="color" value="#0201E3" style="height:38px;padding:2px"></div>' +
+      '<div><label>Logo (PNG/JPG, kare olması iyi)</label><input id="plLogo" type="file" accept="image/*"></div><div><label>Kurum yöneticisi adı soyadı</label><input id="plYad" placeholder="Ad Soyad"></div>' +
+      '<div><label>Yönetici şifresi (kullanıcı adı: <b>admin</b>)</label><input id="plSif" type="text" placeholder="en az 6 karakter"></div><div></div></div>' +
+      '<label>Şubeler — her satıra bir şube: <code>Şube adı, kurum kodu</code> (kod boşsa otomatik üretilir)</label><textarea id="plSub" rows="4" placeholder="Merkez, parabolsegem&#10;Çarşı, parabolcarsi"></textarea>' +
+      '<div id="plMsg" style="margin-top:10px;color:#b91c1c;font-size:13px"></div><div style="margin-top:12px"><button class="p" data-pl="kaydet">Kurumu oluştur</button></div></div>');
+  }
+  function logoOku(inp, cb) {
+    var f = inp && inp.files && inp.files[0]; if (!f) { cb(''); return; }
+    var r = new FileReader(); r.onload = function() {
+      var im = new Image(); im.onload = function() {
+        var S = 256, c = document.createElement('canvas'); c.width = c.height = S; var x = c.getContext('2d'), k = Math.min(S / im.width, S / im.height), w = im.width * k, h = im.height * k;
+        x.clearRect(0, 0, S, S); x.drawImage(im, (S - w) / 2, (S - h) / 2, w, h); cb(c.toDataURL('image/png'));
+      }; im.onerror = function() { cb(null); }; im.src = r.result;
+    }; r.onerror = function() { cb(null); }; r.readAsDataURL(f);
+  }
+  function kaydet() {
+    var $ = function(i) { return document.getElementById(i); }, m = $('plMsg'); m.textContent = '';
+    var subeler = String($('plSub').value || '').split('\n').map(function(l) { return l.trim(); }).filter(Boolean).map(function(l) { var p = l.split(','); return { ad: (p[0] || '').trim(), kod: (p.slice(1).join(',') || '').trim() }; });
+    logoOku($('plLogo'), function(logo) {
+      if (logo === null) { m.textContent = 'Logo okunamadı.'; return; }
+      var body = { islem: 'ekle', id: $('plId').value.trim().toLowerCase(), ad: $('plAd').value.trim(), kisa: $('plKisa').value.trim(), renk: $('plRenk').value, logo: logo, subeler: subeler, yoneticiAd: $('plYad').value.trim(), yoneticiSifre: $('plSif').value };
+      m.style.color = '#334155'; m.textContent = 'Oluşturuluyor…';
+      api(body).then(function(r) {
+        if (!r.ok) { m.style.color = '#b91c1c'; m.textContent = hata(r) + (r.kod ? ' (' + r.kod + ')' : ''); return; }
+        box('<div class="h"><b>✅ Kurum oluşturuldu</b><button data-pl="liste">Kurumlar</button></div><div class="b"><p><b>' + E(body.ad) + '</b> hazır. Kurum yöneticisine şunları iletin:</p><div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;line-height:1.8">' +
+          r.kodlar.map(function(k) { return E(k.ad) + ' kurum kodu: <b>' + E(k.kod) + '</b>'; }).join('<br>') + '<br>Kullanıcı adı: <b>admin</b><br>Şifre: <b>' + E(body.yoneticiSifre) + '</b></div><p style="font-size:12px;color:#64748b">Yönetici ilk girişte yetkileri, personeli ve öğrencileri kendisi ekler. Personel eklendikten sonra hub\'daki "Personel Giriş Hesaplarını Eşitle" ile giriş hesapları açılır.</p></div>');
+      });
+    });
+  }
+  document.addEventListener('click', function(e) {
+    var t = e.target.closest && e.target.closest('[data-pl]'); if (!t || !document.getElementById('plOv')) return;
+    var a = t.dataset.pl, id = t.dataset.id;
+    if (a === 'close') close(); else if (a === 'liste') liste(); else if (a === 'new') form(); else if (a === 'kaydet') kaydet();
+    else if (a === 'sube') { var ad = prompt('Yeni şube adı (örn. Merkez):'); if (!ad) return; var kod = prompt('Bu şubenin kurum kodu (boş bırakırsanız otomatik):', ''); api({ islem: 'subeEkle', id: id, sube: ad, kod: kod || '' }).then(function(r) { if (!r.ok) alert(hata(r)); else { alert('Şube eklendi.\nKurum kodu: ' + r.kod); liste(); } }); }
+    else if (a === 'sifre') { var p = prompt('Bu kurumun yöneticisi (admin) için yeni şifre (en az 6 karakter):'); if (!p) return; api({ islem: 'yoneticiSifre', id: id, yoneticiSifre: p }).then(function(r) { alert(r.ok ? 'Şifre değiştirildi.' : hata(r)); }); }
+    else if (a === 'marka') {
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+      var renk = prompt('Yeni ana renk (örn. #12AA55). Boş bırakırsanız renk değişmez:', ''); 
+      inp.onchange = function() { logoOku(inp, function(logo) { var b = { islem: 'guncelle', id: id }; if (renk) b.renk = renk; if (logo) b.logo = logo; if (!renk && !logo) return; api(b).then(function(r) { alert(r.ok ? 'Güncellendi.' : hata(r)); liste(); }); }); };
+      if (renk) { var b2 = { islem: 'guncelle', id: id, renk: renk }; if (confirm('Logo da değiştirilsin mi? (İptal = yalnızca renk güncellenir)')) inp.click(); else api(b2).then(function(r) { alert(r.ok ? 'Güncellendi.' : hata(r)); liste(); }); }
+      else inp.click();
+    }
+  });
+  window.bkmPlatformAc = open;
+  function addMenu() {
+    var H = window.HUB_MENUS; if (!H || H.some(function(m) { return m.id === 'platform'; })) return;
+    H.push({ id: 'platform', title: 'PLATFORM', icon: 'fa-building', color: '#0f766e', items: [{ name: 'Kurumlar (Platform)', key: 'platform', staff: 1, vis: function() { return main(); }, desc: 'Yeni kurum ekle: ad, logo, renk, kurum kodu ve ilk yönetici hesabı', go: function() { open(); } }] });
     try { if (typeof hubRender === 'function') hubRender(); } catch (e) {}
   }
   addMenu();
