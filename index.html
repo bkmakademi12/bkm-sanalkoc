@@ -3545,55 +3545,112 @@
   var LEG = '2026-2027', V = /^\d{4}-\d{4}$/;
   var ST = Storage.prototype, gI = ST.getItem, sI = ST.setItem, rI = ST.removeItem;
   function raw(k) { try { return gI.call(window.localStorage, k); } catch (e) { return null; } }
-  var aktif = raw('bkm_yil_aktif'); if (!V.test(aktif || '')) aktif = LEG;
-  var cal = raw('bkm_yil_calisma'); if (!V.test(cal || '')) cal = '';
+  // v519: ÇOK KURUMLU ALTYAPI — kurum (org) kimliği: ?org=xxx → kalıcı; boş/bkm → varsayılan BKM (kök yollar). Yeni kurumlar t/<org>/… altında tutulur.
+  var HOSTORG = { /* 'sanalkoc.ornekkurum.com': 'ornek' */ };
+  var ORGRE = /^[a-z0-9]{2,24}$/;
+  var ORG = (function() { try { var q = new URLSearchParams(location.search).get('org'); if (q !== null) { q = q.trim().toLowerCase(); if (q === '' || q === 'bkm') { rI.call(window.localStorage, 'bkm_org'); return ''; } if (ORGRE.test(q) && !/^(t|yil|bkm|platform|kurumlar)$/.test(q)) { sI.call(window.localStorage, 'bkm_org', q); return q; } } var h = HOSTORG[location.hostname]; if (h && ORGRE.test(h)) return h; var sv = raw('bkm_org'); return ORGRE.test(sv || '') ? sv : ''; } catch (e) { return ''; } })();
+  function okey(k) { return ORG ? 'o:' + ORG + ':' + k : k; }
+  var aktif = raw(okey('bkm_yil_aktif')); if (!V.test(aktif || '')) aktif = LEG;
+  var cal = raw(okey('bkm_yil_calisma')); if (!V.test(cal || '')) cal = '';
   var Y = cal || aktif;
   // Firebase kökleri: yıldan bağımsız
   var GFB = /^(usersData|passwordOverrides|rolePerms|fcmTokens|parentPins|studentPhotos|kursKayit|kursKayitFoto|lgsSonuclari|lgsYerlestirme|uyeler|uyeTc|kurumAyar|bursPages|bursApp|bursKey|bursAyar|bursSonuc|bursSinav|bursSnc|tahta|smsAyar|smsKuyruk|notifMig|booksMig|noSeed|kurumKodMig115|veriKullanim|notifications|notifById|pokes|yil|\.info|\.sv)$/;
   // Yerel depo: yıldan bağımsız anahtarlar
   var GLS = /^(bkm_(active_session_user|auto_login_user_v14|saved_accounts_v14|users_data_v14|pw_overrides_v1|role_perms_v1|push_key|view_mode|student_photos_v14|pins_migrated|kayit_|ai_|sms_tpl|kurumlar_v1|heal_ts_v1|yil_|no_seed_v14|books_restored_v2|notifications_v14|reports_cleared_seen|yuzdelik)|parent_pin_|bv_|dd_kurum|dd_sayfa|dd_oto|dd_yayin)/;
-  function mapKey(k) { k = String(k); return (Y === LEG || GLS.test(k)) ? k : 'y:' + Y + ':' + k; }
-  function pathFor(year, p) { p = String(p || '').replace(/^\/+|\/+$/g, ''); if (!p) return p; var root = p.split('/')[0]; if (year === LEG || GFB.test(root)) return p; return 'yil/' + year + '/' + p; }
+  function mapKey(k) { k = String(k); if (k === 'bkm_org') return k; var b = (Y === LEG || GLS.test(k)) ? k : 'y:' + Y + ':' + k; return ORG ? 'o:' + ORG + ':' + b : b; }
+  function pathFor(year, p) { p = String(p || '').replace(/^\/+|\/+$/g, ''); if (!p) return p; var root = p.split('/')[0]; var q = (year === LEG || GFB.test(root)) ? p : 'yil/' + year + '/' + p; if (ORG && root !== '.info' && root !== '.sv') q = 't/' + ORG + '/' + q; return q; }
   function dayEnd(y) { var a = parseInt(String(y).split('-')[0], 10); return (a + 1) + '-07-01'; } // yıl sonu: ertesi yıl 1 Temmuz
   function years() { var s = parseInt(LEG, 10), e = Math.max(s + 3, parseInt(aktif, 10) + 2, parseInt(Y, 10) + 1), o = []; for (var i = s; i <= e; i++) o.push(i + '-' + (i + 1)); return o; }
 
-  if (Y !== LEG) {
+  if (Y !== LEG || ORG) {
     ST.getItem = function(k) { return gI.call(this, this === window.localStorage ? mapKey(k) : k); };
     ST.setItem = function(k, v) { return sI.call(this, this === window.localStorage ? mapKey(k) : k, v); };
     ST.removeItem = function(k) { return rI.call(this, this === window.localStorage ? mapKey(k) : k); };
   }
 
-  var Z = window.BKMYIL = { LEG: LEG, aktif: aktif, Y: Y, calisma: cal, mapKey: mapKey, pathFor: pathFor, dayEnd: dayEnd, years: years, rawRef: null, ready: false,
+  var Z = window.BKMYIL = { LEG: LEG, aktif: aktif, Y: Y, calisma: cal, ORG: ORG, orgBase: ORG ? 't/' + ORG : '', mapKey: mapKey, pathFor: pathFor, dayEnd: dayEnd, years: years, rawRef: null, orgRef: null, ready: false,
     mapUpdate: function(u) { var o = {}; Object.keys(u || {}).forEach(function(k) { o[pathFor(Y, k)] = u[k]; }); return o; },
-    setCalisma: function(y) { try { if (y && y !== aktif) sI.call(localStorage, 'bkm_yil_calisma', y); else rI.call(localStorage, 'bkm_yil_calisma'); } catch (e) {} location.reload(); },
+    setCalisma: function(y) { try { if (y && y !== aktif) sI.call(localStorage, okey('bkm_yil_calisma'), y); else rI.call(localStorage, okey('bkm_yil_calisma')); } catch (e) {} location.reload(); },
     ddHtml: function(h) {
-      if (Y === LEG) return h;
-      var s = '<script>(function(){try{var P=window.parent.BKMYIL;if(!P||P.Y===P.LEG)return;var S=Storage.prototype,g=S.getItem,s=S.setItem,r=S.removeItem;S.getItem=function(k){return g.call(this,this===window.localStorage?P.mapKey(k):k)};S.setItem=function(k,v){return s.call(this,this===window.localStorage?P.mapKey(k):k,v)};S.removeItem=function(k){return r.call(this,this===window.localStorage?P.mapKey(k):k)}}catch(e){}})()<\/script>';
+      if (Y === LEG && !ORG) return h;
+      var s = '<script>(function(){try{var P=window.parent.BKMYIL;if(!P||(P.Y===P.LEG&&!P.ORG))return;var S=Storage.prototype,g=S.getItem,s=S.setItem,r=S.removeItem;S.getItem=function(k){return g.call(this,this===window.localStorage?P.mapKey(k):k)};S.setItem=function(k,v){return s.call(this,this===window.localStorage?P.mapKey(k):k,v)};S.removeItem=function(k){return r.call(this,this===window.localStorage?P.mapKey(k):k)}}catch(e){}})()<\/script>';
       return String(h).replace(/<head>/i, '<head>' + s);
     },
     patch: function(db) {
       try {
-        var orig = db.ref.bind(db); Z.rawRef = orig; Z.ready = true;
-        if (Y !== LEG) {
-          var rootP = { update: function(u) { return orig().update(Z.mapUpdate(u)); }, child: function(c) { return db.ref(c); }, set: function(v) { return orig().set(v); }, once: function() { return orig().once.apply(orig(), arguments); }, on: function() { var r = orig(); return r.on.apply(r, arguments); }, off: function() { var r = orig(); return r.off.apply(r, arguments); } };
+        var orig = db.ref.bind(db); Z.rawRef = orig; Z.orgRef = function(p) { return orig(pathFor(LEG, p)); }; Z.ready = true;
+        if (Y !== LEG || ORG) {
+          var ob = function() { return Z.orgBase ? orig(Z.orgBase) : orig(); };
+          var rootP = { update: function(u) { return ob().update(Z.mapUpdate(u)); }, child: function(c) { return db.ref(c); }, set: function(v) { return ob().set(v); }, once: function() { return ob().once.apply(ob(), arguments); }, on: function() { var r = ob(); return r.on.apply(r, arguments); }, off: function() { var r = ob(); return r.off.apply(r, arguments); } };
           db.ref = function(p) { if (p == null || String(p).replace(/\//g, '') === '') return rootP; return orig(pathFor(Y, p)); };
         }
         // aktif yıl bulutta tutulur (kurumAyar/aktifYil)
-        orig('kurumAyar/aktifYil').on('value', function(sn) {
+        orig(pathFor(LEG, 'kurumAyar/aktifYil')).on('value', function(sn) {
           var v = sn.val(); if (!V.test(v || '')) v = LEG;
           if (v !== aktif) {
-            try { sI.call(localStorage, 'bkm_yil_aktif', v); } catch (e) {}
+            try { sI.call(localStorage, okey('bkm_yil_aktif'), v); } catch (e) {}
             var guard = 'bkm_yil_rl'; try { if (sessionStorage.getItem(guard) === v) return; sessionStorage.setItem(guard, v); } catch (e) {}
             if (!cal) { aktif = v; setTimeout(function() { location.reload(); }, 300); } else { Z.aktifYeni = v; try { window.dispatchEvent(new Event('bkmYilAktif')); } catch (e) {} }
           } else { try { sessionStorage.removeItem('bkm_yil_rl'); } catch (e) {} }
         });
       } catch (e) { console.warn('Yıl çekirdeği hatası', e); }
       // yönetici olmayan kullanıcı eski bir "çalışma yılı" seçimiyle açılmışsa aktif yıla döndür
-      if (cal) { var n = 0, iv = setInterval(function() { n++; try { if (typeof currentUser !== 'undefined' && currentUser) { clearInterval(iv); if (currentUser.role !== 'admin') { rI.call(localStorage, 'bkm_yil_calisma'); location.reload(); } } } catch (e) {} if (n > 80) clearInterval(iv); }, 700); }
+      if (cal) { var n = 0, iv = setInterval(function() { n++; try { if (typeof currentUser !== 'undefined' && currentUser) { clearInterval(iv); if (currentUser.role !== 'admin') { rI.call(localStorage, okey('bkm_yil_calisma')); location.reload(); } } } catch (e) {} if (n > 80) clearInterval(iv); }, 700); }
     }
   };
 })();
 
+</script>
+<script>
+/* v519: KURUM MARKASI (çok kurumlu altyapı). BKM (varsayılan) için hiçbir şey yapmaz.
+ * Marka kaydı: orgDir/<org> = {ad, kisa, logo, renk} (herkese açık, küçük). Önbellek: yerel depo (kuruma özel anahtar).
+ * Ekranda görünen "BKM AKADEMİ" / "BKM Sanal Koç" metinleri kurum adıyla değiştirilir; logo ve sekme başlığı güncellenir. */
+(function() {
+  'use strict';
+  var Z = window.BKMYIL; if (!Z || !Z.ORG) { window.BKMORG = { org: '', ad: 'BKM AKADEMİ', marka: null }; return; }
+  var ORG = Z.ORG, K = 'bkm_marka_v1', B = window.BKMORG = { org: ORG, ad: ORG.toUpperCase(), marka: null };
+  function cache() { try { return JSON.parse(localStorage.getItem(K)); } catch (e) { return null; } }
+  function save(m) { try { localStorage.setItem(K, JSON.stringify(m)); } catch (e) {} }
+  var tmr = 0;
+  function conv(t, ad) { return t.replace(/BKM AKADEMİ/g, ad).replace(/BKM Akademi/g, ad).replace(/BKM Sanal Koç/g, ad + ' Sanal Koç'); }
+  function walk(root) {
+    var ad = B.ad; if (!ad || !root) return;
+    try {
+      var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n, a = [];
+      while ((n = w.nextNode())) { var v = n.nodeValue; if (v && v.indexOf('BKM') > -1) { var p = n.parentNode && n.parentNode.nodeName; if (p === 'SCRIPT' || p === 'STYLE' || p === 'TEXTAREA') continue; a.push(n); } }
+      a.forEach(function(x) { var nv = conv(x.nodeValue, ad); if (nv !== x.nodeValue) x.nodeValue = nv; });
+    } catch (e) {}
+  }
+  function apply(m) {
+    if (!m) return; B.marka = m;
+    if (m.ad) B.ad = String(m.ad);
+    if (m.logo && /^(data:image\/|https:\/\/)/.test(m.logo)) {
+      window.BKM_LOGO = m.logo;
+      document.querySelectorAll('img[data-logo], #bkmGateL, #bootCover img, .hub-brand img').forEach(function(i) { try { i.src = m.logo; i.style.display = ''; } catch (e) {} });
+    }
+    try {
+      var t = document.querySelector('title'); if (t) t.textContent = (B.ad) + ' - Sanal Koç';
+      [['apple-mobile-web-app-title', B.ad], ['application-name', B.ad]].forEach(function(a) { var e = document.querySelector('meta[name="' + a[0] + '"]'); if (e) e.setAttribute('content', a[1]); });
+      if (m.renk && /^#[0-9a-fA-F]{6}$/.test(m.renk)) { var tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', m.renk); document.documentElement.style.setProperty('--org-renk', m.renk); }
+    } catch (e) {}
+    walk(document.body);
+  }
+  window.BKMORG.apply = function(m) { save(m); apply(m); };
+  function init() {
+    var c = cache(); if (c) apply(c);
+    try { new MutationObserver(function() { if (tmr) return; tmr = setTimeout(function() { tmr = 0; walk(document.body); }, 250); }).observe(document.body, { childList: true, subtree: true, characterData: true }); } catch (e) {}
+    (function load(n) {
+      try {
+        if (window.fbDb && Z.rawRef && typeof isCloudReady !== 'undefined' && isCloudReady) {
+          Z.rawRef('orgDir/' + ORG).once('value').then(function(sn) { var v = sn.val(); if (v) { save(v); apply(v); } }, function() {});
+          return;
+        }
+      } catch (e) {}
+      if (n < 40) setTimeout(function() { load(n + 1); }, 1500);
+    })(0);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
 </script>
 <script>
 
@@ -28406,7 +28463,7 @@ window.BKM_OKUL_PROJE = ["Cumhuriyet Kız Anadolu İmam Hatip Lisesi (Proje Okul
     el.innerHTML = '<div class="bkmdp bkmdp-bos">Ders programı yükleniyor…</div>';
     if (o.veri) al(o.veri);
     else if (!o.dbUrl && global.firebase && global.firebase.database) {
-      var ref = global.firebase.database().ref(o.yol);
+      var ref = ((typeof fbDb !== 'undefined' && fbDb) || global.firebase.database()).ref(o.yol);
       var cb = function (snap) { al(snap.val()); };
       ref.on('value', cb); kapat = function () { ref.off('value', cb); };
     } else if (o.dbUrl) {
@@ -31084,7 +31141,7 @@ return req("index"); })();
   window.kyAktifSet = function() {
     if (!isMain() || !ready()) { alert('Bu işlem için ana yönetici olarak bağlı olmalısınız.'); return; } var y = document.getElementById('kyAktifSel').value; if (y === Z.aktif) { alert('Bu yıl zaten aktif.'); return; }
     if (!confirm('Kurumun AKTİF yılı ' + y + ' olacak.\n\nTüm kullanıcılar (öğrenci, öğretmen, veli) bu yılın verilerini görecek; başlangıçta boş olacaktır. Eski yıl verileri silinmez.\n\nEski yılın kayıtlarını sonlandırmayı ve gerekli verileri kopyalamayı unutmayın.\n\nDevam edilsin mi?')) return;
-    Z.rawRef('kurumAyar/aktifYil').set(y).then(function() { try { localStorage.setItem('bkm_yil_aktif', y); } catch (e) {} Z.setCalisma(''); }, function() { alert('Kaydedilemedi. Yetki ya da bağlantı sorunu olabilir.'); });
+    Z.orgRef('kurumAyar/aktifYil').set(y).then(function() { try { localStorage.setItem('bkm_yil_aktif', y); } catch (e) {} Z.setCalisma(''); }, function() { alert('Kaydedilemedi. Yetki ya da bağlantı sorunu olabilir.'); });
   };
   window.kySonlandirBtn = function() {
     var y = document.getElementById('kySonY').value, d = document.getElementById('kySonD').value || today(); if (!window.kyYilSonlandir) return;
