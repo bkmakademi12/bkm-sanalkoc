@@ -3554,7 +3554,7 @@
   var cal = raw(okey('bkm_yil_calisma')); if (!V.test(cal || '')) cal = '';
   var Y = cal || aktif;
   // Firebase kökleri: yıldan bağımsız
-  var GFB = /^(usersData|passwordOverrides|rolePerms|fcmTokens|parentPins|studentPhotos|kursKayit|kursKayitFoto|lgsSonuclari|lgsYerlestirme|uyeler|uyeTc|kurumAyar|bursPages|bursApp|bursKey|bursAyar|bursSonuc|bursSinav|bursSnc|tahta|smsAyar|smsKuyruk|notifMig|booksMig|noSeed|kurumKodMig115|veriKullanim|notifications|notifById|pokes|yil|\.info|\.sv)$/;
+  var GFB = /^(usersData|passwordOverrides|rolePerms|userPerms|fcmTokens|parentPins|studentPhotos|kursKayit|kursKayitFoto|lgsSonuclari|lgsYerlestirme|uyeler|uyeTc|kurumAyar|bursPages|bursApp|bursKey|bursAyar|bursSonuc|bursSinav|bursSnc|tahta|smsAyar|smsKuyruk|notifMig|booksMig|noSeed|kurumKodMig115|veriKullanim|notifications|notifById|pokes|yil|\.info|\.sv)$/;
   // Yerel depo: yıldan bağımsız anahtarlar
   var GLS = /^(bkm_(active_session_user|auto_login_user_v14|saved_accounts_v14|users_data_v14|pw_overrides_v1|role_perms_v1|push_key|view_mode|student_photos_v14|pins_migrated|kayit_|ai_|sms_tpl|kurumlar_v1|heal_ts_v1|yil_|no_seed_v14|books_restored_v2|notifications_v14|reports_cleared_seen|yuzdelik)|parent_pin_|bv_|dd_kurum|dd_sayfa|dd_oto|dd_yayin)/;
   function mapKey(k) { k = String(k); if (k === 'bkm_org') return k; var b = (Y === LEG || GLS.test(k)) ? k : 'y:' + Y + ':' + k; return ORG ? 'o:' + ORG + ':' + b : b; }
@@ -11719,7 +11719,7 @@
   };
 
   // -- Kullanıcı yetkilendirme ekranı --
-  function openPermMgr() { if (!isMainAdmin()) return; $('permModal').classList.remove('hidden'); permRender(); }
+  function openPermMgr() { if (!isMainAdmin()) return; if (window.bkmYetkiAc) { window.bkmYetkiAc(); return; } $('permModal').classList.remove('hidden'); permRender(); }
   function permRender() {
     var head = '<tr><th>Grup</th>' + MODS.map(function(m){ return '<th>' + m[1] + '</th>'; }).join('') + '</tr>';
     var rows = AUTH_GROUPS.map(function(g) { var p = rolePerms[g[0]] || {};
@@ -15380,7 +15380,7 @@
     function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }
     function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
     var st = { q: '', closed: lsGet(LS_C), coll: lsGet(LS_K), openList: false, sig: '' };
-    function can(key) { try { if (key === 'uyari') return !!(currentUser && currentUser.role !== 'student' && (canRg() || canModule('kurs'))); return key === 'rg' ? canRg() : canModule(String(key).split(':')[0]); } catch (e) { return false; } }
+    function can(key) { try { if (key === 'uyari') return !!(currentUser && currentUser.role !== 'student' && (canRg() || canModule('kurs'))); if (key === 'rg') return canRg(); return window.bkmCanKey ? window.bkmCanKey(key) : canModule(String(key).split(':')[0]); } catch (e) { return false; } }
     window.hubItemOk = function(it) { return itOk(it); };
     function itOk(it) { var stu = !!(currentUser && currentUser.role === 'student'); var vis = true; try { if (it.vis) vis = !!it.vis(); } catch (e) {} return vis && can(it.key) && !(it.staff && stu) && !(it.stu && !stu); }
     function esc(s) { return String(s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -16154,8 +16154,10 @@
       var box = $('accBody'); if (!box || $('accModule').classList.contains('hidden')) return;
       var sc = scopeBranches(), bs = $('accBranch');
       if (!bs.options.length || bs.dataset.n !== String(sc.length)) { var cur = bs.value; bs.innerHTML = (sc.length > 1 ? '<option value="Tümü">Tüm Şubeler (Toplam)</option>' : '') + sc.map(function(b) { return '<option>' + b + '</option>'; }).join(''); bs.dataset.n = sc.length; if (cur) bs.value = cur; }
+      var ACT = ACC_TABS.filter(function(t) { return !window.bkmCanKey || t[0] === 'tpl' || t[0] === 'dash' || window.bkmCanKey('acc:' + t[0]); });
+      if (ACT.length && !ACT.some(function(t) { return t[0] === accTab; })) accTab = ACT[0][0];
       if (!VIEWS[accTab]) accTab = 'stu';
-      $('accTabs').innerHTML = ACC_TABS.map(function(t) { return '<button type="button" class="' + (accTab === t[0] ? 'on' : '') + '" onclick="accTab=\'' + t[0] + '\';accRender()">' + t[1] + '</button>'; }).join('');
+      $('accTabs').innerHTML = ACT.map(function(t) { return '<button type="button" class="' + (accTab === t[0] ? 'on' : '') + '" onclick="accTab=\'' + t[0] + '\';accRender()">' + t[1] + '</button>'; }).join('');
       box.style.maxWidth = '1180px';
       box.innerHTML = VIEWS[accTab]();
     };
@@ -22098,7 +22100,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
       '<input class="ol-in" style="flex:1;min-width:150px" placeholder="Ad, telefon, TC ara..." value="' + E(PK.q) + '" oninput="PK.q=this.value;pkKeep(this)"><button type="button" class="ol-b o sm" onclick="pkXls()" title="Mevcut listeyi Excel olarak indir"><i class="fa-solid fa-file-excel"></i> Listeyi indir</button></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:8px 10px;border:1px dashed #94a3b8;border-radius:8px;background:#f8fafc"><b style="font-size:13px;color:#1e3a8a">Toplu personel ekleme:</b><button type="button" class="ol-b o sm" onclick="pkTpl()">📄 Boş şablonu indir</button><label class="ol-b or sm" style="cursor:pointer;margin:0">⬆ Şablonu yükle<input type="file" accept=".xlsx,.xls" style="display:none" onchange="pkXlsImp(this)"></label></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + Object.keys(cnt).sort(trc).map(function(g) { return '<span class="ol-chip">' + E(g) + ': ' + cnt[g] + '</span>'; }).join('') + '</div>';
     return h + '<div class="ol-card"><table class="ol-t"><thead><tr>' + [['ad', 'Ad Soyad'], ['gorev', 'Görev'], ['brans', 'Branş'], ['kurum', 'Şube']].map(function(c) { return '<th style="cursor:pointer;white-space:nowrap" title="Sıralamak için tıklayın" onclick="pkSort(\'' + c[0] + '\')">' + c[1] + (PK.so === c[0] ? (PK.sd === 'z' ? ' ▼' : ' ▲') : ' <span style="color:#cbd5e1">⇅</span>') + '</th>'; }).join('') + '<th>Telefon</th><th>Başlama</th><th>Durum</th><th>Hesap</th><th></th></tr></thead><tbody>' +
-      (l.map(function(p) { return '<tr><td><b>' + E(p.ad + ' ' + p.soyad) + '</b></td><td>' + E(p.gorev) + '</td><td>' + E(p.brans || '') + '</td><td>' + E(String(p.kurum || '').replace(/ ŞUBESİ$/, '')) + '</td><td>' + E(p.tel || '') + '</td><td>' + (p.baslama ? dt(p.baslama) : '') + '</td><td><span class="ol-chip ' + ((p.durum || 'Aktif') === 'Aktif' ? 'g' : 'y') + '">' + E(p.durum || 'Aktif') + '</span></td><td>' + (p.hesap ? '<span class="ol-chip">' + E(p.hesap) + '</span>' : '<span style="color:#94a3b8">—</span>') + '</td><td style="white-space:nowrap">' + (window.bkmCanImp && window.bkmCanImp() ? '<a style="cursor:pointer;color:#0201E3;margin:0 6px" title="Bu kullanıcı olarak giriş yap" onclick="bkmImp(\'' + String(p.hesap || '').replace(/[\'"\\]/g, '') + '\',\'' + String((p.ad || '') + ' ' + (p.soyad || '')).replace(/[\'"\\]/g, '') + '\',\'staff\',\'' + p.id + '\')">▶</a>' : '') + '' + (window.bkmCanPw && window.bkmCanPw() ? '<a style="cursor:pointer;margin:0 6px" title="Giriş şifresini değiştir" onclick="pkSifre(\'' + p.id + '\')">🔑</a>' : '') + '<a style="cursor:pointer;margin:0 6px" title="İş sözleşmesi (otomatik doldurulur, yazdırılır)" onclick="pkSozlesme(\'' + p.id + '\')">📄</a><a style="cursor:pointer;color:#2563eb;margin:0 6px" onclick="pkForm(\'' + p.id + '\')">✎</a><a style="cursor:pointer;color:#dc2626" onclick="pkDel(\'' + p.id + '\')">✕</a></td></tr>'; }).join('') || '<tr><td colspan="9" style="padding:16px;color:#64748b">Kayıtlı personel yok. "+ Personel Ekle" ile başlayın.</td></tr>') + '</tbody></table></div>';
+      (l.map(function(p) { return '<tr><td><b>' + E(p.ad + ' ' + p.soyad) + '</b></td><td>' + E(p.gorev) + '</td><td>' + E(p.brans || '') + '</td><td>' + E(String(p.kurum || '').replace(/ ŞUBESİ$/, '')) + '</td><td>' + E(p.tel || '') + '</td><td>' + (p.baslama ? dt(p.baslama) : '') + '</td><td><span class="ol-chip ' + ((p.durum || 'Aktif') === 'Aktif' ? 'g' : 'y') + '">' + E(p.durum || 'Aktif') + '</span></td><td>' + (p.hesap ? '<span class="ol-chip">' + E(p.hesap) + '</span>' : '<span style="color:#94a3b8">—</span>') + '</td><td style="white-space:nowrap">' + (window.bkmCanImp && window.bkmCanImp() ? '<a style="cursor:pointer;color:#0201E3;margin:0 6px" title="Bu kullanıcı olarak giriş yap" onclick="bkmImp(\'' + String(p.hesap || '').replace(/[\'"\\]/g, '') + '\',\'' + String((p.ad || '') + ' ' + (p.soyad || '')).replace(/[\'"\\]/g, '') + '\',\'staff\',\'' + p.id + '\')">▶</a>' : '') + '' + (window.bkmCanPw && window.bkmCanPw() ? '<a style="cursor:pointer;margin:0 6px" title="Giriş şifresini değiştir" onclick="pkSifre(\'' + p.id + '\')">🔑</a>' : '') + '' + (!window.bkmCanKey || window.bkmCanKey('acc:tea') ? '<a style="cursor:pointer;margin:0 6px" title="İş sözleşmesi (otomatik doldurulur, yazdırılır)" onclick="pkSozlesme(\'' + p.id + '\')">📄</a>' : '') + '<a style="cursor:pointer;color:#2563eb;margin:0 6px" onclick="pkForm(\'' + p.id + '\')">✎</a><a style="cursor:pointer;color:#dc2626" onclick="pkDel(\'' + p.id + '\')">✕</a></td></tr>'; }).join('') || '<tr><td colspan="9" style="padding:16px;color:#64748b">Kayıtlı personel yok. "+ Personel Ekle" ile başlayın.</td></tr>') + '</tbody></table></div>';
   }
   window.pkSort = function(k) { if (PK.so === k) { if (PK.sd === 'z') { PK.so = ''; PK.sd = ''; } else PK.sd = 'z'; } else { PK.so = k; PK.sd = 'a'; } pkRender(); };
   window.PKs = function(k, v) { PK[k] = v; pkRender(); };
@@ -22165,6 +22167,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
       '<div style="margin-top:6px;padding:8px 10px;border:1px dashed #94a3b8;border-radius:8px;background:#f8fafc"><b style="font-size:12.5px">Kurum bilgileri</b> <small style="color:#64748b">(bu şube için bir kez yazın, bu cihazda hatırlanır)</small><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 12px">' + i('Kurum adı / unvanı', 'sz_unvan', k.unvan) + i('Kurum adresi', 'sz_adres', k.adres) + i('Kurucu / kurucu temsilcisi', 'sz_kurucu', k.kurucu) + i('Müdür adı soyadı', 'sz_mudur', k.mudur) + i('Yetkili mahkeme (şehir)', 'sz_mahkeme', k.mahkeme) + '</div></div>';
   }
   window.pkSozlesme = function(id) {
+    if (window.bkmCanKey && !window.bkmCanKey('acc:tea')) { alert('Personel sözleşmesini görme yetkiniz yok.'); return; }
     var p = O.pk.list[id]; if (!p) return; var k = szLoadK(p.kurum), pf = p.sozlesme || {};
     if (!k.unvan) k.unvan = 'BKM Akademi ' + szTitle(p.kurum) + ' Şubesi'; if (!k.adres) k.adres = 'Bingöl'; if (!k.mahkeme || k.mahkeme === 'Manavgat') k.mahkeme = 'Bingöl';
     SZ = { id: id, p: p, k: k, f: Object.assign({ ucret: /^(Öğretmen|Rehber Öğretmen)$/.test(p.gorev || '') ? 'aylik' : '', tanzim: today() }, pf), edit: false, dirty: false };
@@ -22289,6 +22292,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
     if (!p.hesap) while (usersData.some(function(u) { return u.username && u.username.toLowerCase() === un; })) { n++; un = base + n; }
     var reh = p.gorev === 'Rehber Öğretmen';
     usersData.push({ username: un, password: pw, role: 'coach', name: p.ad + ' ' + p.soyad + (reh ? ' (Rehberlik)' : ''), branch: p.kurum, assignedClass: reh ? 'Tümü' : 'Yok', subject: reh ? 'Rehberlik / Koçluk' : (p.gorev === 'Etüt Sorumlusu' ? 'Etüt Sorumlusu' : (p.brans || 'Matematik')) });
+    if (p.gorev === 'Müdür') usersData[usersData.length - 1].authGroup = 'mudur';
     try { saveData(); } catch (e) {}
     p.hesap = un; p.upd = Date.now(); put('kursPersonel/' + id, p); try { pkRender(); } catch (e) {}
     return un;
@@ -32644,6 +32648,233 @@ return req("index"); })();
       call({ hepsi: true }).then(function(j) { if (!(j && j.ok)) { try { localStorage.removeItem(TS); } catch (e) {} } });
     } catch (e) {}
   }, 90000);
+})();
+</script>
+<script>
+// v523: KULLANICI YETKİLENDİRME — modül/alt bölüm bazında, gruba ve kişiye özel yetki. Yalnızca ana admin düzenler.
+// Öncelik: kişi (alt bölüm) → kişi (modül) → grup (alt bölüm) → grup (modül). Müdür grubu, admin kaydedene dek varsayılan olarak
+// tüm modülleri görür (Personel Sözleşmesi ve yönetici araçları hariç).
+(function() {
+  'use strict';
+  var GR = [['mudur', 'Müdür'], ['rehber', 'Rehber Öğretmen'], ['ogretmen', 'Öğretmen'], ['ogrenci', 'Öğrenci']];
+  var ADM = { 'acc:tea': 1, yetki: 1, perSenk: 1, ogrAuth: 1, ogrTemizle: 1 };
+  var LSK = 'bkm_user_perms_v1';
+  var UP = {}; try { UP = JSON.parse(localStorage.getItem(LSK)) || {}; } catch (e) {}
+  function UK(u) { return encodeURIComponent(String(u || '').toLowerCase()).replace(/\./g, '%2E'); }
+  function pre(k) { return String(k).split(':')[0]; }
+  function RP() { try { return (typeof rolePerms !== 'undefined' && rolePerms) || {}; } catch (e) { return {}; } }
+  function main() { try { return isMainAdmin(); } catch (e) { return false; } }
+  function gEff(g, key) {
+    var gp = RP()[g] || {};
+    if (g === 'mudur' && !gp.mdAuto) return !ADM[key] && !ADM[pre(key)];
+    if (key in gp) return !!gp[key];
+    return !!gp[pre(key)];
+  }
+  function canKey(key) {
+    try {
+      if (!currentUser) return false; if (main()) return true;
+      var uo = UP[UK(currentUser.username)] || {}, p = pre(key);
+      if (key in uo) return !!uo[key]; if (p in uo) return !!uo[p];
+      return gEff(userGroup(currentUser), key);
+    } catch (e) { return false; }
+  }
+  window.bkmCanKey = canKey;
+  window.bkmUserPerms = function() { return UP; };
+  var _cm = canModule;
+  canModule = function(m) {
+    try {
+      if (!currentUser) return false; if (main()) return true;
+      var uo = UP[UK(currentUser.username)] || {}; if (m in uo) return !!uo[m];
+      var g = userGroup(currentUser), gp = RP()[g] || {};
+      if (g === 'mudur' && !gp.mdAuto) return !ADM[m];
+    } catch (e) {}
+    return _cm.apply(this, arguments);
+  };
+  var _rg = canRg;
+  canRg = function() {
+    try {
+      if (!currentUser) return false; if (main()) return true;
+      var uo = UP[UK(currentUser.username)] || {}; if ('rg' in uo) return !!uo.rg;
+      var g = userGroup(currentUser), gp = RP()[g] || {}; if (g === 'mudur' && !gp.mdAuto) return true;
+    } catch (e) {}
+    return _rg.apply(this, arguments);
+  };
+
+  // kişiye özel yetkiler bulutta
+  (function attach(n) {
+    try {
+      if (currentUser && currentUser.role !== 'student' && typeof fbDb !== 'undefined' && fbDb && isCloudReady) {
+        fbDb.ref('userPerms').on('value', function(sn) {
+          var v = sn.val() || {}; Object.keys(UP).forEach(function(k) { delete UP[k]; }); Object.keys(v).forEach(function(k) { UP[k] = v[k]; });
+          try { localStorage.setItem(LSK, JSON.stringify(UP)); } catch (e) {}
+          try { if (typeof hubRender === 'function') hubRender(); } catch (e) {}
+        });
+        return;
+      }
+    } catch (e) {}
+    if (n < 80) setTimeout(function() { attach(n + 1); }, 1500);
+  })(0);
+
+  // ---- ekran ----
+  function menus() {
+    var seen = {}, out = [];
+    (window.HUB_MENUS || []).forEach(function(m) {
+      var rows = [];
+      (m.items || []).forEach(function(it) {
+        if (!it || !it.key) return;
+        if (seen[it.key]) { var r0 = seen[it.key]; if (r0.name.indexOf(it.name) < 0) r0.name += ' / ' + it.name; return; }
+        var r = { key: it.key, name: it.name, stu: !!it.stu, staff: !!it.staff }; seen[it.key] = r; rows.push(r);
+      });
+      if (rows.length && m.id !== 'yetki') out.push({ id: m.id, title: m.title || m.id, rows: rows });
+    });
+    return out;
+  }
+  var S = null;
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function css() {
+    if (document.getElementById('ypCss')) return; var c = document.createElement('style'); c.id = 'ypCss';
+    c.textContent = '#ypOv{position:fixed;inset:0;z-index:2147482500;background:rgba(15,23,42,.6);display:flex;align-items:flex-start;justify-content:center;padding:2vh 10px;overflow:auto;font-family:inherit}' +
+      '#ypBox{background:#fff;border-radius:14px;width:min(980px,100%);color:#0f172a;box-shadow:0 20px 60px rgba(0,0,0,.35)}' +
+      '#ypBox .yh{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid #e2e8f0;position:sticky;top:0;background:#fff;border-radius:14px 14px 0 0;z-index:3}' +
+      '#ypBox .yh b{font-size:17px;flex:1}#ypBox .yx{border:0;background:#f1f5f9;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700}' +
+      '#ypBox .yt{display:flex;gap:6px;padding:10px 18px 0}#ypBox .yt button{border:0;background:#f1f5f9;padding:8px 14px;border-radius:8px 8px 0 0;font-weight:700;cursor:pointer;color:#475569}#ypBox .yt button.on{background:#0201E3;color:#fff}' +
+      '#ypBox .yb{padding:12px 18px 18px}#ypBox table{border-collapse:collapse;width:100%;font-size:13px}' +
+      '#ypBox th{background:#14213D;color:#fff;padding:7px 8px;text-align:center;font-size:12px;position:sticky;top:50px;z-index:2}#ypBox th:first-child{text-align:left}' +
+      '#ypBox td{border-bottom:1px solid #eef2f7;padding:5px 8px;text-align:center}#ypBox td:first-child{text-align:left}' +
+      '#ypBox tr.ym td{background:#eef2ff;font-weight:800;color:#0201E3;text-align:center}#ypBox tr.ym td:first-child{text-align:left}' +
+      '#ypBox tr.ov td:first-child{border-left:3px solid #FF7F00}#ypBox .ys{display:inline-block;font-size:10px;background:#fff1e0;color:#b45309;border-radius:8px;padding:0 6px;margin-left:6px}' +
+      '#ypBox input[type=checkbox]{width:17px;height:17px;cursor:pointer}#ypBox .yk{background:#0201E3;color:#fff;border:0;border-radius:8px;padding:9px 18px;font-weight:800;cursor:pointer}' +
+      '#ypBox select{padding:7px;border:1px solid #cbd5e1;border-radius:8px;max-width:100%}#ypBox .yn{color:#64748b;font-size:12px;margin:6px 0 10px}' +
+      '#ypBox .yr{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}';
+    document.head.appendChild(c);
+  }
+  function fixMudur() {
+    // Personel Kayıt'ta görevi "Müdür" olan hesaplara müdür grubunu ver (yoksa öğretmen ekranı görürler)
+    try {
+      if (!(typeof fbDb !== 'undefined' && fbDb && isCloudReady)) return;
+      fbDb.ref('kursPersonel').once('value').then(function(sn) {
+        var v = sn.val() || {}, n = 0;
+        Object.keys(v).forEach(function(id) {
+          var p = v[id]; if (!p || p.gorev !== 'Müdür' || !p.hesap) return;
+          var hs = String(p.hesap).toLowerCase().replace(/[^a-z0-9çğıöşü]/g, '');
+          var u = usersData.filter(function(x) { return x && x.role !== 'student' && String(x.username || '').toLowerCase().replace(/[^a-z0-9çğıöşü]/g, '') === hs; })[0];
+          if (u && !u.authGroup) { u.authGroup = 'mudur'; n++; }
+        });
+        if (n) { try { saveData(); } catch (e) {} if (S) render(); }
+      }).catch(function() {});
+    } catch (e) {}
+  }
+  function open() {
+    if (!main()) { alert('Bu bölüm yalnızca ana admin içindir.'); return; }
+    css(); var M = menus(), keys = []; M.forEach(function(m) { m.rows.forEach(function(r) { keys.push(r.key); }); });
+    S = { tab: 'g', M: M, keys: keys, G: {}, sel: '', P: null };
+    GR.forEach(function(g) { S.G[g[0]] = {}; keys.forEach(function(k) { S.G[g[0]][k] = gEff(g[0], k); }); });
+    var o = document.getElementById('ypOv'); if (o) o.remove();
+    o = document.createElement('div'); o.id = 'ypOv'; o.innerHTML = '<div id="ypBox"></div>'; document.body.appendChild(o);
+    o.addEventListener('mousedown', function(e) { if (e.target === o) { /* dış tıklama kapatmaz (kayıp önlemi) */ } });
+    render(); fixMudur();
+  }
+  function close() { var o = document.getElementById('ypOv'); if (o) o.remove(); S = null; }
+  function staff() { return (usersData || []).filter(function(u) { return u && u.role !== 'student' && String(u.username || '').toLowerCase() !== 'admin'; }).sort(function(a, b) { return String(a.name || a.username).localeCompare(String(b.name || b.username), 'tr'); }); }
+  function loadPerson(un) {
+    S.sel = un; var u = staff().filter(function(x) { return x.username === un; })[0]; if (!u) { S.P = null; return; }
+    var g = userGroup(u), uo = UP[UK(un)] || {}, vals = {};
+    S.keys.forEach(function(k) { vals[k] = (k in uo) ? !!uo[k] : (pre(k) in uo) ? !!uo[pre(k)] : gEff(g, k); });
+    S.P = { u: u, g: g, br: u.branch || 'Tümü', vals: vals };
+  }
+  function render() {
+    var b = document.getElementById('ypBox'); if (!b || !S) return;
+    var h = '<div class="yh"><b>🛡 Kullanıcı Yetkilendirme</b><button class="yx" id="ypClose">Kapat</button></div>' +
+      '<div class="yt"><button data-t="g" class="' + (S.tab === 'g' ? 'on' : '') + '">Gruplar</button><button data-t="u" class="' + (S.tab === 'u' ? 'on' : '') + '">Kişiye özel</button></div><div class="yb">';
+    if (S.tab === 'g') {
+      h += '<div class="yn">Hangi grup hangi modülü / bölümü görsün? İşaretleyip en alttan <b>Kaydet</b>\'e basın. Ana admin her şeyi görür. Müdürde varsayılan: Personel Sözleşmesi kapalı, diğerleri açık.</div><table><thead><tr><th>Modül / bölüm</th>' + GR.map(function(g) { return '<th>' + g[1] + '</th>'; }).join('') + '</tr></thead><tbody>';
+      S.M.forEach(function(m) {
+        h += '<tr class="ym"><td>' + E(m.title) + '</td>' + GR.map(function(g) { var all = m.rows.every(function(r) { return S.G[g[0]][r.key]; }); return '<td><input type="checkbox" data-gm="' + g[0] + '|' + m.id + '"' + (all ? ' checked' : '') + ' title="Tümünü seç / kaldır"></td>'; }).join('') + '</tr>';
+        m.rows.forEach(function(r) { h += '<tr><td>' + E(r.name) + (r.stu ? ' <span class="ys">öğrenci</span>' : '') + '</td>' + GR.map(function(g) { return '<td><input type="checkbox" data-gk="' + g[0] + '|' + E(r.key) + '"' + (S.G[g[0]][r.key] ? ' checked' : '') + '></td>'; }).join('') + '</tr>'; });
+      });
+      h += '</tbody></table><div style="margin-top:14px"><button class="yk" id="ypSaveG">Grup yetkilerini kaydet</button></div>';
+    } else {
+      var L = staff();
+      h += '<div class="yn">Bir kişi seçin; grubundan farklı olarak hangi modülleri görebileceğini işaretleyin. Turuncu çizgili satırlar grubundan farklıdır.</div>' +
+        '<div class="yr"><select id="ypWho"><option value="">— Kişi seçin —</option>' + L.map(function(u) { return '<option value="' + E(u.username) + '"' + (u.username === S.sel ? ' selected' : '') + '>' + E((u.name || u.username) + ' (' + u.username + ')') + '</option>'; }).join('') + '</select></div>';
+      if (S.P) {
+        var P = S.P, brs = ['Tümü'].concat(typeof BRANCHES !== 'undefined' ? BRANCHES : []);
+        h += '<div class="yr"><label>Grup: <select id="ypGrp">' + GR.slice(0, 3).map(function(g) { return '<option value="' + g[0] + '"' + (P.g === g[0] ? ' selected' : '') + '>' + g[1] + '</option>'; }).join('') + '</select></label>' +
+          '<label>Şube: <select id="ypBr">' + brs.map(function(x) { return '<option value="' + E(x) + '"' + (P.br === x ? ' selected' : '') + '>' + (x === 'Tümü' ? 'Her iki şube (ortak)' : E(x)) + '</option>'; }).join('') + '</select></label>' +
+          '<button class="yx" id="ypReset">Gruba sıfırla</button></div>' +
+          '<table><thead><tr><th>Modül / bölüm</th><th style="width:90px">Görsün</th></tr></thead><tbody>';
+        S.M.forEach(function(m) {
+          var all = m.rows.every(function(r) { return P.vals[r.key]; });
+          h += '<tr class="ym"><td>' + E(m.title) + '</td><td><input type="checkbox" data-um="' + m.id + '"' + (all ? ' checked' : '') + '></td></tr>';
+          m.rows.forEach(function(r) { var ov = P.vals[r.key] !== gEff(P.g, r.key); h += '<tr class="' + (ov ? 'ov' : '') + '"><td>' + E(r.name) + (ov ? '<span class="ys">özel</span>' : '') + '</td><td><input type="checkbox" data-uk="' + E(r.key) + '"' + (P.vals[r.key] ? ' checked' : '') + '></td></tr>'; });
+        });
+        h += '</tbody></table><div style="margin-top:14px"><button class="yk" id="ypSaveU">' + E(P.u.name || P.u.username) + ' için kaydet</button></div>';
+      }
+    }
+    b.innerHTML = h + '</div>';
+  }
+  function saveG() {
+    var old = RP(), out = {};
+    GR.forEach(function(g) {
+      var o = Object.assign({}, old[g[0]] || {}), any = {};
+      S.keys.forEach(function(k) { var v = S.G[g[0]][k] ? 1 : 0; o[k] = v; if (v) any[pre(k)] = 1; else if (!(pre(k) in any)) any[pre(k)] = 0; });
+      Object.keys(any).forEach(function(p) { o[p] = any[p] ? 1 : 0; });
+      o.rgAuto = 1; if (g[0] === 'mudur') o.mdAuto = 1; out[g[0]] = o;
+    });
+    var np = Object.assign({}, old, out); rolePerms = np;
+    try { localStorage.setItem('bkm_role_perms_v1', JSON.stringify(np)); } catch (e) {}
+    try { if (fbDb && isCloudReady) fbDb.ref('rolePerms').set(np); } catch (e) {}
+    try { if (typeof hubRender === 'function') hubRender(); } catch (e) {}
+    alert('✅ Grup yetkileri kaydedildi.');
+  }
+  function saveU() {
+    var P = S.P; if (!P) return; var u = P.u, ov = {}, byPre = {};
+    S.keys.forEach(function(k) { (byPre[pre(k)] = byPre[pre(k)] || []).push(k); });
+    Object.keys(byPre).forEach(function(p) {
+      var diff = byPre[p].some(function(k) { return P.vals[k] !== gEff(P.g, k); });
+      if (!diff) return;
+      byPre[p].forEach(function(k) { ov[k] = P.vals[k] ? 1 : 0; });
+      ov[p] = byPre[p].some(function(k) { return P.vals[k]; }) ? 1 : 0;
+    });
+    u.authGroup = P.g; u.branch = P.br; try { saveData(); } catch (e) {}
+    var uk = UK(u.username), has = Object.keys(ov).length > 0;
+    if (has) UP[uk] = ov; else delete UP[uk];
+    try { localStorage.setItem(LSK, JSON.stringify(UP)); } catch (e) {}
+    try { if (fbDb && isCloudReady) fbDb.ref('userPerms/' + uk).set(has ? ov : null); } catch (e) {}
+    alert('✅ ' + (u.name || u.username) + ' için kaydedildi.' + (has ? '' : ' (Grubunun yetkilerini kullanıyor.)') + '\n(Grup değiştiyse "Personel Giriş Hesaplarını Eşitle" ile Firebase hesap etiketini de güncelleyin.)');
+  }
+  document.addEventListener('click', function(e) {
+    if (!S) return; var t = e.target;
+    if (t.id === 'ypClose') { close(); return; }
+    if (t.dataset && t.dataset.t) { S.tab = t.dataset.t; render(); return; }
+    if (t.id === 'ypSaveG') { saveG(); return; }
+    if (t.id === 'ypSaveU') { saveU(); return; }
+    if (t.id === 'ypReset' && S.P) { loadPersonReset(); return; }
+  });
+  function loadPersonReset() { var P = S.P; S.keys.forEach(function(k) { P.vals[k] = gEff(P.g, k); }); render(); }
+  document.addEventListener('change', function(e) {
+    if (!S) return; var t = e.target, d = t.dataset || {};
+    if (d.gk) { var a = d.gk.split('|'); S.G[a[0]][a.slice(1).join('|')] = t.checked; render(); return; }
+    if (d.gm) { var b = d.gm.split('|'), m = S.M.filter(function(x) { return x.id === b[1]; })[0]; if (m) m.rows.forEach(function(r) { S.G[b[0]][r.key] = t.checked; }); render(); return; }
+    if (t.id === 'ypWho') { loadPerson(t.value); render(); return; }
+    if (S.P) {
+      if (d.uk) { S.P.vals[d.uk] = t.checked; render(); return; }
+      if (d.um) { var mm = S.M.filter(function(x) { return x.id === d.um; })[0]; if (mm) mm.rows.forEach(function(r) { S.P.vals[r.key] = t.checked; }); render(); return; }
+      if (t.id === 'ypGrp') { var old = S.P.g; S.P.g = t.value; S.keys.forEach(function(k) { if (S.P.vals[k] === gEff(old, k)) S.P.vals[k] = gEff(S.P.g, k); }); render(); return; }
+      if (t.id === 'ypBr') { S.P.br = t.value; return; }
+    }
+  });
+  window.bkmYetkiAc = open;
+
+  // hub kartı (yalnızca ana admin görür)
+  function addMenu() {
+    var H = window.HUB_MENUS; if (!H || H.some(function(m) { return m.id === 'yetki'; })) return;
+    var col = (typeof BKM_C !== 'undefined' && BKM_C.red) || '#F00000';
+    H.push({ id: 'yetki', title: 'KULLANICI YETKİLENDİRME', icon: 'fa-user-shield', color: col, items: [
+      { name: 'Yetkileri Düzenle', key: 'yetki', staff: 1, vis: function() { return main(); }, desc: 'Hangi grup / kişi hangi modülü ve bölümü görsün', go: function() { open(); } } ] });
+    try { if (typeof hubRender === 'function') hubRender(); } catch (e) {}
+  }
+  addMenu();
 })();
 </script>
 </body>
