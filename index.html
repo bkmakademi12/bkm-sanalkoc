@@ -11636,6 +11636,7 @@
     try { if (window.bkmPwSync) window.bkmPwSync(username, password); } catch(e) {}
   }
   applyPwOv();
+  window.bkmSetPwOv = setPwOv;
   if (typeof fbDb !== 'undefined' && fbDb && isCloudReady) {
     fbDb.ref('passwordOverrides').on('value', function(sn) {
       var v = sn.val() || {}; Object.keys(v).forEach(function(k){ if (!pwOv[k] || (v[k].ts || 0) >= (pwOv[k].ts || 0)) pwOv[k] = v[k]; });
@@ -22097,7 +22098,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
       '<input class="ol-in" style="flex:1;min-width:150px" placeholder="Ad, telefon, TC ara..." value="' + E(PK.q) + '" oninput="PK.q=this.value;pkKeep(this)"><button type="button" class="ol-b o sm" onclick="pkXls()" title="Mevcut listeyi Excel olarak indir"><i class="fa-solid fa-file-excel"></i> Listeyi indir</button></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:8px 10px;border:1px dashed #94a3b8;border-radius:8px;background:#f8fafc"><b style="font-size:13px;color:#1e3a8a">Toplu personel ekleme:</b><button type="button" class="ol-b o sm" onclick="pkTpl()">📄 Boş şablonu indir</button><label class="ol-b or sm" style="cursor:pointer;margin:0">⬆ Şablonu yükle<input type="file" accept=".xlsx,.xls" style="display:none" onchange="pkXlsImp(this)"></label></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + Object.keys(cnt).sort(trc).map(function(g) { return '<span class="ol-chip">' + E(g) + ': ' + cnt[g] + '</span>'; }).join('') + '</div>';
     return h + '<div class="ol-card"><table class="ol-t"><thead><tr>' + [['ad', 'Ad Soyad'], ['gorev', 'Görev'], ['brans', 'Branş'], ['kurum', 'Şube']].map(function(c) { return '<th style="cursor:pointer;white-space:nowrap" title="Sıralamak için tıklayın" onclick="pkSort(\'' + c[0] + '\')">' + c[1] + (PK.so === c[0] ? (PK.sd === 'z' ? ' ▼' : ' ▲') : ' <span style="color:#cbd5e1">⇅</span>') + '</th>'; }).join('') + '<th>Telefon</th><th>Başlama</th><th>Durum</th><th>Hesap</th><th></th></tr></thead><tbody>' +
-      (l.map(function(p) { return '<tr><td><b>' + E(p.ad + ' ' + p.soyad) + '</b></td><td>' + E(p.gorev) + '</td><td>' + E(p.brans || '') + '</td><td>' + E(String(p.kurum || '').replace(/ ŞUBESİ$/, '')) + '</td><td>' + E(p.tel || '') + '</td><td>' + (p.baslama ? dt(p.baslama) : '') + '</td><td><span class="ol-chip ' + ((p.durum || 'Aktif') === 'Aktif' ? 'g' : 'y') + '">' + E(p.durum || 'Aktif') + '</span></td><td>' + (p.hesap ? '<span class="ol-chip">' + E(p.hesap) + '</span>' : '<span style="color:#94a3b8">—</span>') + '</td><td style="white-space:nowrap">' + (window.bkmCanImp && window.bkmCanImp() ? '<a style="cursor:pointer;color:#0201E3;margin:0 6px" title="Bu kullanıcı olarak giriş yap" onclick="bkmImp(\'' + String(p.hesap || '').replace(/[\'"\\]/g, '') + '\',\'' + String((p.ad || '') + ' ' + (p.soyad || '')).replace(/[\'"\\]/g, '') + '\',\'staff\',\'' + p.id + '\')">▶</a>' : '') + '<a style="cursor:pointer;margin:0 6px" title="İş sözleşmesi (otomatik doldurulur, yazdırılır)" onclick="pkSozlesme(\'' + p.id + '\')">📄</a><a style="cursor:pointer;color:#2563eb;margin:0 6px" onclick="pkForm(\'' + p.id + '\')">✎</a><a style="cursor:pointer;color:#dc2626" onclick="pkDel(\'' + p.id + '\')">✕</a></td></tr>'; }).join('') || '<tr><td colspan="9" style="padding:16px;color:#64748b">Kayıtlı personel yok. "+ Personel Ekle" ile başlayın.</td></tr>') + '</tbody></table></div>';
+      (l.map(function(p) { return '<tr><td><b>' + E(p.ad + ' ' + p.soyad) + '</b></td><td>' + E(p.gorev) + '</td><td>' + E(p.brans || '') + '</td><td>' + E(String(p.kurum || '').replace(/ ŞUBESİ$/, '')) + '</td><td>' + E(p.tel || '') + '</td><td>' + (p.baslama ? dt(p.baslama) : '') + '</td><td><span class="ol-chip ' + ((p.durum || 'Aktif') === 'Aktif' ? 'g' : 'y') + '">' + E(p.durum || 'Aktif') + '</span></td><td>' + (p.hesap ? '<span class="ol-chip">' + E(p.hesap) + '</span>' : '<span style="color:#94a3b8">—</span>') + '</td><td style="white-space:nowrap">' + (window.bkmCanImp && window.bkmCanImp() ? '<a style="cursor:pointer;color:#0201E3;margin:0 6px" title="Bu kullanıcı olarak giriş yap" onclick="bkmImp(\'' + String(p.hesap || '').replace(/[\'"\\]/g, '') + '\',\'' + String((p.ad || '') + ' ' + (p.soyad || '')).replace(/[\'"\\]/g, '') + '\',\'staff\',\'' + p.id + '\')">▶</a>' : '') + '' + (window.bkmCanPw && window.bkmCanPw() ? '<a style="cursor:pointer;margin:0 6px" title="Giriş şifresini değiştir" onclick="pkSifre(\'' + p.id + '\')">🔑</a>' : '') + '<a style="cursor:pointer;margin:0 6px" title="İş sözleşmesi (otomatik doldurulur, yazdırılır)" onclick="pkSozlesme(\'' + p.id + '\')">📄</a><a style="cursor:pointer;color:#2563eb;margin:0 6px" onclick="pkForm(\'' + p.id + '\')">✎</a><a style="cursor:pointer;color:#dc2626" onclick="pkDel(\'' + p.id + '\')">✕</a></td></tr>'; }).join('') || '<tr><td colspan="9" style="padding:16px;color:#64748b">Kayıtlı personel yok. "+ Personel Ekle" ile başlayın.</td></tr>') + '</tbody></table></div>';
   }
   window.pkSort = function(k) { if (PK.so === k) { if (PK.sd === 'z') { PK.so = ''; PK.sd = ''; } else PK.sd = 'z'; } else { PK.so = k; PK.sd = 'a'; } pkRender(); };
   window.PKs = function(k, v) { PK[k] = v; pkRender(); };
@@ -22258,10 +22259,34 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
     try { if (d.hesap) { var lu = usersData.filter(function(u) { return u.username && u.username.toLowerCase() === String(d.hesap).toLowerCase(); })[0]; if (lu) { lu.ortakSube = !!d.ortak; lu.branches = d.ortak ? ((typeof BRANCHES !== 'undefined') ? BRANCHES.slice() : []) : []; if (d.kurum) lu.branch = d.kurum; saveData(); } } } catch (e) {}
     var id = PK.id || nid('pk'); d.id = id; d.upd = Date.now(); if (!d.created) d.created = Date.now(); if (!put('kursPersonel/' + id, d)) return; O.pk.list[id] = d; PK.v = 'list'; pkRender();
   };
+  window.bkmCanPw = function() { try { return !!currentUser && (String(currentUser.username || '').toLowerCase() === 'admin' || currentUser.role === 'admin' || userGroup(currentUser) === 'mudur'); } catch (e) { return false; } };
+  window.pkSifre = function(id) {
+    if (!window.bkmCanPw()) { alert('Bu işlem yalnızca admin ve müdür içindir.'); return; }
+    var p = O.pk.list[id]; if (!p) return;
+    var main = String(currentUser.username || '').toLowerCase() === 'admin' || currentUser.role === 'admin';
+    if (!main && currentUser.branch && currentUser.branch !== 'Tümü' && p.kurum && p.kurum !== currentUser.branch && (currentUser.branches || []).indexOf(p.kurum) < 0) { alert('Yalnızca kendi şubenizdeki personelin şifresini değiştirebilirsiniz.'); return; }
+    var nm = function(x) { return String(x || '').toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü]/g, ''); }, hs = nm(p.hesap);
+    var u = hs ? usersData.filter(function(x) { return x && x.role !== 'student' && nm(x.username) === hs; })[0] : null;
+    if (!u) {
+      var pw0 = prompt((p.ad + ' ' + p.soyad) + ' için giriş hesabı yok.\nHesap oluşturmak için bir şifre yazın (en az 6 karakter; iptal = vazgeç):', String(Math.floor(100000 + Math.random() * 900000)));
+      if (!pw0) return; pw0 = pw0.trim(); if (pw0.length < 6) { alert('Şifre en az 6 karakter olmalı.'); return; }
+      var nu = window.pkHesapAc(id, pw0); if (!nu) { alert('Hesap oluşturulamadı.'); return; }
+      try { if (window.bkmSetPwOv) window.bkmSetPwOv(nu, pw0); } catch (e) {}
+      alert('Hesap oluşturuldu.\nKullanıcı adı: ' + nu + '\nŞifre: ' + pw0 + '\n(Firebase giriş hesabı için "Personel Giriş Hesaplarını Eşitle" gerekebilir.)'); return;
+    }
+    if (!main && (u.role === 'admin' || String(u.username || '').toLowerCase() === 'admin')) { alert('Yönetici hesabının şifresini yalnızca yönetici değiştirebilir.'); return; }
+    var pw = prompt(u.name + ' (' + u.username + ') için YENİ şifre yazın (en az 6 karakter; iptal = vazgeç):', '');
+    if (pw == null) return; pw = pw.trim(); if (pw.length < 6) { alert('Şifre en az 6 karakter olmalı.'); return; }
+    if (!confirm(u.name + ' için şifre "' + pw + '" olarak değiştirilsin mi?')) return;
+    u.password = pw; try { saveData(); } catch (e) {}
+    try { if (window.bkmSetPwOv) window.bkmSetPwOv(u.username, pw); } catch (e) {}
+    p.upd = Date.now(); try { put('kursPersonel/' + id, p); } catch (e) {}
+    alert('✅ Şifre değiştirildi. Yeni şifre: ' + pw + '\nPersonel bu şifreyle giriş yapabilir (Firebase hesabı otomatik eşitlenir).');
+  };
   window.pkHesapAc = function(id, pw) {
-    var p = O.pk.list[id]; if (!p) return null; if (p.hesap) return p.hesap;
-    var base = (fold(p.ad) + '.' + fold(p.soyad)).replace(/\s+/g, ''), un = base, n = 1;
-    while (usersData.some(function(u) { return u.username && u.username.toLowerCase() === un; })) { n++; un = base + n; }
+    var p = O.pk.list[id]; if (!p) return null; if (p.hesap && usersData.some(function(u) { return u && u.username && String(u.username).toLowerCase() === String(p.hesap).toLowerCase(); })) return p.hesap;
+    var base = (fold(p.ad) + '.' + fold(p.soyad)).replace(/\s+/g, ''), un = p.hesap ? String(p.hesap) : base, n = 1;
+    if (!p.hesap) while (usersData.some(function(u) { return u.username && u.username.toLowerCase() === un; })) { n++; un = base + n; }
     var reh = p.gorev === 'Rehber Öğretmen';
     usersData.push({ username: un, password: pw, role: 'coach', name: p.ad + ' ' + p.soyad + (reh ? ' (Rehberlik)' : ''), branch: p.kurum, assignedClass: reh ? 'Tümü' : 'Yok', subject: reh ? 'Rehberlik / Koçluk' : (p.gorev === 'Etüt Sorumlusu' ? 'Etüt Sorumlusu' : (p.brans || 'Matematik')) });
     try { saveData(); } catch (e) {}
@@ -23824,7 +23849,8 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
     if (!canImp()) { alert('Bu işlem yalnızca admin ve müdür içindir.'); return; }
     var L = (window.usersData || usersData || []), u = null, un = String(username || '').toLowerCase();
     if (un) u = L.filter(function(x) { return x && String(x.username || '').toLowerCase() === un; })[0];
-    if (!u && name) { var nn = norm(name), c = L.filter(function(x) { return x && norm(String(x.name || '')) === nn && (!role || (role === 'student' ? x.role === 'student' : x.role !== 'student')); }); if (c.length === 1) u = c[0]; }
+    if (!u && un) { var ln = norm(un); u = L.filter(function(x) { return x && x.role !== 'student' && norm(String(x.username || '')) === ln; })[0]; }
+    if (!u && name) { var nn = norm(name), c = L.filter(function(x) { return x && norm(String(x.name || '')) === nn && (!role || (role === 'student' ? x.role === 'student' : x.role !== 'student')); }); if (c.length === 1) u = c[0]; else if (c.length > 1 && role !== 'student') { var nonAuth = c.filter(function(x) { return !x.authOnly; }); if (nonAuth.length === 1) u = nonAuth[0]; else if (nonAuth.length > 1) { alert((name || 'Bu kişi') + ' için birden fazla hesap var: ' + nonAuth.map(function(x) { return x.username; }).join(', ') + '\nPersonel Kayıt\'taki hesap adını bunlardan biriyle eşleştirin.'); return; } } }
     if (!u && role === 'staff' && pkId && window.pkHesapAc) {
       var pw = prompt((name || 'Bu personel') + ' için giriş hesabı yok.\nHesap oluşturmak için bir şifre yazın (iptal = vazgeç):', String(Math.floor(100000 + Math.random() * 900000)));
       if (!pw) return; var nu = window.pkHesapAc(pkId, pw.trim());
