@@ -15380,9 +15380,9 @@
     function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }
     function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
     var st = { q: '', closed: lsGet(LS_C), coll: lsGet(LS_K), openList: false, sig: '' };
-    function can(key) { try { if (key === 'uyari') return !!(currentUser && currentUser.role !== 'student' && (canRg() || canModule('kurs'))); if (key === 'rg') return canRg(); return window.bkmCanKey ? window.bkmCanKey(key) : canModule(String(key).split(':')[0]); } catch (e) { return false; } }
+    function can(key, it) { try { var id = (it && window.bkmItemId) ? window.bkmItemId(it) : key; if (key === 'uyari') return !!(currentUser && currentUser.role !== 'student' && (canRg() || canModule('kurs'))); if (key === 'rg') return canRg() && (window.bkmCanKey ? window.bkmCanKey(id) : true); return window.bkmCanKey ? window.bkmCanKey(id) : canModule(String(key).split(':')[0]); } catch (e) { return false; } }
     window.hubItemOk = function(it) { return itOk(it); };
-    function itOk(it) { var stu = !!(currentUser && currentUser.role === 'student'); var vis = true; try { if (it.vis) vis = !!it.vis(); } catch (e) {} return vis && can(it.key) && !(it.staff && stu) && !(it.stu && !stu); }
+    function itOk(it) { var stu = !!(currentUser && currentUser.role === 'student'); var vis = true; try { if (it.vis) vis = !!it.vis(); } catch (e) {} return vis && can(it.key, it) && !(it.staff && stu) && !(it.stu && !stu); }
     function esc(s) { return String(s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function norm(s) { return String(s || '').toLocaleLowerCase('tr'); }
 
@@ -17016,7 +17016,9 @@
     }
     window.kmRender = function() {
       var box = $g('kmBody'); if (!box || $g('kmodModule').classList.contains('hidden')) return;
-      $g('kmTabs').innerHTML = TABS.map(function(t) { return '<button type="button" class="' + (K.tab === t[0] ? 'on' : '') + '" onclick="kmTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('');
+      var KT = TABS.filter(function(t) { return !window.bkmCanKey || window.bkmCanKey('kmod:' + t[0]); });
+      if (KT.length && !KT.some(function(t) { return t[0] === K.tab; })) K.tab = KT[0][0];
+      $g('kmTabs').innerHTML = KT.map(function(t) { return '<button type="button" class="' + (K.tab === t[0] ? 'on' : '') + '" onclick="kmTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('');
       if (K.tab === 'prog' && K.pSub !== 'yay' && $g('ddFrame')) return;
       box.innerHTML = ({ ders: vDers, derslik: vDerslik, sube: vSube, prog: vProg, yok: function() { return '<div id="kmYk">Yükleniyor…</div>'; } })[K.tab]();
       if (K.tab === 'yok') setTimeout(function() { if (window.ykMount) window.ykMount('kmYk'); else { var e = $g('kmYk'); if (e) e.textContent = 'Yoklama modülü yüklenemedi.'; } }, 0);
@@ -18118,7 +18120,9 @@ body.mod-etut>header #userBadge button{color:#475569!important}
   };
   function draw() {
     var tb = $('olcTabs'), bd = $('olcBody'); if (!tb || !bd) return;
-    tb.innerHTML = TABS.map(function(x) { return '<button type="button" class="' + (x[0] === O.tab ? 'on' : '') + '" onclick="olcTab(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('');
+    var TT = TABS.filter(function(x) { return !window.bkmCanKey || window.bkmCanKey('exam:' + window.bkmSlug(x[1])); });
+    if (TT.length && !TT.some(function(x) { return x[0] === O.tab; })) O.tab = TT[0][0];
+    tb.innerHTML = TT.map(function(x) { return '<button type="button" class="' + (x[0] === O.tab ? 'on' : '') + '" onclick="olcTab(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('');
     bd.innerHTML = '<div class="ol-w">' + (O.tab === 'sinav' ? vSinav() : O.tab === 'kurum' ? vKurum() : O.tab === 'deneme' ? vDeneme() : O.tab === 'ayar' ? vAyar() : O.tab === 'analiz' ? vAnaliz() : O.tab === 'karsi' ? vKarsi() : vHata2()) + '</div>';
   }
   window.olLv = function(v) { O.lv = v; draw(); };
@@ -32659,22 +32663,33 @@ return req("index"); })();
   var GR = [['mudur', 'Müdür'], ['rehber', 'Rehber Öğretmen'], ['ogretmen', 'Öğretmen'], ['ogrenci', 'Öğrenci']];
   // Varsayılanlar (m=müdür, r=rehber öğretmen, t=öğretmen, o=öğrenci). Admin "Kaydet" deyince her satır açıkça saklanır.
   var L = { mudur: 'm', rehber: 'r', ogretmen: 't', ogrenci: 'o' };
-  var DEFP = { kurs: 'mrto', etut: 'mrto', qs: 'mrto', asistan: 'mr', acc: 'm', kayit: 'm', exam: 'mr', kmod: 'm', burs: 'm', rg: 'mrto',
-    uyari: 'mrt', uyari2: 'mrt', dprog: 'mrto', yk: 'mrto', ykt: 'm', tht: 'mrt', thtY: 'm', ogrsinav: 'o', ogrgs: 'o', ogrg: 'mrt', anket: 'mrto',
+  var DEFP = { kurs: 'mrto', etut: 'mrto', qs: 'mrto', asistan: 'mr', acc: 'm', kayit: 'm', exam: 'mrt', kmod: 'mrt', burs: 'm', rg: 'mrto',
+    uyari: 'mrt', uyari2: 'mrt', dprog: 'mrto', yk: 'mrto', ykt: 'mr', tht: 'mrt', thtY: 'm', ogrsinav: 'o', ogrgs: 'o', ogrg: 'mrt', anket: 'mrto',
     ogrnabiz: 'mrt', rbsube: 'm', lgsA: 'mr', yetki: '', perSenk: '', ogrAuth: '', ogrTemizle: '' };
-  var DEFK = { 'acc:tea': '' };
+  // Bölüm bazında istisnalar (öğretmen: sınav sonuçları/analiz/hata kitapçığı görür; deneme tanımlama, kurum sınavı, oturma planı ve ayarlar yalnızca müdür/rehber)
+  var DEFK = { 'acc:tea': '', 'exam:denemeler': 'mr', 'exam:sinavlar': 'mrt', 'exam:kurum-sinavlari': 'mr', 'exam:sinav-analizi': 'mrt', 'exam:sinav-karsilastirma': 'mrt',
+    'exam:hata-kitapcigi': 'mrt', 'exam:sinav-oturma-plani': 'mr', 'exam:ayarlar': 'm',
+    'kmod:ders': 'm', 'kmod:derslik': 'm', 'kmod:sube': 'm', 'kmod:prog': 'm', 'kmod:yok': 'mrt' };
+  var _rc = null, _rn = -1;
+  function reg() {
+    var n = 0, H = window.HUB_MENUS || []; H.forEach(function(m) { n += (m.items || []).length; });
+    if (_rc && _rn === n) return _rc; _rc = {}; _rn = n;
+    H.forEach(function(m) { (m.items || []).forEach(function(it) { if (it && it.key) _rc[window.bkmItemId(it)] = { stu: !!it.stu, staff: !!it.staff }; }); });
+    return _rc;
+  }
+  function aud(g, key) { var m = reg()[key]; if (!m) return true; if (m.stu && g !== 'ogrenci') return false; if (m.staff && g === 'ogrenci') return false; return true; }
   var LSK = 'bkm_user_perms_v1';
   var UP = {}; try { UP = JSON.parse(localStorage.getItem(LSK)) || {}; } catch (e) {}
   function UK(u) { return encodeURIComponent(String(u || '').toLowerCase()).replace(/\./g, '%2E'); }
   function pre(k) { return String(k).split(':')[0]; }
   function RP() { try { return (typeof rolePerms !== 'undefined' && rolePerms) || {}; } catch (e) { return {}; } }
   function main() { try { return isMainAdmin(); } catch (e) { return false; } }
-  function gEff(g, key) {
-    var gp = RP()[g] || {}, p = pre(key);
+  function gEff(g, key, ign) {
+    var gp = ign ? {} : (RP()[g] || {}), p = pre(key);
     if (key in gp) return !!gp[key];
     var s = (key in DEFK) ? DEFK[key] : DEFP[p];
     if (s === undefined) { if (p in gp) return !!gp[p]; return g === 'mudur'; }
-    return s.indexOf(L[g]) >= 0;
+    return s.indexOf(L[g]) >= 0 && aud(g, key);
   }
   function modEff(g, m) {
     var gp = RP()[g] || {};
@@ -32691,6 +32706,14 @@ return req("index"); })();
     } catch (e) { return false; }
   }
   window.bkmCanKey = canKey;
+  // Aynı anahtarı paylaşan hub öğelerine ad'dan türetilen ayrı kimlik verilir (ör. exam → exam:denemeler, exam:sinavlar)
+  function slug(x) { return String(x || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
+  window.bkmSlug = slug;
+  window.bkmItemId = function(it) {
+    var k = it && it.key; if (!k) return k; if (String(k).indexOf(':') > -1) return k;
+    var n = 0; (window.HUB_MENUS || []).forEach(function(m) { (m.items || []).forEach(function(x) { if (x && x.key === k) n++; }); });
+    return n > 1 ? k + ':' + slug(it.name) : k;
+  };
   window.bkmUserPerms = function() { return UP; };
   var _cm = canModule;
   canModule = function(m) {
@@ -32734,8 +32757,8 @@ return req("index"); })();
       var rows = [];
       (m.items || []).forEach(function(it) {
         if (!it || !it.key) return;
-        if (seen[it.key]) { var r0 = seen[it.key]; if (r0.name.indexOf(it.name) < 0) r0.name += ' / ' + it.name; return; }
-        var r = { key: it.key, name: it.name, stu: !!it.stu, staff: !!it.staff }; seen[it.key] = r; rows.push(r);
+        var id = window.bkmItemId(it); if (seen[id]) return;
+        var r = { key: id, name: it.name, stu: !!it.stu, staff: !!it.staff }; seen[id] = r; rows.push(r);
       });
       if (rows.length && m.id !== 'yetki') out.push({ id: m.id, title: m.title || m.id, rows: rows });
     });
@@ -32799,7 +32822,7 @@ return req("index"); })();
     var h = '<div class="yh"><b>🛡 Kullanıcı Yetkilendirme</b><button class="yx" id="ypClose">Kapat</button></div>' +
       '<div class="yt"><button data-t="g" class="' + (S.tab === 'g' ? 'on' : '') + '">Gruplar</button><button data-t="u" class="' + (S.tab === 'u' ? 'on' : '') + '">Kişiye özel</button></div><div class="yb">';
     if (S.tab === 'g') {
-      h += '<div class="yn">Modül adına tıklayınca bölümleri aşağı açılır. Modül kutusu içindeki <b>tüm</b> bölümleri açar/kapatır; istemediğiniz bölümü açıp tek tek kaldırabilirsiniz (karışık durumda kutu yarım görünür). Sonra <b>Kaydet</b>. Ana admin her şeyi görür.</div><div class="yr"><button class="yx" data-all="1">Hepsini aç</button><button class="yx" data-all="0">Hepsini kapat</button></div><table><thead><tr><th>Modül / bölüm</th>' + GR.map(function(g) { return '<th>' + g[1] + '</th>'; }).join('') + '</tr></thead><tbody>';
+      h += '<div class="yn">Modül adına tıklayınca bölümleri aşağı açılır. Modül kutusu içindeki <b>tüm</b> bölümleri açar/kapatır; istemediğiniz bölümü açıp tek tek kaldırabilirsiniz (karışık durumda kutu yarım görünür). Sonra <b>Kaydet</b>. Ana admin her şeyi görür.</div><div class="yr"><button class="yx" data-all="1">Hepsini aç</button><button class="yx" data-all="0">Hepsini kapat</button><button class="yx" data-def="1" title="Önerilen varsayılan yetkiler yüklenir; Kaydet düğmesine basana kadar uygulanmaz">Varsayılanlara döndür</button></div><table><thead><tr><th>Modül / bölüm</th>' + GR.map(function(g) { return '<th>' + g[1] + '</th>'; }).join('') + '</tr></thead><tbody>';
       S.M.forEach(function(m) {
         var op = !!S.open[m.id];
         h += '<tr class="ym"><td data-exp="' + m.id + '" style="cursor:pointer"><span class="ya">' + (op ? '▾' : '▸') + '</span> ' + E(m.title) + ' <span class="ys2">' + m.rows.length + ' bölüm</span></td>' + GR.map(function(g) { var n = m.rows.filter(function(r) { return S.G[g[0]][r.key]; }).length; return '<td><input type="checkbox" data-gm="' + g[0] + '|' + m.id + '" data-n="' + n + '|' + m.rows.length + '"' + (n === m.rows.length ? ' checked' : '') + ' title="Tümünü seç / kaldır (' + n + '/' + m.rows.length + ')"></td>'; }).join('') + '</tr>';
@@ -32862,6 +32885,7 @@ return req("index"); })();
     if (t.id === 'ypClose') { close(); return; }
     if (t.dataset && t.dataset.t) { S.tab = t.dataset.t; render(); return; }
     var ex = t.closest && t.closest('[data-exp]'); if (ex && t.tagName !== 'INPUT') { S.open[ex.dataset.exp] = !S.open[ex.dataset.exp]; render(); return; }
+    if (t.dataset && t.dataset.def) { if (!confirm('Tüm gruplar önerilen varsayılan yetkilere döndürülsün mü? (Kaydet\'e basana kadar uygulanmaz.)')) return; GR.forEach(function(g) { S.keys.forEach(function(k) { S.G[g[0]][k] = gEff(g[0], k, true); }); }); render(); return; }
     if (t.dataset && t.dataset.all !== undefined) { S.M.forEach(function(m) { S.open[m.id] = t.dataset.all === '1'; }); render(); return; }
     if (t.id === 'ypSaveG') { saveG(); return; }
     if (t.id === 'ypSaveU') { saveU(); return; }
