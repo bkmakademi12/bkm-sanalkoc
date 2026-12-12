@@ -16,6 +16,7 @@ function tcOk(t) {
   const a = (d[0] + d[2] + d[4] + d[6] + d[8]) * 7 - (d[1] + d[3] + d[5] + d[7]);
   return ((a % 10) + 10) % 10 === d[9] && d.slice(0, 10).reduce((x, y) => x + y, 0) % 10 === d[10];
 }
+const pubKey = (k) => String(k).replace(/[^A-Za-z0-9_\-]/g, (c) => '_' + c.charCodeAt(0).toString(16));   // istemcideki pubKey ile aynı
 const s = (x, n) => String(x == null ? '' : x).slice(0, n || 80);
 exports._emailOf = emailOf; exports._tcOk = tcOk;
 
@@ -41,6 +42,7 @@ exports.ogrHesapSenkron = functions.region(REGION).runWith({ timeoutSeconds: 180
       const tc = String((r && r.tc) || '').trim();
       if (!tcOk(tc)) { out.hata.push({ tc, neden: 'tc' }); continue; }
       const email = emailOf(tc, org), claims = { sr: 1, st: tc, sb: s(r.sube, 60) };
+      if (r.ogrId) claims.oi = pubKey(s(r.ogrId, 60));   // kurs kaydındaki öğrenci kimliği (sınav yayınları bu anahtarla tutulur)
       if (org) claims.so = org;
       try {
         let rec = null;
