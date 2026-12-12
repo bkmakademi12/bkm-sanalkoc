@@ -10241,7 +10241,7 @@
           b.disabled = true; m.textContent = '';
           a.signInWithEmailAndPassword(document.getElementById('bkmGateE').value.trim(), document.getElementById('bkmGateP').value).catch(function(er) {
             var c = (er && er.code) || '';
-            m.textContent = /wrong-password|invalid-credential|user-not-found|invalid-email/.test(c) ? 'E-posta veya şifre hatalı.' : /too-many/.test(c) ? 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.' : /network/.test(c) ? 'İnternet bağlantısı yok.' : 'Giriş yapılamadı (' + c + ').';
+            m.textContent = /wrong-password|invalid-credential|invalid-login-credentials|user-not-found|invalid-email/.test(c) ? 'E-posta veya şifre hatalı.' : /too-many/.test(c) ? 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.' : /network/.test(c) ? 'İnternet bağlantısı yok.' : 'Giriş yapılamadı (' + c + ').';
             b.disabled = false;
           });
         });
@@ -27046,6 +27046,10 @@ window.BKM_OKUL_PROJE = ["Cumhuriyet Kız Anadolu İmam Hatip Lisesi (Proje Okul
     if (NT.mode === 's' && r === 't') { try { if (NT.fq) NT.fq.q.off('value', NT.fq.w); } catch (e) {} NT.fq = null; NT.mode = 't-on'; NT.byIdReady = false; attachFull(); return; }
     if (NT.mode) return;
     NT.busy = true;
+    if (r === 's') {   /* v533: öğrenci her zaman yalnızca kendi bildirimlerini indirir (güvenlik kuralı da bunu şart koşar) */
+      try { NT.mig = {}; NT.legacy = []; NT.legacyReady = true; NT.tomb = {}; NT.tombReady = true; NT.mode = 's'; attachFiltered(); } catch (e) { console.warn('Bildirim dinleyicisi:', e); }
+      NT.busy = false; return;
+    }
     var go = function(m) {
       NT.mig = m || {};
       try {
@@ -32173,7 +32177,7 @@ return req("index"); })();
   function renderLog() { var el = $('oaLog'); if (!el) return; el.innerHTML = S.log.slice(-120).map(function(l) { return '<div style="color:' + (l.c || '#334155') + '">' + E(l.t) + '</div>'; }).join(''); el.scrollTop = el.scrollHeight; }
   function render() {
     var b = $('oaBody'); if (!b) return; var st = S.stat || {};
-    b.innerHTML = '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6;margin-bottom:10px"><b>Ne yapar?</b> Aktif öğrencilerin her biri için Firebase’de <b>TC@' + DOM + '</b> adlı bir giriş hesabı açar. İlk şifre <b>T.C.’nin son 6 hanesi</b>dir. Hesabın rolü (öğrenci, şube, sınıf) ayrıca kaydedilir.<br><b>Ne yapmaz?</b> Şu anki girişi, güvenlik kurallarını ve bursluluk başvurusunu değiştirmez. Öğrenciler bugünkü gibi girmeye devam eder. Birden çok kez çalıştırılabilir; var olanlar atlanır.</div>' +
+    b.innerHTML = '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6;margin-bottom:10px"><b>Ne yapar?</b> Aktif öğrencilerin her biri için bir giriş hesabı açar (kullanıcı adı: <b>T.C. kimlik no</b>). İlk şifre <b>T.C.’nin son 6 hanesi</b>dir. Hesabın yetki bilgisi (öğrenci, şube, kurum) hesaba işlenir ve kayıt ayrıca saklanır.<br><b>Ne yapmaz?</b> Var olan hesabın şifresine dokunmaz, bursluluk başvurusunu değiştirmez. Birden çok kez çalıştırılabilir: var olan hesapların yalnızca yetki bilgisi yenilenir.</div>' +
       '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:10px"><b>Hazır öğrenci: ' + S.list.length + '</b> (geçerli T.C. kimlik no)' + (S.bad ? ' · <span style="color:#b91c1c">T.C. geçersiz/eksik: ' + S.bad + '</span>' : '') + (S.have ? '<div style="margin-top:4px">Hesabı <b style="color:#059669">olan: ' + (S.list.length - missing().length) + '</b> · Hesabı <b style="color:#c2410c">eksik: ' + missing().length + '</b> <span style="color:#64748b">(veritabanı kaydına göre)</span></div>' : '') +
       (S.stat ? '<div style="margin-top:6px">Yeni açılan: <b style="color:#059669">' + (st.yeni || 0) + '</b> · Zaten var: <b>' + (st.var || 0) + '</b> · Sorunlu: <b style="color:#c2410c">' + (st.hata || 0) + '</b> · İşlenen: ' + (st.i || 0) + '</div>' : '') +
       '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' + (S.busy ? '<button onclick="oaStop()" style="padding:9px 14px;border:0;border-radius:8px;background:#dc2626;color:#fff;font-weight:800;cursor:pointer">⏹ Durdur</button>' : '<button onclick="oaRun()" style="padding:9px 14px;border:0;border-radius:8px;background:#059669;color:#fff;font-weight:800;cursor:pointer"' + (S.list.length ? '' : ' disabled') + '>▶ Eksik hesapları oluştur</button>') + '</div></div>' +
@@ -32631,7 +32635,7 @@ return req("index"); })();
         }).catch(function(er) {
           try { sessionStorage.removeItem(PK); } catch (e) {}
           var c = (er && er.code) || '';
-          m.textContent = /wrong-password|invalid-credential|user-not-found|invalid-email/.test(c) ? (isStu ? 'T.C. kimlik numarası veya şifre hatalı. (İlk şifre T.C.’nin son 6 hanesidir.)' : 'Kullanıcı adı veya şifre hatalı. (Şifre yakın zamanda değiştirildiyse yöneticiden "Personel Giriş Hesaplarını Eşitle" işlemini yapmasını isteyin.)') : /too-many/.test(c) ? 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.' : /network/.test(c) ? 'İnternet bağlantısı yok.' : 'Giriş yapılamadı (' + c + ').';
+          m.textContent = /wrong-password|invalid-credential|invalid-login-credentials|user-not-found|invalid-email/.test(c) ? (isStu ? 'T.C. kimlik numarası veya şifre hatalı. (İlk şifre T.C.’nin son 6 hanesidir.)' : 'Kullanıcı adı veya şifre hatalı. (Şifre yakın zamanda değiştirildiyse yöneticiden "Personel Giriş Hesaplarını Eşitle" işlemini yapmasını isteyin.)') : /too-many/.test(c) ? 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.' : /network/.test(c) ? 'İnternet bağlantısı yok.' : 'Giriş yapılamadı (' + c + ').';
           b.disabled = false;
         });
       });
