@@ -32157,7 +32157,7 @@ return req("index"); })();
     Object.keys(ky.kyt || {}).forEach(function(id) { var k = ky.kyt[id]; if (!k || k.durum === 'pasif') return; var o = ky.ogr[k.ogrId]; if (!o) return; var t = String(o.tc || '').trim(); if (t) cnt[t] = (cnt[t] || 0) + 1; });
     Object.keys(ky.kyt || {}).forEach(function(id) {
       var k = ky.kyt[id]; if (!k || k.durum === 'pasif') return; var o = ky.ogr[k.ogrId]; if (!o) return;
-      var tc = String(o.tc || '').trim(), row = { sd: o.sifreDegis ? 1 : 0, tc: tc, ad: up((o.ad || '') + ' ' + (o.soyad || '')), sube: k.sube || '', seviye: String(k.seviye || ''), sinif: up(k.sinif), created: k.created || 0 };
+      var tc = String(o.tc || '').trim(), row = { sd: o.sifreDegis ? 1 : 0, tc: tc, ad: up((o.ad || '') + ' ' + (o.soyad || '')), sube: k.sube || '', seviye: String(k.seviye || ''), sinif: up(k.sinif), created: k.created || 0, ogrId: k.ogrId || '' };
       var why = !tc ? 'T.C. kimlik no boş' : !/^\d+$/.test(tc) ? 'T.C.’de rakam dışı karakter var' : tc.length !== 11 ? 'T.C. ' + tc.length + ' haneli (11 olmalı)' : !tcOk(tc) ? 'T.C. doğrulama kuralına uymuyor (yanlış yazılmış)' : cnt[tc] > 1 && seen[tc] ? 'Aynı T.C. başka bir öğrencide de var' : '';
       if (why) { bad.push({ ad: row.ad, sube: row.sube, seviye: row.seviye, sinif: row.sinif, tc: tc, why: why }); return; }
       if (seen[tc]) return; seen[tc] = 1; out.push(row);
@@ -32193,7 +32193,7 @@ return req("index"); })();
     var j = {}; try { j = await r.json(); } catch (e) {}
     if (!r.ok || !j.ok) throw new Error(j.hata || ('HTTP ' + r.status)); return j;
   }
-  function rowOf(r) { return { tc: r.tc, ad: r.ad, sube: r.sube, seviye: r.seviye, sinif: r.sinif, sd: r.sd || 0 }; }
+  function rowOf(r) { return { tc: r.tc, ad: r.ad, sube: r.sube, seviye: r.seviye, sinif: r.sinif, sd: r.sd || 0, ogrId: r.ogrId || '' }; }
   window.oaRun = async function() {
     if (!isAdm() || S.busy) return; if (!cloud()) { alert('Bulut bağlantısı yok.'); return; }
     if (!confirm('Tüm hazır öğrenciler için giriş hesabı oluşturulacak; hesabı olanların yetki bilgisi yenilenecek (şifrelerine dokunulmaz). Devam edilsin mi?')) return;
