@@ -33105,6 +33105,17 @@ return req("index"); })();
   addMenu();
 })();
 </script>
+<script>
+/* v535: TANI — Firebase'in reddettiği (permission_denied) yolları toplar. Konsolda bkmDenied() yazınca listeyi verir. */
+(function() {
+  var D = {}, ow = console.warn;
+  console.warn = function() {
+    try { var m = Array.prototype.join.call(arguments, ' '); if (/permission_denied/i.test(m)) { var x = /(?:at|Listener at)\s+(\/\S+)/.exec(m), p = x ? x[1] : m.slice(0, 100); D[p] = (D[p] || 0) + 1; } } catch (e) {}
+    return ow.apply(this, arguments);
+  };
+  window.bkmDenied = function() { try { return JSON.stringify(D, null, 1); } catch (e) { return '{}'; } };
+})();
+</script>
 </body>
 
 </html>
