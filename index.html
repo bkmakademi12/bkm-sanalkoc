@@ -3581,7 +3581,7 @@
         var orig = db.ref.bind(db); Z.rawRef = orig; Z.orgRef = function(p) { return orig(pathFor(LEG, p)); }; Z.ready = true;
         if (Y !== LEG || ORG) {
           var ob = function() { return Z.orgBase ? orig(Z.orgBase) : orig(); };
-          var rootP = { update: function(u) { return ob().update(Z.mapUpdate(u)); }, child: function(c) { return db.ref(c); }, set: function(v) { return ob().set(v); }, once: function() { return ob().once.apply(ob(), arguments); }, on: function() { var r = ob(); return r.on.apply(r, arguments); }, off: function() { var r = ob(); return r.off.apply(r, arguments); } };
+          var rootP = { update: function(u) { return orig().update(Z.mapUpdate(u)); }, child: function(c) { return db.ref(c); }, set: function(v) { return ob().set(v); }, once: function() { return ob().once.apply(ob(), arguments); }, on: function() { var r = ob(); return r.on.apply(r, arguments); }, off: function() { var r = ob(); return r.off.apply(r, arguments); } };
           db.ref = function(p) { if (p == null || String(p).replace(/\//g, '') === '') return rootP; return orig(pathFor(Y, p)); };
         }
         // aktif yıl bulutta tutulur (kurumAyar/aktifYil)
