@@ -3607,7 +3607,7 @@
  * Ekranda görünen "BKM AKADEMİ" / "BKM Sanal Koç" metinleri kurum adıyla değiştirilir; logo ve sekme başlığı güncellenir. */
 (function() {
   'use strict';
-  var Z = window.BKMYIL; if (!Z || !Z.ORG) { window.BKMORG = { org: '', ad: 'BKM AKADEMİ', marka: null }; return; }
+  var Z = window.BKMYIL; if (!Z || !Z.ORG) { window.BKMORG = { org: '', ad: 'BKM AKADEMİ', marka: null }; window.BKMCV = function(t) { return t; }; return; }
   var ORG = Z.ORG, K = 'bkm_marka_v1', B = window.BKMORG = { org: ORG, ad: ORG.toUpperCase(), marka: null };
   function cache() { try { return JSON.parse(localStorage.getItem(K)); } catch (e) { return null; } }
   function save(m) { try { localStorage.setItem(K, JSON.stringify(m)); } catch (e) {} }
@@ -3615,15 +3615,28 @@
   function conv(t, ad) { return t.replace(/BKM AKADEMİ/g, ad).replace(/BKM Akademi/g, ad).replace(/BKM Sanal Koç/g, ad + ' Sanal Koç'); }
   function walk(root) {
     var ad = B.ad; if (!ad || !root) return;
+    recolor(root);
     try {
       var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n, a = [];
       while ((n = w.nextNode())) { var v = n.nodeValue; if (v && v.indexOf('BKM') > -1) { var p = n.parentNode && n.parentNode.nodeName; if (p === 'SCRIPT' || p === 'STYLE' || p === 'TEXTAREA') continue; a.push(n); } }
       a.forEach(function(x) { var nv = conv(x.nodeValue, ad); if (nv !== x.nodeValue) x.nodeValue = nv; });
     } catch (e) {}
   }
+  function recolor(root) {
+    var r = B.renk; if (!r || !root || !root.querySelectorAll) return;
+    try {
+      var els = root.querySelectorAll('[style*="0201e3" i]');
+      for (var i = 0; i < els.length; i++) { var st = els[i].getAttribute('style'); if (st) els[i].setAttribute('style', st.replace(/#0201e3/gi, r)); }
+      if (root === document.body && !B.sheets) {
+        B.sheets = 1; var ss = document.getElementsByTagName('style');
+        for (var j = 0; j < ss.length; j++) { var tx = ss[j].textContent; if (/0201e3/i.test(tx)) ss[j].textContent = tx.replace(/#0201e3/gi, r); }
+      }
+    } catch (e) {}
+  }
   function apply(m) {
     if (!m) return; B.marka = m;
     if (m.ad) B.ad = String(m.ad);
+    if (m.renk && /^#[0-9a-fA-F]{6}$/.test(m.renk)) B.renk = m.renk;
     if (m.logo && /^(data:image\/|https:\/\/)/.test(m.logo)) {
       window.BKM_LOGO = m.logo;
       document.querySelectorAll('img[data-logo], #bkmGateL, #bootCover img, .hub-brand img').forEach(function(i) { try { i.src = m.logo; i.style.display = ''; } catch (e) {} });
@@ -3635,6 +3648,42 @@
     } catch (e) {}
     walk(document.body);
   }
+
+  /* v530: ÇIKTILARDA MARKA — yazdırma/PDF/tuval/indirme metinlerindeki "BKM AKADEMİ" kurum adıyla değiştirilir (yalnızca kurum modunda). */
+  function cv(t) {
+    if (typeof t !== 'string') return t;
+    if (t.indexOf('BKM') > -1) t = conv(t, B.ad);
+    if (B.renk && /0201e3/i.test(t)) t = t.replace(/#0201e3/gi, B.renk);
+    return t;
+  }
+  window.BKMCV = cv;
+  try {
+    var CP = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+    if (CP) ['fillText', 'strokeText', 'measureText'].forEach(function(n) { var o = CP[n]; if (!o) return; CP[n] = function(t) { var a = Array.prototype.slice.call(arguments); a[0] = cv(t); return o.apply(this, a); }; });
+  } catch (e) {}
+  try {
+    var CP2 = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+    ['fillStyle', 'strokeStyle'].forEach(function(n) { var d = CP2 && Object.getOwnPropertyDescriptor(CP2, n); if (!d || !d.set) return; Object.defineProperty(CP2, n, { configurable: true, get: d.get, set: function(v) { if (typeof v === 'string' && B.renk && /^#0201e3$/i.test(v)) v = B.renk; d.set.call(this, v); } }); });
+  } catch (e) {}
+  function patchDoc(w) {
+    try {
+      var d = w.document; if (!d || d.__bkmcv) return; d.__bkmcv = 1;
+      ['write', 'writeln'].forEach(function(n) { var o = d[n]; d[n] = function() { var a = Array.prototype.map.call(arguments, cv); return o.apply(d, a); }; });
+    } catch (e) {}
+  }
+  try { var OO = window.open; window.open = function() { var w = OO.apply(window, arguments); if (w) patchDoc(w); return w; }; } catch (e) {}
+  try {
+    ['contentWindow', 'contentDocument'].forEach(function(nm) {
+      var ds = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, nm); if (!ds || !ds.get) return;
+      Object.defineProperty(HTMLIFrameElement.prototype, nm, { configurable: true, get: function() { var r = ds.get.call(this); try { if (r) patchDoc(nm === 'contentWindow' ? r : r.defaultView); } catch (e) {} return r; } });
+    });
+    var sd = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'srcdoc');
+    if (sd && sd.set) Object.defineProperty(HTMLIFrameElement.prototype, 'srcdoc', { configurable: true, get: sd.get, set: function(v) { return sd.set.call(this, cv(v)); } });
+  } catch (e) {}
+  try {
+    var OB = window.Blob; var NB = function(parts, opt) { if (Array.isArray(parts) && opt && /html|csv|plain|xml|ms-excel/.test(opt.type || '')) parts = parts.map(cv); return new OB(parts, opt); };
+    NB.prototype = OB.prototype; window.Blob = NB;
+  } catch (e) {}
   window.BKMORG.apply = function(m) { save(m); apply(m); };
   function init() {
     var c = cache(); if (c) apply(c);
@@ -7768,7 +7817,7 @@
       Notification.requestPermission().then(permission => {
         if (permission === "granted") {
           alert("✅ Sistem ve masaüstü bildirim izinleri başarıyla açıldı! Uygulama arka plandayken veya simge durumundayken bildirimler ekranda görünecektir.");
-          showSystemNotification("BKM Akademi Sanal Koç", "Bildirim sistemi başarıyla etkinleştirildi!");
+          showSystemNotification(window.BKMCV("BKM Akademi Sanal Koç"), "Bildirim sistemi başarıyla etkinleştirildi!");
         } else {
           alert("Bildirim izni reddedildi veya kapatıldı.");
         }
@@ -9023,7 +9072,7 @@
         if (!sessionStorage.getItem('bkm_toast_shown_' + latest.id)) {
           sessionStorage.setItem('bkm_toast_shown_' + latest.id, 'true');
           showInAppToast("KOÇUNUZDAN YENİ MESAJ", latest.senderName, latest.message);
-          showSystemNotification(`BKM Koçluk: ${latest.senderName}`, latest.message);
+          showSystemNotification(`${window.BKMORG && window.BKMORG.org ? window.BKMCV('BKM Akademi') : 'BKM'} Koçluk: ${latest.senderName}`, latest.message);
         }
       } else if (banner) {
         banner.classList.add('hidden');
@@ -9436,7 +9485,7 @@
               title: cb.title,
               type: cb.type,
               source: 'kurs',
-              assignedBy: 'Kurum Yönetimi (BKM Akademi)',
+              assignedBy: 'Kurum Yönetimi (' + window.BKMCV('BKM Akademi') + ')',
               createdAt: new Date().toISOString()
             });
           }
@@ -11819,7 +11868,7 @@
   var ACC = { contracts: {}, payments: {}, expenses: {}, templates: {}, fees: {}, settings: {} }, accTab = 'dash', accInited = false, accRepMonthsFrom = '';
   try { var _a = JSON.parse(localStorage.getItem('bkm_acc_v1')); if (_a) ACC = Object.assign(ACC, _a); } catch(e) {}
   ACC.fees = ACC.fees || {};
-  var SMS_TPL = localStorage.getItem('bkm_sms_tpl') || 'Sayın {{VELI_ADI}}, {{OGRENCI_ADI}} adlı öğrencinizin {{VADE}} tarihli {{TUTAR}} tutarındaki kurs ücreti taksiti gecikmiştir. Bilgilerinize sunarız. BKM Akademi';
+  var SMS_TPL = localStorage.getItem('bkm_sms_tpl') || 'Sayın {{VELI_ADI}}, {{OGRENCI_ADI}} adlı öğrencinizin {{VADE}} tarihli {{TUTAR}} tutarındaki kurs ücreti taksiti gecikmiştir. Bilgilerinize sunarız. ' + window.BKMCV('BKM Akademi');
   function accSaveLocal() { try { localStorage.setItem('bkm_acc_v1', JSON.stringify(ACC)); } catch(e) {} }
   function accPut(coll, obj, noRender) { ACC[coll][obj.id] = obj; accSaveLocal(); try { if (fbDb && isCloudReady) fbDb.ref('acc_' + coll + '/' + obj.id).set(JSON.parse(JSON.stringify(obj))); } catch(e) {} if (!noRender) accRender(); }
   function accDel(coll, id) { delete ACC[coll][id]; accSaveLocal(); try { if (fbDb && isCloudReady) fbDb.ref('acc_' + coll + '/' + id).remove(); } catch(e) {} }
@@ -11953,6 +12002,7 @@
   // ---- v102: MEB biçiminde öğrenci kayıt sözleşmesi (kurum adına göre) ----
   function accKurumAd(branch) {
     var s = (ACC.settings && ACC.settings.kurumAd) || {}, b = String(branch || '');
+    if (window.BKMORG && window.BKMORG.org) return String(s.carsi || s.karsiyaka || b || window.BKMORG.ad).toLocaleUpperCase('tr');
     if (b.indexOf('KARŞIYAKA') === 0) return s.karsiyaka || 'BİLGİ KAZANIM MOTİVASYON SOSYAL ETKİNLİK VE GELİŞİM MERKEZİ';
     return s.carsi || 'BİLİM KÜLTÜR MANTIK SOSYAL ETKİNLİK VE GELİŞİM MERKEZİ';
   }
@@ -19283,7 +19333,7 @@ body.mod-etut>header #userBadge button{color:#475569!important}
     function newPage() { P = []; pages.push(P); }
     function line(x1, y1, x2, y2, lw, col) { P.push((col || '0.62 0.71 0.90') + ' RG ' + f2(lw) + ' w ' + f2(x1) + ' ' + f2(PH - y1) + ' m ' + f2(x2) + ' ' + f2(PH - y2) + ' l S'); }
     function rect(x, y, w, h, lw, col) { P.push(col + ' RG ' + f2(lw) + ' w ' + f2(x) + ' ' + f2(PH - y - h) + ' ' + f2(w) + ' ' + f2(h) + ' re S'); }
-    function txt(x, yb, t, fs, b, col) { if (t === '' || t == null) return; P.push('BT ' + (col || '0 0 0') + ' rg /' + (b ? 'F2' : 'F1') + ' ' + f2(fs) + ' Tf ' + f2(x) + ' ' + f2(PH - yb) + ' Td ' + enc(t, b) + ' Tj ET'); }
+    function txt(x, yb, t, fs, b, col) { t = window.BKMCV ? window.BKMCV(t) : t; if (t === '' || t == null) return; P.push('BT ' + (col || '0 0 0') + ' rg /' + (b ? 'F2' : 'F1') + ' ' + f2(fs) + ' Tf ' + f2(x) + ' ' + f2(PH - yb) + ' Td ' + enc(t, b) + ' Tj ET'); }
     function wrap(t, w, fs, b) {
       t = String(t); var words = t.split(/\s+/), out = [], cur = '';
       words.forEach(function(wd) {
@@ -19450,7 +19500,7 @@ body.mod-etut>header #userBadge button{color:#475569!important}
     function f2(n) { return (Math.round(n * 100) / 100).toFixed(2); }
     function rect(x, yy, w, h, lw, col) { P.push(col + ' RG ' + f2(lw) + ' w ' + f2(x) + ' ' + f2(PH - yy - h) + ' ' + f2(w) + ' ' + f2(h) + ' re S'); }
     function fill(x, yy, w, h, col) { P.push(col + ' rg ' + f2(x) + ' ' + f2(PH - yy - h) + ' ' + f2(w) + ' ' + f2(h) + ' re f'); }
-    function txt(x, yb, t, fs, b, col) { if (t === '' || t == null) return; P.push('BT ' + (col || '0 0 0') + ' rg /' + (b ? 'F2' : 'F1') + ' ' + f2(fs) + ' Tf ' + f2(x) + ' ' + f2(PH - yb) + ' Td ' + enc(t, b) + ' Tj ET'); }
+    function txt(x, yb, t, fs, b, col) { t = window.BKMCV ? window.BKMCV(t) : t; if (t === '' || t == null) return; P.push('BT ' + (col || '0 0 0') + ' rg /' + (b ? 'F2' : 'F1') + ' ' + f2(fs) + ' Tf ' + f2(x) + ' ' + f2(PH - yb) + ' Td ' + enc(t, b) + ' Tj ET'); }
     function wrap(t, w, fs, b) { var words = String(t).split(/\s+/), out = [], cur = ''; words.forEach(function(wd) { while (tw(wd, fs, b) > w && wd.length > 1) { var k = wd.length - 1; while (k > 1 && tw(wd.slice(0, k), fs, b) > w) k--; if (cur) { out.push(cur); cur = ''; } out.push(wd.slice(0, k)); wd = wd.slice(k); } var tr = cur ? cur + ' ' + wd : wd; if (tw(tr, fs, b) <= w || !cur) cur = tr; else { out.push(cur); cur = wd; } }); if (cur) out.push(cur); return out; }
     function newPage(sub) { P = []; pages.push(P); y = M; var lx = M; if (logo) { P.push('q 40 0 0 40 ' + f2(M) + ' ' + f2(PH - y - 40) + ' cm /Im1 Do Q'); lx = M + 50; } txt(lx, y + (logo ? 17 : 11), ('BKM AKADEMİ ' + (D.kurum ? String(D.kurum).toLocaleUpperCase('tr') + ' ' : '')).trim() + ' · ' + D.title, 13, true); txt(lx, y + (logo ? 31 : 24), D.sub, 8, false, '0.28 0.33 0.41'); y += logo ? 48 : 34; }
     function colX(cols) { var s = cols.reduce(function(a, c) { return a + c.w; }, 0), xs = [M]; cols.forEach(function(c, k) { xs.push(xs[k] + c.w / s * W); }); return xs; }
@@ -22173,7 +22223,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
   window.pkSozlesme = function(id) {
     if (window.bkmCanKey && !window.bkmCanKey('acc:tea')) { alert('Personel sözleşmesini görme yetkiniz yok.'); return; }
     var p = O.pk.list[id]; if (!p) return; var k = szLoadK(p.kurum), pf = p.sozlesme || {};
-    if (!k.unvan) k.unvan = 'BKM Akademi ' + szTitle(p.kurum) + ' Şubesi'; if (!k.adres) k.adres = 'Bingöl'; if (!k.mahkeme || k.mahkeme === 'Manavgat') k.mahkeme = 'Bingöl';
+    if (!k.unvan) k.unvan = window.BKMCV('BKM Akademi') + ' ' + szTitle(p.kurum) + ' Şubesi'; if (!k.adres) k.adres = 'Bingöl'; if (!k.mahkeme || k.mahkeme === 'Manavgat') k.mahkeme = 'Bingöl';
     SZ = { id: id, p: p, k: k, f: Object.assign({ ucret: /^(Öğretmen|Rehber Öğretmen)$/.test(p.gorev || '') ? 'aylik' : '', tanzim: today() }, pf), edit: false, dirty: false };
     dlg('<i class="fa-solid fa-file-signature"></i> Personel İş Sözleşmesi — ' + E(p.ad + ' ' + p.soyad),
       '<style>' + SZ_CSS + '#szPage{background:#fff;border:1px solid #cbd5e1;padding:16px 20px;max-width:760px;margin:10px auto 0;box-shadow:0 2px 8px rgba(0,0,0,.08)}#szPage[contenteditable=true]{outline:2px solid #f59e0b;background:#fffdf5}</style>' +
@@ -25056,7 +25106,7 @@ window.BKM_OKUL_PROJE = ["Cumhuriyet Kız Anadolu İmam Hatip Lisesi (Proje Okul
   // --- Doğum günü uyarıları
   var T0 = new Date(), pad = function(n) { return ('0' + n).slice(-2); }, TODAY = T0.getFullYear() + '-' + pad(T0.getMonth() + 1) + '-' + pad(T0.getDate());
   window.bkmBdOld = function(w) { return !!w && w.t === 'dogum' && w.date !== TODAY; };
-  window.BKM_BDAY_SMS = window.BKM_BDAY_SMS || 'Sevgili {ad}, doğum günün kutlu olsun! Başarı dolu nice yaşlara. BKM Akademi';
+  window.BKM_BDAY_SMS = window.BKM_BDAY_SMS || 'Sevgili {ad}, doğum günün kutlu olsun! Başarı dolu nice yaşlara. ' + window.BKMCV('BKM Akademi');
   function staff() { return (usersData || []).filter(function(u) { return u && u.role !== 'student'; }); }
   function recips(o, kurum, cls, sid) {
     var out = {}, add = function(u, r) { if (!u || !u.username) return; if (out[u.username]) { if (out[u.username].r.indexOf(r) < 0) out[u.username].r += ' / ' + r; } else out[u.username] = { u: u.username, n: u.name, r: r }; };
@@ -25827,7 +25877,7 @@ window.BKM_OKUL_PROJE = ["Cumhuriyet Kız Anadolu İmam Hatip Lisesi (Proje Okul
   }
   function waText() {
     var pl = NB.plan, P = pl.P, its = planOn(), d0 = new Date(pl.mon + 'T00:00:00'), d1 = new Date(d0); d1.setDate(d1.getDate() + 6);
-    var t = '📚 *BKM Akademi — Haftalık Çalışma Planı*\n👤 ' + P.u.name + (P.u.class ? ' (' + P.u.class + ')' : '') + '\n📅 ' + dfm(pl.mon).slice(0, 5) + ' – ' + dfm(isoD(d1)) + '\n';
+    var t = '📚 *' + window.BKMCV('BKM Akademi') + ' — Haftalık Çalışma Planı*\n👤 ' + P.u.name + (P.u.class ? ' (' + P.u.class + ')' : '') + '\n📅 ' + dfm(pl.mon).slice(0, 5) + ' – ' + dfm(isoD(d1)) + '\n';
     GUN.forEach(function(g, k) { var l = its.filter(function(x) { return x.gun === k; }); if (!l.length) return; t += '\n*' + g + '*\n'; l.forEach(function(x) { t += '• ' + (x.ders ? x.ders + ' — ' : '') + x.z + (x.soru ? ' (' + x.soru + ' soru)' : '') + (x.kaynak ? ' 📖 ' + x.kaynak : '') + '\n'; }); });
     return t + '\nBaşarılar dileriz 🚀';
   }
@@ -26140,7 +26190,7 @@ window.BKM_OKUL_PROJE = ["Cumhuriyet Kız Anadolu İmam Hatip Lisesi (Proje Okul
     });
   };
   function bulText(s) {
-    var t = '📘 *BKM Akademi — Veli Bülteni*\n👤 ' + s.ad + (s.cls ? ' (' + s.cls + ')' : '') + '\n📅 ' + dfm(s.d0).slice(0, 5) + ' – ' + dfm(s.d1) + '\n';
+    var t = '📘 *' + window.BKMCV('BKM Akademi') + ' — Veli Bülteni*\n👤 ' + s.ad + (s.cls ? ' (' + s.cls + ')' : '') + '\n📅 ' + dfm(s.d0).slice(0, 5) + ' – ' + dfm(s.d1) + '\n';
     if (s.ex && s.ex.length) { t += '\n📊 *Sınavlar*\n'; s.ex.forEach(function(e) { t += '• ' + e.ad + (e.y ? ' (' + e.y + ')' : '') + ': ' + f1(e.net) + ' net' + (e.p ? ' (puan ' + Math.round(e.p) + (e.q != null ? ', yaklaşık %' + (e.q < 1 ? e.q.toFixed(2) : e.q.toFixed(1)).replace('.', ',') + ' dilim' : '') + ')' : '') + '\n'; }); if (s.a != null && s.b != null) t += 'Net ortalaması: ' + f1(s.b) + ' → ' + f1(s.a) + (s.a >= s.b ? ' ↑ (+' : ' ↓ (') + f1(s.a - s.b) + ')\n'; }
     if (s.od && s.od.t) t += '\n📚 *Ödev (' + (s.w === 7 ? 'bu hafta' : 'son 30 gün') + '):* ' + (s.od.t - s.od.m) + '/' + s.od.t + ' ödev tamamlandı (%' + Math.round(100 * (s.od.t - s.od.m) / s.od.t) + ')\n';
     if (s.yk) t += '🏫 *Devam (' + (s.w === 7 ? 'bu hafta' : 'son 14 gün') + '):* ' + (s.yk.y ? s.yk.y + ' ders saati devamsızlık' : 'devamsızlık yok') + (s.yk.g ? ', ' + s.yk.g + ' geç kalma' : '') + (s.yk.e ? ', ' + s.yk.e + ' etüt kaçırma' : '') + '\n';
@@ -32132,34 +32182,31 @@ return req("index"); })();
     renderLog();
   }
   window.oaStop = function() { S.stop = true; };
+  var FNOGR = 'https://europe-west1-bkm-sanal-koc.cloudfunctions.net/ogrHesapSenkron';
+  async function senk(rows) {
+    var u = firebase.auth().currentUser; if (!u) throw new Error('oturum yok');
+    var tk = await u.getIdToken(), r = await fetch(FNOGR, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tk }, body: JSON.stringify({ ogr: rows }) });
+    var j = {}; try { j = await r.json(); } catch (e) {}
+    if (!r.ok || !j.ok) throw new Error(j.hata || ('HTTP ' + r.status)); return j;
+  }
+  function rowOf(r) { return { tc: r.tc, ad: r.ad, sube: r.sube, seviye: r.seviye, sinif: r.sinif, sd: r.sd || 0 }; }
   window.oaRun = async function() {
     if (!isAdm() || S.busy) return; if (!cloud()) { alert('Bulut bağlantısı yok.'); return; }
-    if (!confirm('Hesabı olmayan öğrenciler için giriş hesabı oluşturulacak. Devam edilsin mi?')) return;
+    if (!confirm('Tüm hazır öğrenciler için giriş hesabı oluşturulacak; hesabı olanların yetki bilgisi yenilenecek (şifrelerine dokunulmaz). Devam edilsin mi?')) return;
     if (S.autoBusy) { alert('Otomatik hesap açma şu an çalışıyor; birkaç saniye sonra tekrar deneyin.'); return; }
     S.busy = true; S.stop = false; S.stat = { yeni: 0, var: 0, hata: 0, i: 0 }; S.log = []; render();
-    try { await loadHave(); } catch (e0) { log('Mevcut hesap kayıtları okunamadı: ' + e0.message, '#b91c1c'); S.busy = false; render(); return; }
-    var todo = missing(); S.stat['var'] = S.list.length - todo.length; log(S.stat['var'] + ' öğrencinin hesabı kayıtlı, atlandı. Açılacak: ' + todo.length, '#0f172a'); render();
-    var app = null, auth = null;
-    try { app = firebase.initializeApp(firebaseConfig, 'bkmSec' + Date.now()); auth = app.auth(); } catch (e) { log('Yardımcı bağlantı kurulamadı: ' + e.message, '#b91c1c'); S.busy = false; render(); return; }
-    for (var i = 0; i < todo.length; i++) {
+    var all = S.list.slice(); log(all.length + ' öğrenci işlenecek.', '#0f172a');
+    for (var i = 0; i < all.length; i += 40) {
       if (S.stop) { log('Durduruldu.', '#b45309'); break; }
-      var r = todo[i], em = r.tc + '@' + DOM, pw = r.tc.slice(-6), uid = '';
+      var part = all.slice(i, i + 40);
       try {
-        var c = await auth.createUserWithEmailAndPassword(em, pw); uid = c.user.uid; S.stat.yeni++; log('✔ ' + r.ad + ' — hesap açıldı', '#059669'); S.have[r.tc] = uid;
-      } catch (e) {
-        var code = (e && e.code) || '';
-        if (/email-already-in-use/.test(code)) {
-          try { var c2 = await auth.signInWithEmailAndPassword(em, pw); uid = c2.user.uid; S.stat['var']++; S.have[r.tc] = uid; log('• ' + r.ad + ' — zaten var', '#64748b'); }
-          catch (e2) { S.stat['var']++; log('• ' + r.ad + ' — var (şifresi değiştirilmiş; rol kaydı elle kontrol)', '#b45309'); }
-        } else if (/too-many|quota/.test(code)) { S.stat.hata++; log('⚠ Firebase hız sınırı: biraz bekleyip tekrar çalıştırın.', '#b91c1c'); break; }
-        else if (/operation-not-allowed/.test(code)) { log('⚠ Firebase Authentication’da “E-posta/Şifre” girişi kapalı.', '#b91c1c'); S.stat.hata++; break; }
-        else { S.stat.hata++; log('✖ ' + r.ad + ' — ' + (e.message || code), '#c2410c'); }
-      }
-      if (uid) { try { await fbDb.ref('uyeler/' + uid).set({ rol: 'ogrenci', tc: r.tc, ad: r.ad, sube: r.sube, seviye: r.seviye, sinif: r.sinif, sd: r.sd || 0, t: Date.now() }); await fbDb.ref('uyeTc/' + r.tc).set(uid); } catch (e3) { log('⚠ ' + r.ad + ' rol kaydı yazılamadı: ' + e3.message, '#b91c1c'); S.stat.hata++; } }
-      try { await auth.signOut(); } catch (e4) {}
-      S.stat.i = i + 1; if (i % 5 === 0) render(); await sleep(1200);
+        var j = await senk(part.map(rowOf)); S.stat.yeni += j.yeni; S.stat['var'] += j.guncel; S.stat.hata += j.hata.length;
+        log('✔ ' + (i + part.length) + '/' + all.length + ' — yeni: ' + j.yeni + ', yetkisi yenilenen: ' + j.guncel, '#059669');
+        j.hata.forEach(function(h) { log('✖ ' + h.tc + ' — ' + h.neden, '#c2410c'); });
+      } catch (e) { S.stat.hata += part.length; log('⚠ Toplu işlem hatası: ' + e.message + (/yetki/.test(e.message) ? ' (Bu işlem için yönetici hesabıyla giriş yapılmış olmalı.)' : ''), '#b91c1c'); break; }
+      S.stat.i = i + part.length; render(); await sleep(300);
     }
-    try { await app.delete(); } catch (e5) {}
+    try { await loadHave(); } catch (e) {}
     S.busy = false; log('Bitti.', '#0f172a'); render();
   };
   window.oaOpen = function() { if (!isAdm()) { alert('Bu bölüm yalnızca ana admin içindir.'); return; } ensure(); try { if (window.kyStart) kyStart(); } catch (e) {} build(); S.open = true; $('oaOv').style.display = 'block'; document.body.style.overflow = 'hidden'; render(); if (cloud()) loadHave().then(function() { render(); }, function() {}); if (!S.list.length) setTimeout(function() { build(); render(); }, 2500); };
@@ -32168,21 +32215,13 @@ return req("index"); })();
     if (S.busy || S.autoBusy || !cloud() || Date.now() < S.autoPause) return;
     var u = null; try { u = currentUser; } catch (e) {} if (!u || u.role !== 'admin') return;
     if (!window.ky || !ky.started) return;
+    try { if (!firebase.auth().currentUser) return; } catch (e) { return; }
     build(); var neu;
     try { if (!S.have) await loadHave(); } catch (e) { return; }
     neu = missing().filter(function(r) { return r.created && r.created >= AUTO_FROM; }); if (!neu.length) return;
-    S.autoBusy = true; var app = null;
-    try {
-      app = firebase.initializeApp(firebaseConfig, 'bkmAuto' + Date.now()); var auth = app.auth();
-      for (var i = 0; i < Math.min(neu.length, 10); i++) {
-        var r = neu[i], em = r.tc + '@' + DOM, pw = r.tc.slice(-6), uid = '';
-        try { var c = await auth.createUserWithEmailAndPassword(em, pw); uid = c.user.uid; }
-        catch (e) { var code = (e && e.code) || ''; if (/email-already-in-use/.test(code)) { try { var c2 = await auth.signInWithEmailAndPassword(em, pw); uid = c2.user.uid; } catch (e2) {} } else if (/too-many|quota|operation-not-allowed/.test(code)) { S.autoPause = Date.now() + 3600000; break; } else { S.autoPause = Date.now() + 600000; break; } }
-        if (uid) { try { await fbDb.ref('uyeler/' + uid).set({ rol: 'ogrenci', tc: r.tc, ad: r.ad, sube: r.sube, seviye: r.seviye, sinif: r.sinif, sd: r.sd || 0, t: Date.now(), oto: 1 }); await fbDb.ref('uyeTc/' + r.tc).set(uid); S.have[r.tc] = uid; if (S.open) { log('✔ (otomatik) ' + r.ad + ' — hesap açıldı', '#059669'); render(); } } catch (e3) { S.autoPause = Date.now() + 600000; break; } }
-        try { await auth.signOut(); } catch (e4) {} await sleep(3000);
-      }
-    } catch (e) { S.autoPause = Date.now() + 600000; }
-    try { if (app) await app.delete(); } catch (e5) {}
+    S.autoBusy = true;
+    try { await senk(neu.slice(0, 40).map(rowOf)); await loadHave(); try { if (S.open) { render(); } } catch (e2) {} }
+    catch (e) { S.autoPause = Date.now() + 600000; }
     S.autoBusy = false;
   }
   setInterval(autoTick, 45000); setTimeout(autoTick, 15000);
@@ -32361,6 +32400,17 @@ return req("index"); })();
     ['updateAuthUI', 'updateCoachDeskDisplay', 'renderDesks', 'checkStudentNotifications', 'updateLeaderboards'].forEach(function(f) { try { window[f] ? window[f]() : eval(f + '()'); } catch (e) { console.warn(f, e); } });
     console.log('v499: oturum manuel açıldı');
   }
+  /* v531: ÖĞRENCİ OTURUMU — Firebase hesabındaki yetki bilgisiyle (sr/st) ve kendi kaydından (uyeler/<uid>) açılır; usersData okunmaz. */
+  window.bkmStuForce = function(tc, pw) { try { forceDlg(tc, pw); } catch (e) {} };
+  window.bkmStuOpen = function(ent) {
+    try { localStorage.setItem('bkm_kurum_active', ent.branch || ''); } catch (e) {}
+    currentUser = ent; window.currentUser = ent; window.memorySessionUser = ent;
+    try { localStorage.setItem('bkm_active_session_user', JSON.stringify(ent)); } catch (e) {}
+    try { closeLoginModal(); } catch (e) {}
+    try { var g = $('welcomeGate'); if (g) g.classList.add('hidden'); } catch (e) {}
+    try { if (ent.branch) { var bs = $('branchSelector'); if (bs) bs.value = ent.branch; currentBranch = ent.branch; var bb = $('currentBranchBadge'); if (bb) bb.innerText = ent.branch; } if (ent.class) { var cs = $('classSelector'); if (cs) cs.value = ent.class; currentClass = ent.class; } } catch (e) {}
+    ['updateAuthUI', 'updateCoachDeskDisplay', 'renderDesks', 'checkStudentNotifications', 'updateLeaderboards'].forEach(function(f) { try { window[f] ? window[f]() : eval(f + '()'); } catch (e) { console.warn(f, e); } });
+  };
   function wrapLogin() {
     var prev = handleLogin;
     handleLogin = function(e) {
@@ -32553,9 +32603,9 @@ return req("index"); })();
       var old = o.querySelector('#bkmGateF'); if (!old) return;
       var f = document.createElement('form'); f.className = 'c'; f.id = 'bkmGateN'; f.autocomplete = 'on';
       var last = ''; try { last = localStorage.getItem('bkm_kurum_kod_last') || ''; } catch (e) {}
-      f.innerHTML = '<div style="text-align:center;margin-bottom:10px"><img data-logo="1" alt="BKM Akademi" style="width:84px;height:84px;object-fit:contain;border-radius:18px" src="' + ((old.querySelector('img') || {}).src || './icon-192.png') + '"></div><h2 style="text-align:center">BKM Sanal Koç</h2><p>Kurum kodunuz, kullanıcı adınız ve şifrenizle giriş yapın.</p>' +
+      f.innerHTML = '<div style="text-align:center;margin-bottom:10px"><img data-logo="1" alt="BKM Akademi" style="width:84px;height:84px;object-fit:contain;border-radius:18px" src="' + ((old.querySelector('img') || {}).src || './icon-192.png') + '"></div><h2 style="text-align:center">BKM Sanal Koç</h2><p>Kurum kodunuz, kullanıcı adınız (öğrenciler T.C. kimlik no) ve şifrenizle giriş yapın.</p>' +
         '<input id="bkmGateNK" type="text" placeholder="Kurum kodu" autocomplete="organization" value="' + esc(last) + '">' +
-        '<input id="bkmGateNU" type="text" placeholder="Kullanıcı adı" autocomplete="username" required>' +
+        '<input id="bkmGateNU" type="text" placeholder="Kullanıcı adı / T.C. kimlik no" autocomplete="username" required>' +
         '<input id="bkmGateNP" type="password" placeholder="Şifre" autocomplete="current-password" required>' +
         '<div class="e" id="bkmGateNM"></div><button type="submit" id="bkmGateNB">Giriş yap</button>' +
         '<div style="text-align:center;margin-top:12px"><a href="#" id="bkmGateNL" style="font-size:12px;color:#64748b">Yönetici e-postası ile giriş</a></div>';
@@ -32569,25 +32619,54 @@ return req("index"); })();
         var m = document.getElementById('bkmGateNM'), b = document.getElementById('bkmGateNB');
         var k = document.getElementById('bkmGateNK').value.trim(), un = document.getElementById('bkmGateNU').value.trim(), pw = document.getElementById('bkmGateNP').value;
         m.textContent = '';
-        if (/^\d{11}$/.test(un)) { m.textContent = 'Öğrenci girişi bu ekrandan henüz açık değil.'; return; }
+        var isStu = /^\d{11}$/.test(un);
         b.disabled = true;
         orgFor(k).then(function(org) {
           try { if (org) localStorage.setItem('bkm_org', org); else localStorage.removeItem('bkm_org'); } catch (e) {}
-          return orgMarka(org).then(function() { return emailFor(un, org); });
+          return orgMarka(org).then(function() { return isStu ? (un + (org ? '.' + org : '') + '@ogr.bkmakademi.com') : emailFor(un, org); });
         }).then(function(em) {
-          try { sessionStorage.setItem(PK, JSON.stringify({ k: k, u: un, p: pw, t: Date.now() })); } catch (e) {}
+          try { sessionStorage.setItem(PK, JSON.stringify({ k: k, u: un, p: pw, t: Date.now(), s: isStu ? 1 : 0 })); } catch (e) {}
           try { localStorage.removeItem('bkm_active_session_user'); localStorage.removeItem('bkm_auto_login_user_v14'); } catch (e) {}
           return a.signInWithEmailAndPassword(em, pw);
         }).catch(function(er) {
           try { sessionStorage.removeItem(PK); } catch (e) {}
           var c = (er && er.code) || '';
-          m.textContent = /wrong-password|invalid-credential|user-not-found|invalid-email/.test(c) ? 'Kullanıcı adı veya şifre hatalı. (Şifre yakın zamanda değiştirildiyse yöneticiden "Personel Giriş Hesaplarını Eşitle" işlemini yapmasını isteyin.)' : /too-many/.test(c) ? 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.' : /network/.test(c) ? 'İnternet bağlantısı yok.' : 'Giriş yapılamadı (' + c + ').';
+          m.textContent = /wrong-password|invalid-credential|user-not-found|invalid-email/.test(c) ? (isStu ? 'T.C. kimlik numarası veya şifre hatalı. (İlk şifre T.C.’nin son 6 hanesidir.)' : 'Kullanıcı adı veya şifre hatalı. (Şifre yakın zamanda değiştirildiyse yöneticiden "Personel Giriş Hesaplarını Eşitle" işlemini yapmasını isteyin.)') : /too-many/.test(c) ? 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.' : /network/.test(c) ? 'İnternet bağlantısı yok.' : 'Giriş yapılamadı (' + c + ').';
           b.disabled = false;
         });
       });
     } catch (e) { console.warn('gate ext', e); }
   };
   try { var g0 = document.getElementById('bkmGate'); if (g0 && window.firebase && firebase.auth) window.bkmGateExt(g0, firebase.auth()); } catch (e) {}
+
+
+  /* v531: öğrenci hesabı (yetki bilgisi sr) → kendi kaydından oturum aç. Kurum farklıysa doğru kuruma geç. */
+  function stuAuto(u, pend) {
+    if (window.__stuBusy) return; window.__stuBusy = 1;
+    var ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:2147482000;background:linear-gradient(135deg,#0201E3,#1e3a8a);display:flex;align-items:center;justify-content:center;color:#fff;font:600 16px system-ui,Segoe UI,Arial,sans-serif';
+    ov.textContent = 'Giriş yapılıyor…'; (document.body || document.documentElement).appendChild(ov);
+    var done = function(msg) { try { ov.remove(); } catch (e) {} if (msg) { try { alert(msg); } catch (e) {} } };
+    u.getIdTokenResult().then(function(t) {
+      var c = t.claims || {}, curOrg = (window.BKMYIL && window.BKMYIL.ORG) || '', want = c.so || '';
+      if (want !== curOrg) {
+        var fl = 'bkm_stu_reload'; if (sessionStorage.getItem(fl)) { done('Kurum bilgisi eşleşmedi. Lütfen çıkış yapıp tekrar girin.'); return; }
+        try { sessionStorage.setItem(fl, '1'); if (want) localStorage.setItem('bkm_org', want); else localStorage.removeItem('bkm_org'); } catch (e) {}
+        location.reload(); return;
+      }
+      try { sessionStorage.removeItem('bkm_stu_reload'); } catch (e) {}
+      var t0 = Date.now(), iv = setInterval(function() {
+        if (window.currentUser) { clearInterval(iv); done(); return; }
+        var ready = false; try { ready = typeof fbDb !== 'undefined' && fbDb && isCloudReady; } catch (e) {}
+        if (!ready) { if (Date.now() - t0 > 30000) { clearInterval(iv); done('Bağlantı kurulamadı. Sayfayı yenileyip tekrar deneyin.'); } return; }
+        clearInterval(iv);
+        fbDb.ref('uyeler/' + u.uid).once('value').then(function(sn) {
+          var r = sn.val() || {}, sc = /^\d-[A-G]$/.test(String(r.sinif || '')) ? r.sinif : '';
+          window.bkmStuOpen({ username: c.st, password: '', authOnly: 1, role: 'student', name: r.ad || u.displayName || c.st, branch: r.sube || c.sb || '', class: sc, authUid: u.uid });
+          done(); if (r.sd && window.bkmStuForce) setTimeout(function() { window.bkmStuForce(c.st, pend && pend.p || ''); }, 500);
+        }, function() { done('Hesap bilgileriniz okunamadı. Yöneticiye bildirin.'); });
+      }, 250);
+    }, function() { done('Oturum doğrulanamadı.'); });
+  }
 
   /* Yenilemeden sonra: bekleyen giriş varsa uygulamaya otomatik gir */
   function autoLogin() {
@@ -32614,7 +32693,7 @@ return req("index"); })();
     }, 250);
   }
   try {
-    if (window.firebase && firebase.auth) { var off = firebase.auth().onAuthStateChanged(function(u) { try { off(); } catch (e) {} if (u) autoLogin(); else { try { sessionStorage.removeItem(PK); } catch (e) {} } }); }
+    if (window.firebase && firebase.auth) { var off = firebase.auth().onAuthStateChanged(function(u) { try { off(); } catch (e) {} if (u) { var pend = null; try { pend = JSON.parse(sessionStorage.getItem(PK) || 'null'); } catch (e) {} u.getIdTokenResult().then(function(t) { if (t.claims && t.claims.sr) { try { sessionStorage.removeItem(PK); } catch (e) {} stuAuto(u, pend); } else autoLogin(); }, function() { autoLogin(); }); } else { try { sessionStorage.removeItem(PK); } catch (e) {} } }); }
   } catch (e) {}
 
   /* Çıkış: kendi hesabıyla girenlerde Firebase oturumunu da kapat */
