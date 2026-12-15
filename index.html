@@ -15517,6 +15517,7 @@
         '<div class="hub-right"><button type="button" class="hub-btn" title="' + (anyOpen ? 'Tümünü küçült' : 'Tümünü aç') + '" onclick="hubCollAll(' + (anyOpen ? 1 : 0) + ')"><i class="fa-solid ' + (anyOpen ? 'fa-compress' : 'fa-expand') + '"></i></button>' +
         (stu ? '' : '<button type="button" class="hub-btn" onclick="hubPop()"><span class="lbl">Kapalı Menüler</span><span class="hub-badge">' + closedN + '</span></button>') +
         '<button type="button" id="hubOrdReset" class="hub-btn" style="display:none" title="Menü sırasını sıfırla" onclick="hubOrderReset()"><i class="fa-solid fa-arrow-rotate-left"></i></button>' +
+        (stu ? '' : '<button type="button" class="hub-btn" title="Şifre Değiştir" onclick="openChangePasswordModal()"><i class="fa-solid fa-key"></i></button>') +
         '<button type="button" class="hub-btn out mod-logout88" title="Çıkış Yap" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i><span class="lbl">Çıkış</span></button>' + pop + '</div></div>' +
         (shown ? '<div class="hub-cols">' + cards + '</div>' : '<div class="hub-empty">' + (q ? 'Aramanızla eşleşen menü bulunamadı.' : (closedN ? 'Tüm menüler kapalı. "Kapalı Menüler" düğmesinden açabilirsiniz.' : 'Bu hesap için açık modül yok.')) + '</div>');
       /* v410: çıktı aynıysa DOM'u yeniden kurma (titremeyi önler) */
