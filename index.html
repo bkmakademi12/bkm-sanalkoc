@@ -3,6 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <script>try{if(/[?&](basvuru|sonuc|giris)=/.test(location.search))document.documentElement.className+=' bkmPub'}catch(e){}</script>
+  <script>
+  /* v544: tarayıcı belleğine (localStorage) düz şifre yazılmaz. Kullanıcı listesi ve oturum kaydından "password" alanı atılır, şifre kasası önbelleği tutulmaz; eski kopyalar açılışta temizlenir. */
+  (function(){ try {
+    var P = Storage.prototype, rawSet = P.setItem;
+    function clean(k, v) {
+      if (k === 'bkm_pw_overrides_v1') return null;
+      if (k !== 'bkm_users_data_v14' && k !== 'bkm_active_session_user') return v;
+      try {
+        var o = JSON.parse(v), ch = false;
+        (Array.isArray(o) ? o : [o]).forEach(function(x) { if (x && typeof x === 'object' && Object.prototype.hasOwnProperty.call(x, 'password')) { delete x.password; ch = true; } });
+        return ch ? JSON.stringify(o) : v;
+      } catch (e) { return v; }
+    }
+    P.setItem = function(k, v) { if (this === window.localStorage) { var c = clean(String(k), v); if (c === null) { try { this.removeItem(k); } catch (e) {} return; } v = c; } return rawSet.call(this, k, v); };
+    ['bkm_pw_overrides_v1', 'bkm_users_data_v14', 'bkm_active_session_user'].forEach(function(k) { try { var v = localStorage.getItem(k); if (v != null) localStorage.setItem(k, v); } catch (e) {} });
+  } catch (e) {} })();
+  </script>
   <style>html.bkmPub body{background:#f4f7ff!important}html.bkmPub body>*:not(#bvPub){visibility:hidden!important}html.bkmPub body::after{content:"Yükleniyor…";position:fixed;left:0;right:0;top:40%;text-align:center;font:600 16px system-ui,sans-serif;color:#475569}</style>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>BKM AKADEMİ SANAL KOÇ - Etüt & Takip Portalı</title>
@@ -10752,7 +10769,7 @@
   function stgDelete() {
     if (!currentUser || currentUser.role !== 'admin') { alert('Yetkisiz işlem.'); return; }
     var g = function(id){ return document.getElementById(id).checked; };
-    if (document.getElementById('stgDelPass').value !== stgAdminPass()) { alert('Şifre hatalı! İşlem iptal edildi.'); return; }
+    var _sp = stgAdminPass(); if (!_sp || document.getElementById('stgDelPass').value !== _sp) { alert(_sp ? 'Şifre hatalı! İşlem iptal edildi.' : 'Şifre doğrulanamadı. Çıkış yapıp yeniden giriş yaptıktan sonra tekrar deneyin.'); return; }
     var all = g('stgDelAll');
     if (!all && !['stgDelDesk','stgDelReports','stgDelHw','stgDelBooks','stgDelNotif','stgDelSched','stgDelPhotos'].some(g)) { alert('Silinecek veri seçmediniz.'); return; }
     if (!confirm(all ? 'DİKKAT: Öğrenciler dahil TÜM veriler silinecek. Bu işlem geri alınamaz!\n\nDevam edilsin mi?' : stgConfirmText())) return; stgPre();
@@ -11700,6 +11717,22 @@
   }
   var _hcp = handleChangePassword;
   handleChangePassword = function(e) { var before = currentUser && currentUser.password; var r = _hcp.apply(this, arguments); try { if (currentUser && currentUser.password !== before) setPwOv(currentUser.username, currentUser.password); } catch(x) {} return r; };
+  /* v544: oturum geri yüklendiğinde şifre bellekte yoktur; "mevcut şifre" Firebase hesabı üzerinden doğrulanır */
+  var _hcp3 = handleChangePassword;
+  handleChangePassword = function(e) {
+    try {
+      var fu = window.firebase && firebase.auth && firebase.auth().currentUser;
+      if (currentUser && !currentUser.password && fu && fu.email) {
+        var self = this, inp = document.getElementById('currentPasswordInput'), cur = inp ? inp.value.trim() : '', er = document.getElementById('pwdError');
+        if (e && e.preventDefault) e.preventDefault();
+        var bad = function(t) { if (er) { er.innerText = t; er.classList.remove('hidden'); } };
+        if (!cur) { bad('Mevcut şifrenizi girin!'); return; }
+        fu.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(fu.email, cur)).then(function() { currentUser.password = cur; _hcp3.call(self, e); }, function() { bad('Mevcut şifreniz hatalı!'); });
+        return;
+      }
+    } catch (x) {}
+    return _hcp3.apply(this, arguments);
+  };
   var _pwdSave = pwdSave;
   pwdSave = function(btn) { var un = decodeURIComponent(btn.dataset.u), val = btn.previousElementSibling.value.trim(); var r = _pwdSave.apply(this, arguments); try { var u = usersData.find(function(x){ return x.username === un; }); if (u && u.password === val) setPwOv(un, val); } catch(x) {} return r; };
   // Öğrenci cihazları kullanıcı listesinin tamamını buluta yazmaz (eski veriyle ezmesin)
@@ -22327,7 +22360,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
       '<div class="ol-fr"><label>Şube (kurum)</label><select class="ol-in" id="pk_kurum">' + brs.map(function(b) { return '<option ' + (d.kurum === b ? 'selected' : '') + '>' + E(b) + '</option>'; }).join('') + '</select></div><div class="ol-fr" style="grid-column:1/-1"><label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;background:linear-gradient(90deg,#dbeafe,#ffedd5);border:1px solid #bcd0f5;border-radius:10px;padding:9px 12px"><input type="checkbox" id="pk_ortak" ' + (d.ortak ? 'checked' : '') + ' style="width:20px;height:20px;margin-top:2px"> <span><b>Her iki şubede de derse giriyor (ortak öğretmen)</b><br><small style="color:#475569;font-weight:400">İşaretliyse Çarşı ve Karşıyaka şubelerinin ikisini de görür: Soru Çözüm\'de şube kartları çıkar, ders programında iki şubenin dersleri renkli birlikte görünür.</small></span></label></div>' + f('İşe başlama tarihi', 'pk_bas', d.baslama, '', 'date') +
       '<div class="ol-fr"><label>Durum</label><select class="ol-in" id="pk_durum"><option ' + (d.durum === 'Aktif' ? 'selected' : '') + '>Aktif</option><option ' + (d.durum === 'Ayrıldı' ? 'selected' : '') + '>Ayrıldı</option></select></div></div>' +
       '<div class="ol-fr"><label>Adres</label><input class="ol-in" id="pk_adres" value="' + E(d.adres || '') + '"></div><div class="ol-fr"><label>Not</label><input class="ol-in" id="pk_not" value="' + E(d.not || '') + '"></div>' +
-      (canAcc ? '<div class="ol-info"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="pk_acc" onchange="PK.acc=this.checked;document.getElementById(\'pk_accw\').style.display=this.checked?\'\':\'none\'" ' + (PK.acc ? 'checked' : '') + '> <b>Sisteme giriş hesabı oluştur</b> (öğretmen / rehber / yönetici için)</label><div id="pk_accw" class="ol-g2" style="margin-top:8px;' + (PK.acc ? '' : 'display:none') + '"><div class="ol-fr"><label>Kullanıcı adı</label><input class="ol-in" id="pk_un" placeholder="boş bırakırsanız ad.soyad"></div><div class="ol-fr"><label>Şifre</label><input class="ol-in" id="pk_pw" value="123456"></div></div></div>' : '<div class="ol-info">Giriş hesabı: <b>' + E(d.hesap) + '</b> (hesap ayarları Ayarlar → Öğretmen Yönetimi\'nden değiştirilir).</div>') +
+      (canAcc ? '<div class="ol-info"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="pk_acc" onchange="PK.acc=this.checked;document.getElementById(\'pk_accw\').style.display=this.checked?\'\':\'none\'" ' + (PK.acc ? 'checked' : '') + '> <b>Sisteme giriş hesabı oluştur</b> (öğretmen / rehber / yönetici için)</label><div id="pk_accw" class="ol-g2" style="margin-top:8px;' + (PK.acc ? '' : 'display:none') + '"><div class="ol-fr"><label>Kullanıcı adı</label><input class="ol-in" id="pk_un" placeholder="boş bırakırsanız ad.soyad"></div><div class="ol-fr"><label>Şifre</label><input class="ol-in" id="pk_pw" value="123456"></div></div></div>' : '<div class="ol-info">Giriş hesabı: <b>' + E(d.hesap) + '</b> (hesap ayarları Ayarlar → Öğretmen Yönetimi\'nden değiştirilir).</div>' + pkPwBox(d)) +
       '<button type="button" class="ol-b gr" onclick="pkSave()">Kaydet</button></div>';
   }
   window.pkGorev = function() { var g = $('pk_gorev').value; $('pk_gorev2').style.display = g === 'Diğer' ? '' : 'none'; var sel = $('pk_brans'); if (g === 'Rehber Öğretmen') { sel.value = 'Rehberlik / Koçluk'; } };
@@ -22475,6 +22508,32 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
     var id = PK.id || nid('pk'); d.id = id; d.upd = Date.now(); if (!d.created) d.created = Date.now(); if (!put('kursPersonel/' + id, d)) return; O.pk.list[id] = d; PK.v = 'list'; pkRender();
   };
   window.bkmCanPw = function() { try { return !!currentUser && (String(currentUser.username || '').toLowerCase() === 'admin' || currentUser.role === 'admin' || userGroup(currentUser) === 'mudur'); } catch (e) { return false; } };
+  // v543: personel kaydından giriş şifresini görme / değiştirme (yalnızca admin ve müdür)
+  function pkPwUser(p) {
+    var nm = function(x) { return String(x || '').toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü]/g, ''); }, hs = nm(p && p.hesap);
+    return hs ? usersData.filter(function(x) { return x && x.role !== 'student' && nm(x.username) === hs; })[0] : null;
+  }
+  function pkPwBox(d) {
+    try {
+      if (!PK.id || !window.bkmCanPw || !window.bkmCanPw()) return '';
+      var u = pkPwUser(d), cur = u && u.password ? String(u.password) : '';
+      return '<div class="ol-info" style="margin-top:8px"><b>🔑 Giriş şifresi</b><div style="margin:6px 0">Mevcut: ' + (cur ? '<span style="font-family:monospace;cursor:pointer;color:#4338ca" data-v="' + encodeURIComponent(cur) + '" onclick="this.textContent=this.textContent===\'••••\'?decodeURIComponent(this.dataset.v):\'••••\'">••••</span> <small style="color:#64748b">(görmek için tıklayın)</small>' : '<small style="color:#64748b">görüntülenemiyor</small>') + '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap"><input class="ol-in" id="pk_newpw" placeholder="Yeni şifre (en az 6 karakter)" style="flex:1;min-width:180px" autocomplete="new-password"><button type="button" class="ol-b o" onclick="pkSifreUygula()">Şifreyi değiştir</button></div></div>';
+    } catch (e) { return ''; }
+  }
+  window.pkSifreUygula = function() {
+    if (!window.bkmCanPw || !window.bkmCanPw()) { alert('Bu işlem yalnızca admin ve müdür içindir.'); return; }
+    var id = PK.id, p = id && O.pk.list[id], inp = $('pk_newpw'); if (!p || !inp) return;
+    var pw = String(inp.value || '').trim(); if (pw.length < 6) { alert('Şifre en az 6 karakter olmalı.'); return; }
+    var main = String(currentUser.username || '').toLowerCase() === 'admin' || currentUser.role === 'admin';
+    if (!main && currentUser.branch && currentUser.branch !== 'Tümü' && p.kurum && p.kurum !== currentUser.branch && (currentUser.branches || []).indexOf(p.kurum) < 0) { alert('Yalnızca kendi şubenizdeki personelin şifresini değiştirebilirsiniz.'); return; }
+    var u = pkPwUser(p); if (!u) { alert('Bu personelin giriş hesabı yok. Önce "Sisteme giriş hesabı oluştur" ile hesap açın.'); return; }
+    if (!main && (u.role === 'admin' || String(u.username || '').toLowerCase() === 'admin')) { alert('Yönetici hesabının şifresini yalnızca yönetici değiştirebilir.'); return; }
+    if (!confirm(u.name + ' için şifre değiştirilsin mi?')) return;
+    u.password = pw; try { saveData(); } catch (e) {}
+    try { if (window.bkmSetPwOv) window.bkmSetPwOv(u.username, pw); } catch (e) {}
+    inp.value = ''; alert('✅ Şifre değiştirildi. Personel yeni şifreyle giriş yapabilir.'); try { pkForm(id); } catch (e) {}
+  };
   window.pkSifre = function(id) {
     if (!window.bkmCanPw()) { alert('Bu işlem yalnızca admin ve müdür içindir.'); return; }
     var p = O.pk.list[id]; if (!p) return;
