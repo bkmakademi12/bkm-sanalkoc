@@ -10994,7 +10994,7 @@
   function qsInit() {
     if (qsInited) return; qsInited = true;
     document.getElementById('qsBranch').innerHTML = (scopeBranches().length > 1 ? '<option value="Tümü">Tüm Şubeler</option>' : '') + scopeBranches().map(function(b){ return '<option>' + b + '</option>'; }).join('');
-    if (typeof fbDb !== 'undefined' && fbDb && isCloudReady) fbDb.ref('qsItems').on('value', function(sn) { qsItems = sn.val() || {}; try { localStorage.setItem('bkm_qs_items_v1', JSON.stringify(qsItems)); } catch(e) {} qsRender(); });
+    if (typeof fbDb !== 'undefined' && fbDb && isCloudReady) (currentUser && currentUser.role === 'student' ? fbDb.ref('qsItems').orderByChild('student').equalTo(String(currentUser.username)) : fbDb.ref('qsItems')).on('value', function(sn) { qsItems = sn.val() || {}; try { localStorage.setItem('bkm_qs_items_v1', JSON.stringify(qsItems)); } catch(e) {} qsRender(); });
   }
   function qsSave(it) {
     it = JSON.parse(JSON.stringify(it)); qsItems[it.id] = it;
@@ -11584,6 +11584,10 @@
     }
   }
   if (typeof fbDb !== 'undefined' && fbDb && isCloudReady) {
+    (window.bkmStuHooks = window.bkmStuHooks || []).push(function(me) {   // öğrenci: yalnızca kendi raporları
+      repLegacy = []; repLegacyReady = true; repDeleted = {};
+      fbDb.ref('reportsById').orderByChild('username').equalTo(me).on('value', function(sn) { repById = sn.val() || {}; repByIdReady = true; repClearReady = true; mergeReports(); }, function() { repByIdReady = true; repClearReady = true; mergeReports(); });
+    });
     fbDb.ref('reportsClearedAt').on('value', function(sn) {
       var v = sn.val() || 0, seen = +localStorage.getItem('bkm_reports_cleared_seen') || 0;
       if (v > seen) { localStorage.setItem('bkm_reports_cleared_seen', String(v)); localStorage.removeItem('bkm_reports_backup_v1'); }
@@ -12509,6 +12513,10 @@
     fbDb.ref('studentBooks').on('value', function(sn) { var v = sn.val(); bkLegacy = Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v).filter(function(x){ return x && typeof x === 'object'; }) : []); bkLegacyReady = true; mergeBooks(); });
     fbDb.ref('booksById').on('value', function(sn) { bkById = sn.val() || {}; bkByIdReady = true; mergeBooks(); });
     fbDb.ref('booksDeleted').on('value', function(sn) { bkDeleted = sn.val() || {}; mergeBooks(); });
+    (window.bkmStuHooks = window.bkmStuHooks || []).push(function(me) {   // öğrenci: yalnızca kendi kitapları
+      bkLegacy = []; bkLegacyReady = true; bkDeleted = {};
+      fbDb.ref('booksById').orderByChild('username').equalTo(me).on('value', function(sn) { bkById = sn.val() || {}; bkByIdReady = true; mergeBooks(); }, function() { bkByIdReady = true; mergeBooks(); });
+    });
   }
   var _uai18 = updateAuthUI;
   updateAuthUI = function() { var r = _uai18.apply(this, arguments); try { if (currentUser && currentUser.role === 'student') setTimeout(healLocalBooks, 5000); } catch(e) {} return r; };
@@ -32535,6 +32543,7 @@ return req("index"); })();
   window.bkmStuForce = function(tc, pw) { try { forceDlg(tc, pw); } catch (e) {} };
   window.bkmStuOpen = function(ent) {
     try { localStorage.setItem('bkm_kurum_active', ent.branch || ''); } catch (e) {}
+    try { (window.bkmStuHooks || []).forEach(function(f) { try { f(String(ent.username)); } catch (e2) { console.warn('stuHook', e2); } }); } catch (e) {}
     currentUser = ent; window.currentUser = ent; window.memorySessionUser = ent;
     try { localStorage.setItem('bkm_active_session_user', JSON.stringify(ent)); } catch (e) {}
     try { closeLoginModal(); } catch (e) {}
