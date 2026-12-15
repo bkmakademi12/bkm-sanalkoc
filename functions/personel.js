@@ -13,6 +13,7 @@ function emailOf(username, org) {
   return 'p' + crypto.createHash('sha1').update(org ? org + '|' + u : u).digest('hex').slice(0, 20) + '@' + DOM;
 }
 const OREG = /^[a-z0-9]{2,24}$/;
+const tpk = (u) => encodeURIComponent(u || '').replace(/\./g, '%2E');
 const pfx = (org) => (org ? 't/' + org + '/' : '');
 exports._emailOf = emailOf;
 
@@ -33,7 +34,7 @@ exports.personelSenkron = functions.region(REGION).runWith({ timeoutSeconds: 120
     const uv = (await db.ref(P + 'usersData').once('value')).val();
     const list = (Array.isArray(uv) ? uv : Object.values(uv || {})).filter(Boolean);
     const pwOf = async (u) => {
-      const ov = (await db.ref(P + 'passwordOverrides/' + encodeURIComponent(u.username)).once('value')).val();
+      const ov = (await db.ref(P + 'passwordOverrides/' + tpk(u.username)).once('value')).val();
       return ov && ov.password ? String(ov.password) : String(u.password || '');
     };
     // yalnızca ana admin
@@ -90,7 +91,7 @@ exports.personelSifreSenkron = functions.region(REGION).runWith({ timeoutSeconds
     const list = (Array.isArray(uv) ? uv : Object.values(uv || {})).filter(Boolean);
     const staff = list.filter((x) => x.role && x.role !== 'student' && x.username);
     const pwOf = async (u) => {
-      const ov = (await db.ref(P + 'passwordOverrides/' + encodeURIComponent(u.username)).once('value')).val();
+      const ov = (await db.ref(P + 'passwordOverrides/' + tpk(u.username)).once('value')).val();
       return ov && ov.password ? String(ov.password) : String(u.password || '');
     };
     const yap = async (u, pw) => {
@@ -124,6 +125,7 @@ exports.personelSifreSenkron = functions.region(REGION).runWith({ timeoutSeconds
     const pw = typeof b.sifre === 'string' && b.sifre ? b.sifre : await pwOf(u);
     const r = await yap(u, pw);
     if (r !== 'ok') return res.status(400).json({ ok: false, hata: 'kisa' });
+    if (typeof b.sifre === 'string' && b.sifre) { try { await db.ref(P + 'passwordOverrides/' + tpk(u.username)).set({ password: pw, ts: Date.now() }); } catch (e) { console.error('kasa yazilamadi', e); } }
     return res.json({ ok: true });
   } catch (e) {
     console.error(e);
