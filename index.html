@@ -18042,7 +18042,7 @@ body.mod-etut>header #userBadge button{color:#475569!important}
     }
     if (n < 60) setTimeout(function() { attach(n + 1); }, 1500);
   })(0);
-  function put(path, v) { if (!cloud()) { alert('Bulut bağlantısı yok; işlem yapılamadı.'); return false; } try { if (v == null) fbDb.ref(path).remove(); else fbDb.ref(path).set(clean(v)); } catch (e) { alert('Kaydedilemedi: ' + e.message); return false; } return true; }
+  function put(path, v) { if (!cloud()) { alert('Bulut bağlantısı yok; işlem yapılamadı.'); return false; } try { if (v == null) fbDb.ref(path).remove(); else fbDb.ref(path).set(clean(v)); } catch (e) { alert('Kaydedilemedi: ' + e.message); return false; } try { var mm = /^olc(Sonuc|Sinav)\/([^\/]+)/.exec(path); if (mm) srSoon(mm[2]); } catch (e2) {} return true; }
   function need() {
     var b = sc(); if (b.length !== 1) { alert('Önce üstteki Kurum alanından bir kurum seçin (ana kurumdayken kayıt yapılamaz).'); return ''; } return b[0];
   }
@@ -20892,7 +20892,7 @@ body.mod-etut>header #userBadge button{color:#475569!important}
       setDlg(h, '<button type="button" class="ol-b g" onclick="olClose()">Kapat</button>');
     }
   };
-  function myRow(sn) { var ks = myKeys(); return rows(sn.id).filter(function(x) { return ks.indexOf(x.ogr || ('n:' + up(x.ad || ''))) > -1; })[0]; }
+  function myRow(sn) { if (isStuM()) { var q = O.sonuc[sn.id]; var k0 = q && Object.keys(q)[0]; return k0 ? rows(sn.id)[0] : null; } var ks = myKeys(); return rows(sn.id).filter(function(x) { return ks.indexOf(x.ogr || ('n:' + up(x.ad || ''))) > -1; })[0]; }
   window.olHk2Print = function(sid, rid) {
     var sn = O.sinav[sid], r = rows(sid).filter(function(x) { return x.id === rid; })[0]; if (!sn || !r) return;
     hkEnsure(sn, function(imgs) { var w = window.open('', '_blank'); if (!w) { alert('Açılır pencere engellendi; izin verip tekrar deneyin.'); return; }
@@ -20917,6 +20917,7 @@ body.mod-etut>header #userBadge button{color:#475569!important}
   function scoreOf(s) { return s.puan != null ? s.puan : s.net; }
   function rankIn(list, mineSc, pick) { var n = 0, better = 0; list.forEach(function(x) { var v = pick(x); if (v == null) return; n++; if (v > mineSc + 1e-9) better++; }); return { n: n, r: better + 1 }; }
   function stuCtx(sn, r) {
+    if (SRX[sn.id]) { var c0 = SRX[sn.id]; return { s: stats(sn, r), cls: c0.cls, tot: c0.tot, ders: c0.ders, sube: c0.sube, puan: c0.puan }; }
     var cache = {}, st = function(sn2, r2) { var k = sn2.id + '|' + (r2.id || r2.no); return cache[k] || (cache[k] = stats(sn2, r2)); };
     var mine = st(sn, r), cls = sbLabel(r), same = Object.keys(O.sinav).map(function(k) { return O.sinav[k]; }).filter(function(o) { return o && up(o.ad) === up(sn.ad) && String(o.tarih) === String(sn.tarih); });
     var P = { sinif: [], sube: [], kurum: [] };
@@ -20928,14 +20929,79 @@ body.mod-etut>header #userBadge button{color:#475569!important}
     return { s: mine, cls: cls, tot: tot, ders: ders, sube: sn.kurum || '', puan: mine.puan != null };
   }
   function rk(o) { return o && o.n ? '<b>' + o.r + '</b><small style="color:#64748b"> / ' + o.n + '</small>' : '–'; }
+
+  // =====================================================================
+  // v537: ÖĞRENCİ SONUÇ ÖZETİ YAYINI — her öğrenci yalnızca kendi özetini (satırı + sıralamaları) okur
+  //   olcYayin/sr/<öğrenci kimliği>/<sınav> = { t, rk, r: kendi satırı, c: { cls, sube, puan, tot, ders[] } }
+  //   olcYayinIdx/<sınav>/<öğrenci kimliği> = 1   (silinen/eşleşmesi kalkan öğrencilerin özetini temizlemek için)
+  // =====================================================================
+  var SRX = {}, SRL = false, SRT = null, SRB = false;
+  function isStuM() { try { return !!currentUser && currentUser.role === 'student'; } catch (e) { return false; } }
+  function srGroup(sid) { var sn = O.sinav[sid]; if (!sn) return []; return Object.keys(O.sinav).filter(function(k) { var o = O.sinav[k]; return o && up(o.ad) === up(sn.ad) && String(o.tarih) === String(sn.tarih); }); }
+  function srBuild(sid) {   // bir sınav için { yol: değer } üretir (ağ kullanmaz)
+    var sn = O.sinav[sid], out = {}, now = Date.now(), cur = {}; if (!sn) return null;
+    var raw = O.sonuc[sid] || {}, ks = Object.keys(raw), pr = rows(sid);
+    if (!sn.dn && !sn.kapali) {
+      Object.keys(raw).forEach(function(rk) {
+        var x = raw[rk]; if (!x || !x.ogr || /^n:|^b_/.test(String(x.ogr))) return;
+        var r = pr[ks.indexOf(rk)] || x, c;
+        try { c = stuCtx(sn, r); } catch (e) { return; }
+        var dr = Object.keys(c.ders || {}).map(function(ad) { var d = c.ders[ad]; return { ad: ad, sinif: d.sinif, sube: d.sube, kurum: d.kurum }; });
+        var k = pubKey(x.ogr); cur[k] = 1;
+        out['olcYayin/sr/' + k + '/' + sid] = clean({ t: now, rk: rk, r: r, c: { cls: c.cls || '', sube: c.sube || '', puan: !!c.puan, tot: c.tot, ders: dr } });
+        out['olcYayinIdx/' + sid + '/' + k] = 1;
+      });
+    }
+    return { out: out, cur: cur };
+  }
+  window.olPubSrBuild = srBuild;
+  window.olPubSr = function(sid, done) {
+    if (isStuM() || !cloud()) { if (done) done(0); return; }
+    var ids = srGroup(sid); if (!ids.length) ids = [sid]; var left = ids.length, total = 0;
+    ids.forEach(function(id) {
+      var b = srBuild(id); if (!b) { if (--left === 0 && done) done(total); return; }
+      fbDb.ref('olcYayinIdx/' + id).once('value').then(function(sn) {
+        var old = sn.val() || {}, up2 = b.out;
+        Object.keys(old).forEach(function(k) { if (!b.cur[k]) { up2['olcYayin/sr/' + k + '/' + id] = null; up2['olcYayinIdx/' + id + '/' + k] = null; } });
+        var keys = Object.keys(up2), i = 0, step = function() {
+          if (i >= keys.length) { total += keys.length; if (--left === 0 && done) done(total); return; }
+          var part = {}; keys.slice(i, i + 60).forEach(function(k) { part[k] = up2[k]; }); i += 60;
+          fbDb.ref().update(part).then(step, function(e) { console.warn('Sonuç özeti yayını:', e && e.message); if (--left === 0 && done) done(total); });
+        }; step();
+      }, function() { if (--left === 0 && done) done(total); });
+    });
+  };
+  window.olPubSrAll = function(cb) {
+    if (isStuM() || !cloud()) { alert('Bulut bağlantısı yok.'); return; }
+    var done = {}, ids = Object.keys(O.sinav).filter(function(k) { return O.sinav[k] && !done[k]; }), n = 0, i = 0;
+    (function nx() { if (i >= ids.length) { if (cb) cb(n, ids.length); return; } var id = ids[i++]; if (done[id]) return nx(); srGroup(id).forEach(function(g) { done[g] = 1; }); window.olPubSr(id, function(c) { n += c || 0; nx(); }); })();
+  };
+  function srSoon(sid) { if (isStuM()) return; clearTimeout(SRT); SRT = setTimeout(function() { try { window.olPubSr(sid); } catch (e) {} }, 2500); }
+  window.olSrLoad = function(cb) {
+    var k = ''; try { k = pubKey(currentUser.oi || ''); } catch (e) {} SRX = SRX || {};
+    var fin0 = function() { SRL = true; if (cb) cb(); };
+    if (!k || !cloud()) { fin0(); return; }
+    fbDb.ref('olcYayin/sr/' + k).once('value').then(function(sn) {
+      var v = sn.val() || {}, ids = Object.keys(v), left = ids.length;
+      if (!left) { fin0(); return; }
+      ids.forEach(function(sid) {
+        fbDb.ref('olcSinav/' + sid).once('value').then(function(s2) {
+          var d = s2.val(), e = v[sid];
+          if (d && e) { O.sinav[sid] = d; var rr = {}; rr[e.rk || 'x'] = e.r; O.sonuc[sid] = rr; var c = e.c || {}, dm = {}; arr(c.ders).forEach(function(z) { dm[z.ad] = { sinif: z.sinif, sube: z.sube, kurum: z.kurum }; }); SRX[sid] = { cls: c.cls || '', sube: c.sube || '', puan: !!c.puan, tot: c.tot, ders: dm }; }
+          if (--left === 0) fin0();
+        }, function() { if (--left === 0) fin0(); });
+      });
+    }, function() { fin0(); });
+  };
   window.olStuRes = function() {
-    if (!currentUser) return; var L = Object.keys(O.sinav).map(function(k) { return O.sinav[k]; }).filter(function(sn) { return sn && !sn.dn && !sn.kapali && myRow(sn); }).sort(function(a, b) { return String(b.tarih).localeCompare(String(a.tarih)); });
+    if (!currentUser) return; if (isStuM() && !SRL) { dlg('📝 Sınav Sonuçlarım', '<div class="ol-info">Yükleniyor…</div>', '<button type="button" class="ol-b g" onclick="olClose()">Kapat</button>', 760); window.olSrLoad(function() { window.olStuRes(); }); return; } var L = Object.keys(O.sinav).map(function(k) { return O.sinav[k]; }).filter(function(sn) { return sn && !sn.dn && !sn.kapali && myRow(sn); }).sort(function(a, b) { return String(b.tarih).localeCompare(String(a.tarih)); });
     var h = '<div class="ol-info">Girdiğin sınavlar, en yeniden eskiye doğru. 📊 sonuç ve sıralamalarını, 📄 karneni açar.</div>' + (L.length ? L.map(function(sn) { var r = myRow(sn), s = stats(sn, r);
       return '<div class="ol-card" style="padding:10px 12px;margin-bottom:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:170px"><b>' + E(sn.ad) + '</b><div style="font-size:12px;color:#64748b">' + dt(sn.tarih) + ' · Net <b style="color:#0201E3">' + fx(s.net) + '</b>' + (s.puan != null ? ' · Puan <b>' + fx(s.puan) + '</b>' : '') + '</div></div>' +
         '<button type="button" class="ol-b o" title="Sonuç ve sıralama" style="font-size:18px;padding:6px 14px" onclick="olStuDet(\'' + sn.id + '\')">📊</button><button type="button" class="ol-b or" title="Karne" style="font-size:18px;padding:6px 14px" onclick="olStuKarne(\'' + sn.id + '\')">📄</button></div>'; }).join('') : '<div class="ol-info">Henüz katıldığın bir sınavın sonucu yüklenmemiş.</div>');
     dlg('📝 Sınav Sonuçlarım', h, '<button type="button" class="ol-b g" onclick="olClose()">Kapat</button>', 760);
   };
   window.olStuDet = function(sid) {
+    if (isStuM() && !SRL) { window.olSrLoad(function() { window.olStuDet(sid); }); return; }
     var sn = O.sinav[sid], r = sn && !sn.kapali && myRow(sn); if (!r) { alert('Sonucun bulunamadı.'); return; } var c = stuCtx(sn, r), s = c.s;
     var card = function(t, v, col) { return '<div class="ol-k"><small>' + t + '</small><b' + (col ? ' style="color:' + col + '"' : '') + '>' + v + '</b></div>'; };
     var h = '<div class="ol-cards">' + card('Doğru', s.d, '#16a34a') + card('Yanlış', s.y, '#dc2626') + card('Boş', s.b, '#64748b') + card('Net', fx(s.net), '#0201E3') + (s.puan != null ? card('Puan', fx(s.puan), '#FF7F00') : '') + (s.puan != null && pctOk(sn) ? card('Yüzdelik', pctS(anPct(s.puan)), '#7c3aed') : '') + '</div>' +
@@ -20946,6 +21012,7 @@ body.mod-etut>header #userBadge button{color:#475569!important}
     dlg(E(sn.ad) + ' — ' + dt(sn.tarih), h, '<button type="button" class="ol-b g" onclick="olStuRes()">← Sınavlarım</button><button type="button" class="ol-b or" onclick="olStuKarne(\'' + sid + '\')">📄 Karne</button>', 900);
   };
   window.olStuKarne = function(sid) {
+    if (isStuM() && !SRL) { window.olSrLoad(function() { window.olStuKarne(sid); }); return; }
     var sn = O.sinav[sid], r = sn && !sn.kapali && myRow(sn); if (!r) { alert('Sonucun bulunamadı.'); return; }
     var w = window.open('', '_blank'); if (!w) { alert('Açılır pencere engellendi; izin verip tekrar deneyin.'); return; }
     var c = stuCtx(sn, r), s = c.s, fl = flat(sn), kz = {}, weak = [];
@@ -32180,7 +32247,7 @@ return req("index"); })();
     b.innerHTML = '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6;margin-bottom:10px"><b>Ne yapar?</b> Aktif öğrencilerin her biri için bir giriş hesabı açar (kullanıcı adı: <b>T.C. kimlik no</b>). İlk şifre <b>T.C.’nin son 6 hanesi</b>dir. Hesabın yetki bilgisi (öğrenci, şube, kurum) hesaba işlenir ve kayıt ayrıca saklanır.<br><b>Ne yapmaz?</b> Var olan hesabın şifresine dokunmaz, bursluluk başvurusunu değiştirmez. Birden çok kez çalıştırılabilir: var olan hesapların yalnızca yetki bilgisi yenilenir.</div>' +
       '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:10px"><b>Hazır öğrenci: ' + S.list.length + '</b> (geçerli T.C. kimlik no)' + (S.bad ? ' · <span style="color:#b91c1c">T.C. geçersiz/eksik: ' + S.bad + '</span>' : '') + (S.have ? '<div style="margin-top:4px">Hesabı <b style="color:#059669">olan: ' + (S.list.length - missing().length) + '</b> · Hesabı <b style="color:#c2410c">eksik: ' + missing().length + '</b> <span style="color:#64748b">(veritabanı kaydına göre)</span></div>' : '') +
       (S.stat ? '<div style="margin-top:6px">Yeni açılan: <b style="color:#059669">' + (st.yeni || 0) + '</b> · Zaten var: <b>' + (st.var || 0) + '</b> · Sorunlu: <b style="color:#c2410c">' + (st.hata || 0) + '</b> · İşlenen: ' + (st.i || 0) + '</div>' : '') +
-      '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' + (S.busy ? '<button onclick="oaStop()" style="padding:9px 14px;border:0;border-radius:8px;background:#dc2626;color:#fff;font-weight:800;cursor:pointer">⏹ Durdur</button>' : '<button onclick="oaRun()" style="padding:9px 14px;border:0;border-radius:8px;background:#059669;color:#fff;font-weight:800;cursor:pointer"' + (S.list.length ? '' : ' disabled') + '>▶ Eksik hesapları oluştur</button>') + '</div></div>' +
+      '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' + (S.busy ? '<button onclick="oaStop()" style="padding:9px 14px;border:0;border-radius:8px;background:#dc2626;color:#fff;font-weight:800;cursor:pointer">⏹ Durdur</button>' : '<button onclick="oaPubSr(this)" title="Sınav sonuçlarını öğrencilerin ekranına yayınlar" style="padding:9px 14px;border:0;border-radius:8px;background:#0201E3;color:#fff;font-weight:800;cursor:pointer">📊 Sınav sonuç özetlerini yayınla</button><button onclick="oaRun()" style="padding:9px 14px;border:0;border-radius:8px;background:#059669;color:#fff;font-weight:800;cursor:pointer"' + (S.list.length ? '' : ' disabled') + '>▶ Eksik hesapları oluştur</button>') + '</div></div>' +
       (S.badList.length ? '<div style="background:#fff;border:1px solid #fecaca;border-radius:10px;padding:12px;margin-bottom:10px"><b style="color:#b91c1c">T.C. bilgisi eksik / hatalı öğrenciler (' + S.badList.length + ')</b> <span style="font-size:12px;color:#64748b">— Kurs Kayıt’ta düzeltince hesapları açılır</span><div style="overflow:auto;max-height:260px;margin-top:6px"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="background:#fee2e2;text-align:left"><th style="padding:5px 8px">Ad Soyad</th><th style="padding:5px 8px">Şube</th><th style="padding:5px 8px">Sınıf</th><th style="padding:5px 8px">Girilen T.C.</th><th style="padding:5px 8px">Sorun</th></tr></thead><tbody>' + S.badList.map(function(r) { return '<tr style="border-top:1px solid #fee2e2"><td style="padding:4px 8px"><b>' + E(r.ad) + '</b></td><td style="padding:4px 8px">' + E(String(r.sube).replace(/\s*ŞUBESİ/i, '')) + '</td><td style="padding:4px 8px">' + E(r.seviye + '-' + r.sinif) + '</td><td style="padding:4px 8px">' + E(r.tc || '—') + '</td><td style="padding:4px 8px;color:#b91c1c">' + E(r.why) + '</td></tr>'; }).join('') + '</tbody></table></div></div>' : '') +
       '<div id="oaLog" style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px;height:260px;overflow:auto;font:12px/1.5 monospace"></div>';
     renderLog();
@@ -32194,6 +32261,7 @@ return req("index"); })();
     if (!r.ok || !j.ok) throw new Error(j.hata || ('HTTP ' + r.status)); return j;
   }
   function rowOf(r) { return { tc: r.tc, ad: r.ad, sube: r.sube, seviye: r.seviye, sinif: r.sinif, sd: r.sd || 0, ogrId: r.ogrId || '' }; }
+  window.oaPubSr = function(b) { if (!window.olPubSrAll) { alert('Ölçme modülü yüklenmedi.'); return; } if (!confirm('Tüm sınavların öğrenci sonuç özetleri yayınlanacak (öğrenciler yalnızca kendi özetini görür). Devam edilsin mi?')) return; var t = b.textContent; b.disabled = true; b.textContent = 'Yayınlanıyor…'; window.olPubSrAll(function(n, m) { b.disabled = false; b.textContent = t; alert(m + ' sınav işlendi, ' + n + ' kayıt yazıldı/silindi.'); }); };
   window.oaRun = async function() {
     if (!isAdm() || S.busy) return; if (!cloud()) { alert('Bulut bağlantısı yok.'); return; }
     if (!confirm('Tüm hazır öğrenciler için giriş hesabı oluşturulacak; hesabı olanların yetki bilgisi yenilenecek (şifrelerine dokunulmaz). Devam edilsin mi?')) return;
@@ -32665,7 +32733,7 @@ return req("index"); })();
         clearInterval(iv);
         fbDb.ref('uyeler/' + u.uid).once('value').then(function(sn) {
           var r = sn.val() || {}, sc = /^\d-[A-G]$/.test(String(r.sinif || '')) ? r.sinif : '';
-          window.bkmStuOpen({ username: c.st, password: '', authOnly: 1, role: 'student', name: r.ad || u.displayName || c.st, branch: r.sube || c.sb || '', class: sc, authUid: u.uid });
+          window.bkmStuOpen({ username: c.st, oi: c.oi || '', password: '', authOnly: 1, role: 'student', name: r.ad || u.displayName || c.st, branch: r.sube || c.sb || '', class: sc, authUid: u.uid });
           done(); if (r.sd && window.bkmStuForce) setTimeout(function() { window.bkmStuForce(c.st, pend && pend.p || ''); }, 500);
         }, function() { done('Hesap bilgileriniz okunamadı. Yöneticiye bildirin.'); });
       }, 250);
