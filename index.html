@@ -3655,13 +3655,18 @@
   /* v547: kurum logosu ve "Sanal Koç" adıyla uygulama kurulum bilgisi (telefona kurulan simge/ad) — yalnızca kurum modunda */
   var mfUrl = '';
   function appIcon(m) {
-    var lg = m && m.logo; if (!lg || !/^(data:image\/(png|jpeg|webp);|https:\/\/)/.test(lg)) return;
+    var lg0 = m && m.logo; if (!lg0 || !/^(data:image\/(png|jpeg|webp);|https:\/\/)/.test(lg0)) return;
+    var im = new Image(), done = false, go = function(w, h) { if (done) return; done = true; appIcon2(m, w, h); };
+    im.onload = function() { go(im.naturalWidth, im.naturalHeight); }; im.onerror = function() { go(0, 0); }; setTimeout(function() { go(0, 0); }, 4000); im.src = lg0;
+  }
+  function appIcon2(m, iw, ih) {
+    var lg = m.logo;
     var mime = /^data:image\/jpeg/.test(lg) ? 'image/jpeg' : /^data:image\/webp/.test(lg) ? 'image/webp' : 'image/png';
     var hv = 0; for (var q = 0; q < lg.length; q += 97) hv = (hv * 31 + lg.charCodeAt(q)) >>> 0;
     var ik = /^data:/.test(lg) ? 'https://europe-west1-bkm-sanal-koc.cloudfunctions.net/kurumIkon?o=' + ORG + '&v=' + hv.toString(36) : lg;
     var o = location.origin + '/', col = (m.renk && /^#[0-9a-fA-F]{6}$/.test(m.renk)) ? m.renk : '#2563eb';
     var man = { id: o, name: 'Sanal Koç', short_name: 'Sanal Koç', description: 'Sanal Koç & Etüt Portalı', start_url: o, scope: o, display: 'standalone', background_color: '#ffffff', theme_color: col, lang: 'tr',
-      icons: [{ src: ik, sizes: '192x192', type: mime, purpose: 'any' }, { src: ik, sizes: '512x512', type: mime, purpose: 'any' }] };
+      icons: [{ src: ik, sizes: (iw > 0 && ih > 0 ? iw + 'x' + ih : '512x512'), type: mime, purpose: 'any' }] };
     var url = URL.createObjectURL(new Blob([JSON.stringify(man)], { type: 'application/manifest+json' }));
     var l = document.querySelector('link[rel="manifest"]'); if (!l) { l = document.createElement('link'); l.rel = 'manifest'; document.head.appendChild(l); }
     l.setAttribute('href', url); if (mfUrl) { try { URL.revokeObjectURL(mfUrl); } catch (e) {} } mfUrl = url;
