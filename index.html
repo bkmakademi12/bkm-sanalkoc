@@ -3652,6 +3652,21 @@
       }
     } catch (e) {}
   }
+  /* v547: kurum logosu ve "Sanal Koç" adıyla uygulama kurulum bilgisi (telefona kurulan simge/ad) — yalnızca kurum modunda */
+  var mfUrl = '';
+  function appIcon(m) {
+    var lg = m && m.logo; if (!lg || !/^(data:image\/(png|jpeg|webp);|https:\/\/)/.test(lg)) return;
+    var mime = /^data:image\/jpeg/.test(lg) ? 'image/jpeg' : /^data:image\/webp/.test(lg) ? 'image/webp' : 'image/png';
+    var o = location.origin + '/', col = (m.renk && /^#[0-9a-fA-F]{6}$/.test(m.renk)) ? m.renk : '#2563eb';
+    var man = { id: o, name: 'Sanal Koç', short_name: 'Sanal Koç', description: 'Sanal Koç & Etüt Portalı', start_url: o, scope: o, display: 'standalone', background_color: '#ffffff', theme_color: col, lang: 'tr',
+      icons: [{ src: lg, sizes: '192x192', type: mime, purpose: 'any' }, { src: lg, sizes: '512x512', type: mime, purpose: 'any' }] };
+    var url = URL.createObjectURL(new Blob([JSON.stringify(man)], { type: 'application/manifest+json' }));
+    var l = document.querySelector('link[rel="manifest"]'); if (!l) { l = document.createElement('link'); l.rel = 'manifest'; document.head.appendChild(l); }
+    l.setAttribute('href', url); if (mfUrl) { try { URL.revokeObjectURL(mfUrl); } catch (e) {} } mfUrl = url;
+    var ic = document.querySelector('link[rel="apple-touch-icon"]'); if (!ic) { ic = document.createElement('link'); ic.rel = 'apple-touch-icon'; document.head.appendChild(ic); }
+    ic.setAttribute('href', lg);
+    document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]').forEach(function(e) { e.setAttribute('href', lg); e.removeAttribute('sizes'); e.removeAttribute('type'); });
+  }
   function apply(m) {
     if (!m) return; B.marka = m;
     if (m.ad) B.ad = String(m.ad);
@@ -3660,6 +3675,7 @@
       window.BKM_LOGO = m.logo;
       document.querySelectorAll('img[data-logo], #bkmGateL, #bootCover img, .hub-brand img, #bvPub img.lg').forEach(function(i) { try { i.src = m.logo; i.style.display = ''; } catch (e) {} });
     }
+    try { appIcon(m); } catch (e) {}
     try {
       var t = document.querySelector('title'); if (t) t.textContent = (B.ad) + ' - Sanal Koç';
       [['apple-mobile-web-app-title', 'Sanal Koç'], ['application-name', 'Sanal Koç']].forEach(function(a) { var e = document.querySelector('meta[name="' + a[0] + '"]'); if (e) e.setAttribute('content', a[1]); });
