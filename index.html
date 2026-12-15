@@ -18802,12 +18802,36 @@ body.mod-etut>header #userBadge button{color:#475569!important}
         '<a onclick="olAnYeni(\'' + a.id + '\')"><i class="fa-solid fa-pen-to-square" style="color:#f59e0b;width:20px"></i> Düzenle</a>' +
         '<a onclick="olAnKopya(\'' + a.id + '\')"><i class="fa-solid fa-copy" style="color:#64748b;width:20px"></i> Kopyala</a>' +
         '<a class="x" onclick="olAnDel(\'' + a.id + '\')"><i class="fa-solid fa-trash" style="width:20px"></i> Sil</a></div></details></td>' +
-        '<td><b>' + E(a.ad) + '</b></td><td class="c"><span class="ol-chip">' + c.setN + '</span></td><td class="c"><span class="ol-chip g">' + kat + '</span> ' + (yok ? '<span class="ol-chip r" title="Hiçbir sınava girmeyen">' + yok + '</span>' : '') + '</td><td class="c">' + arr(a.sinavlar).length + '</td><td class="c">' + (arr(a.haric).length ? arr(a.haric).length + ' konu hariç' : 'Tüm konular') + '</td><td>' + dt(a.tarih) + '</td></tr>';
+        '<td><b>' + E(a.ad) + '</b></td><td class="c"><span class="ol-chip" style="cursor:pointer;text-decoration:underline dotted" title="Öğrencileri göster" onclick="olAnStuList(\'' + a.id + '\')">' + c.setN + '</span></td><td class="c"><span class="ol-chip g">' + kat + '</span> ' + (yok ? '<span class="ol-chip r" title="Hiçbir sınava girmeyen">' + yok + '</span>' : '') + '</td><td class="c"><span class="ol-chip" style="cursor:pointer;text-decoration:underline dotted" title="Sınavları göster" onclick="olAnSnList(\'' + a.id + '\')">' + arr(a.sinavlar).length + '</span></td><td class="c">' + (arr(a.haric).length ? arr(a.haric).length + ' konu hariç' : 'Tüm konular') + '</td><td>' + dt(a.tarih) + '</td></tr>';
     }).join('');
     return '<div class="ol-bar"><b class="t">Analizler <small style="color:#64748b;font-weight:400;font-size:12px">Sınavlardan öğrenci ve kazanım analizi</small></b><input class="ol-in ol-q-in" style="width:200px" placeholder="Ara..." value="' + E(O.q) + '" oninput="olQ(this.value)"><button type="button" class="ol-b o" onclick="olKonu()"><i class="fa-solid fa-sitemap"></i> Konu Tanımları</button><button type="button" class="ol-b" onclick="olAnYeni(\'\')"><i class="fa-solid fa-plus"></i> Yeni Analiz Oluştur</button></div>' +
       '<div class="ol-card"><table class="ol-t"><thead><tr><th>İşlemler</th><th>Analiz Adı</th><th class="c">Öğrenciler</th><th class="c">Öğrenci Sınav</th><th class="c">Sınavlar</th><th class="c">Dahil/Hariç Konular</th><th>Analiz Tarihi</th></tr></thead><tbody>' +
       (body || '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:24px">Henüz analiz yok. "Yeni Analiz Oluştur" ile öğrencileri ve sınavları seçin.</td></tr>') + '</tbody></table></div>';
   }
+
+  /* v558: sayıların üzerine tıklayınca öğrenci / sınav listesi */
+  function olListDlg(title, head, rows) {
+    var h = '<table class="ol-t"><thead><tr><th style="width:36px">#</th>' + head.map(function(x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function(r, i) { return '<tr><td>' + (i + 1) + '</td>' + r.map(function(c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    O.lock = false; dlg(title + ' (' + rows.length + ')', '<div style="max-height:60vh;overflow:auto">' + (rows.length ? h : '<div style="padding:16px;color:#64748b">Kayıt yok.</div>') + '</div>', '<button type="button" class="ol-b g" onclick="olClose()">Kapat</button>', 640);
+  }
+  window.olAnStuList = function(id) {
+    var a = O.analiz[id]; if (!a) return; var set = stuSet(a), took = {}; compute(a).students.forEach(function(s) { took[s.id] = 1; });
+    var l = Object.keys(set).map(function(k) { return { ad: stuName(k) || k, sb: subeOf(k).join(', '), t: !!took[k] }; }).sort(function(x, y) { return String(x.sb).localeCompare(String(y.sb), 'tr', { numeric: true }) || String(x.ad).localeCompare(String(y.ad), 'tr'); });
+    olListDlg(E(a.ad) + ' · Öğrenciler', ['Öğrenci', 'Şube', 'Sınava girdi'], l.map(function(x) { return ['<b>' + E(up(x.ad)) + '</b>', E(x.sb), x.t ? '✓' : '<span style="color:#b91c1c">girmedi</span>']; }));
+  };
+  window.olAnSnList = function(id) {
+    var a = O.analiz[id]; if (!a) return;
+    olListDlg(E(a.ad) + ' · Sınavlar', ['Sınav', 'Tarih'], arr(a.sinavlar).map(function(i) { return O.sinav[i]; }).filter(Boolean).sort(function(x, y) { return String(x.tarih || '').localeCompare(String(y.tarih || '')); }).map(function(x) { return ['<b>' + E(x.ad) + '</b>', dt(x.tarih)]; }));
+  };
+  window.olHkStuList = function(i) {
+    var r = (O.hataHist || [])[i]; if (!r) return;
+    var l = arr(r.studs).slice().sort(function(x, y) { return String(x.sb).localeCompare(String(y.sb), 'tr', { numeric: true }) || String(x.ad).localeCompare(String(y.ad), 'tr'); });
+    olListDlg('Hata kitapçığı · Öğrenciler', ['Öğrenci', 'Şube'], l.map(function(x) { return ['<b>' + E(up(x.ad)) + '</b>', E(x.sb)]; }));
+  };
+  window.olHkSnList = function(i) {
+    var r = (O.hataHist || [])[i]; if (!r) return; var l = arr(r.snL).length ? r.snL : String(r.sn || '').split(', ').filter(Boolean);
+    olListDlg('Hata kitapçığı · Sınavlar', ['Sınav'], l.map(function(x) { return ['<b>' + E(x) + '</b>']; }));
+  };
 
   // ---------------- v330: ANALİZ KARŞILAŞTIRMA ----------------
   var KC = { lv: '', s1: {}, s2: {}, sub: {}, open: {} };
@@ -20566,7 +20590,7 @@ body.mod-etut>header #userBadge button{color:#475569!important}
     hkHistLoad(); var h = O.hataHist || [];
     return '<div class="ol-bar"><b class="t">Hata Kitapçığı <small style="color:#64748b;font-weight:400;font-size:12px">Öğrencinin yanlış ve boş bıraktığı soruların kitapçığı</small></b><details class="ol-dd"><summary><i class="fa-solid fa-gear"></i> İşlemler ▾</summary><div class="mn"><a onclick="olHkNew()"><i class="fa-solid fa-plus" style="color:#16a34a;width:20px"></i> Hata Kitapçığı Oluştur</a><a onclick="olHkIndir()"><i class="fa-solid fa-download" style="color:#f97316;width:20px"></i> Hata Kitapçıklarını İndir</a></div></details></div>' +
       '<div class="ol-info"><b>İşlemler → Hata Kitapçığı Oluştur</b>: önce sınıf / şube / öğrencileri, sonra kitapçığa girecek sınavları seçin ve <b>Oluştur</b> deyin. Hazır olanlar aşağıda listelenir; <b>İşlemler → İndir</b> ile öğrenci bazında indirilir. Soruların görseli için sınavlarda önce HK (✂️) ile soru yüklenmiş olmalıdır.</div>' +
-      (h.length ? '<div class="ol-card"><table class="ol-t"><thead><tr><th></th><th>Oluşturulma</th><th>Kapsam</th><th class="c">Öğrenci</th><th>Sınavlar</th></tr></thead><tbody>' + h.map(function(x, i) { return '<tr><td><details class="ol-dd"><summary><i class="fa-solid fa-gear"></i> İşlemler ▾</summary><div class="mn"><a onclick="olHkOpen(' + i + ')"><i class="fa-solid fa-download" style="color:#f97316;width:20px"></i> Hata Kitapçığını İndir</a><hr><a class="x" onclick="olHkHistDel(' + i + ')"><i class="fa-solid fa-trash" style="width:20px"></i> Sil</a></div></details></td><td>' + E(x.t) + '</td><td>' + E(x.kapsam) + '</td><td class="c">' + x.n + '</td><td>' + E(x.sn) + '</td></tr>'; }).join('') + '</tbody></table></div><div style="font-size:12px;color:#64748b;padding:6px 2px">Hata kitapçıkları bu cihazda (bu tarayıcıda) saklanır; yeni sürüm yüklemek ya da sayfayı yenilemek bunları silmez. Başka cihazda görünmez; tarayıcı verileri temizlenirse silinir.</div>' : '');
+      (h.length ? '<div class="ol-card"><table class="ol-t"><thead><tr><th></th><th>Oluşturulma</th><th>Kapsam</th><th class="c">Öğrenci</th><th class="c">Sınav</th></tr></thead><tbody>' + h.map(function(x, i) { return '<tr><td><details class="ol-dd"><summary><i class="fa-solid fa-gear"></i> İşlemler ▾</summary><div class="mn"><a onclick="olHkOpen(' + i + ')"><i class="fa-solid fa-download" style="color:#f97316;width:20px"></i> Hata Kitapçığını İndir</a><hr><a class="x" onclick="olHkHistDel(' + i + ')"><i class="fa-solid fa-trash" style="width:20px"></i> Sil</a></div></details></td><td>' + E(x.t) + '</td><td>' + E(x.kapsam) + '</td><td class="c"><span class="ol-chip" style="cursor:pointer;text-decoration:underline dotted" title="Öğrencileri göster" onclick="olHkStuList(' + i + ')">' + x.n + '</span></td><td class="c"><span class="ol-chip" style="cursor:pointer;text-decoration:underline dotted" title="Sınavları göster" onclick="olHkSnList(' + i + ')">' + (arr(x.snL).length || String(x.sn || '').split(', ').filter(Boolean).length) + '</span></td></tr>'; }).join('') + '</tbody></table></div><div style="font-size:12px;color:#64748b;padding:6px 2px">Hata kitapçıkları bu cihazda (bu tarayıcıda) saklanır; yeni sürüm yüklemek ya da sayfayı yenilemek bunları silmez. Başka cihazda görünmez; tarayıcı verileri temizlenirse silinir.</div>' : '');
   }
   // ---- sihirbaz
   var HW = null;
@@ -20574,6 +20598,11 @@ body.mod-etut>header #userBadge button{color:#475569!important}
     var m = {}, sl = sListM().filter(function(x) { return rowsM(x).length; }).sort(function(a, b) { return String(a.tarih).localeCompare(String(b.tarih)); });
     sl.forEach(function(sn) { rowsM(sn).forEach(function(r) { var k = r.ogr || ('n:' + up(r.ad || '')), sb = sbLabel(r), lv = (String(sb).match(/^\d+/) || [''])[0]; m[k] = { key: k, ad: r.ad || '', no: r.no || '', sb: sb, lv: lv }; }); });
     return { list: Object.keys(m).map(function(k) { return m[k]; }).sort(function(a, b) { return (a.sb + '').localeCompare(b.sb + '', 'tr', { numeric: true }) || String(a.ad).localeCompare(String(b.ad), 'tr'); }), sl: sl };
+  }
+  /* v556: sınıf/şube seçilince liste yalnızca seçilen sınıfların öğrencilerini (sınıf sırası, sonra alfabetik) gösterir; arama yapılırsa tüm öğrenciler aranır */
+  function hwVis() {
+    var D = HW.D, q = HW.q.toLocaleLowerCase('tr'), any = Object.keys(HW.lv).some(function(k) { return HW.lv[k]; }) || Object.keys(HW.sb).some(function(k) { return HW.sb[k]; });
+    return D.list.filter(function(s) { if (q) return (s.ad + ' ' + s.no).toLocaleLowerCase('tr').indexOf(q) > -1; if (!any) return true; return HW.lv[s.lv] || HW.sb[s.sb] || HW.st[s.key]; });
   }
   function hwSel() { var D = HW.D; return D.list.filter(function(s) { return HW.lv[s.lv] || HW.sb[s.sb] || HW.st[s.key]; }); }
   window.olHkNew = function() { hkCloseDD(); HW = { step: 1, lv: {}, sb: {}, st: {}, sn: {}, q: '', bos: true, key: true, zoom: 1, D: hwStudents() }; if (!HW.D.sl.length) { alert('Sonucu yüklenmiş sınav yok.'); HW = null; return; } O.lock = true; dlg('Yeni Hata Kitapçığı', '', '', 980); hwRender(); };
@@ -20583,7 +20612,7 @@ body.mod-etut>header #userBadge button{color:#475569!important}
     lvs.sort(function(a, b) { return a - b; });
     var sel = hwSel();
     if (HW.step === 1) {
-      var q = HW.q.toLocaleLowerCase('tr'), vis = D.list.filter(function(s) { return !q || (s.ad + ' ' + s.no).toLocaleLowerCase('tr').indexOf(q) > -1; });
+      var vis = hwVis();
       body = '<div style="font-weight:700;margin-bottom:6px">1 · Öğrencileri seçin <span style="font-weight:400;color:#64748b;font-size:12px">(sınıf, şube ya da tek tek; seçimler birleşir)</span></div>' +
         '<div style="margin-bottom:6px"><b style="font-size:12px;color:#475569">Sınıf seviyesi (tüm şubeler):</b> ' + (lvs.map(function(v) { return '<label class="ol-chip ' + (HW.lv[v] ? 'g' : '') + '" style="cursor:pointer;margin:2px;padding:4px 10px"><input type="checkbox" ' + (HW.lv[v] ? 'checked' : '') + ' onchange="olHwSet(\'lv\',\'' + v + '\',this.checked)"> ' + v + '. sınıflar (' + cnt[v] + ')</label>'; }).join('') || '—') + '</div>' +
         '<div style="margin-bottom:8px"><b style="font-size:12px;color:#475569">Şube:</b> ' + sbs.map(function(b) { return '<label class="ol-chip ' + (HW.sb[b] ? 'g' : '') + '" style="cursor:pointer;margin:2px;padding:4px 10px"><input type="checkbox" ' + (HW.sb[b] ? 'checked' : '') + ' onchange="olHwSet(\'sb\',\'' + b + '\',this.checked)"> ' + E(b) + ' (' + cnt['b' + b] + ')</label>'; }).join('') + '</div>' +
@@ -20594,7 +20623,7 @@ body.mod-etut>header #userBadge button{color:#475569!important}
       var keys = {}; sel.forEach(function(s) { keys[s.key] = 1; });
       var sl = D.sl.map(function(sn) { var c = rowsM(sn).filter(function(r) { return keys[r.ogr || ('n:' + up(r.ad || ''))]; }).length; return { sn: sn, c: c }; }).filter(function(x) { return x.c; });
       body = '<div style="font-weight:700;margin-bottom:6px">2 · Kitapçığa girecek sınavları seçin <span style="font-weight:400;color:#64748b;font-size:12px">(' + sel.length + ' öğrenci)</span></div>' +
-        '<div style="max-height:44vh;overflow:auto;border:1px solid #e2e8f0;border-radius:8px"><table class="ol-t"><thead><tr><th style="width:28px"><input type="checkbox" onchange="olHwSnAll(this.checked)"></th><th>Sınav</th><th>Tarih</th><th class="c">Seçili öğrenciden sonucu olan</th><th class="c">Soru görseli</th></tr></thead><tbody>' + sl.map(function(x) { var m = syMeta(x.sn); return '<tr><td><input type="checkbox" ' + (HW.sn[x.sn.id] ? 'checked' : '') + ' onchange="olHwSet(\'sn\',\'' + x.sn.id + '\',this.checked)"></td><td><b>' + E(x.sn.ad) + '</b></td><td>' + dt(x.sn.tarih) + '</td><td class="c">' + x.c + '</td><td class="c">' + (m && m.n ? '<span class="ol-chip ' + (m.n >= totalQ(x.sn) ? 'g' : 'y') + '">' + m.n + '/' + totalQ(x.sn) + '</span>' : '<span class="ol-chip r">yok</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+        '<div style="max-height:44vh;overflow:auto;border:1px solid #e2e8f0;border-radius:8px"><table class="ol-t"><thead><tr><th style="width:28px"><input type="checkbox" ' + (sl.length && sl.every(function(x) { return HW.sn[x.sn.id]; }) ? 'checked' : '') + ' onchange="olHwSnAll(this.checked)" title="Tümünü seç / kaldır"></th><th>Sınav</th><th>Tarih</th><th class="c">Seçili öğrenciden sonucu olan</th><th class="c">Soru görseli</th></tr></thead><tbody>' + sl.map(function(x) { var m = syMeta(x.sn); return '<tr><td><input type="checkbox" ' + (HW.sn[x.sn.id] ? 'checked' : '') + ' onchange="olHwSet(\'sn\',\'' + x.sn.id + '\',this.checked)"></td><td><b>' + E(x.sn.ad) + '</b></td><td>' + dt(x.sn.tarih) + '</td><td class="c">' + x.c + '</td><td class="c">' + (m && m.n ? '<span class="ol-chip ' + (m.n >= totalQ(x.sn) ? 'g' : 'y') + '">' + m.n + '/' + totalQ(x.sn) + '</span>' : '<span class="ol-chip r">yok</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
         '<div style="margin-top:10px;display:flex;gap:18px;flex-wrap:wrap"><label><input type="checkbox" ' + (HW.bos ? 'checked' : '') + ' onchange="HW.bos=this.checked"> Boş bırakılan sorular da girsin</label><label><input type="checkbox" ' + (HW.key ? 'checked' : '') + ' onchange="HW.key=this.checked"> Sonda cevap anahtarı olsun</label><label>Yazı boyutu: <select class="ol-in" style="width:auto" onchange="HW.zoom=+this.value">' + [['1', 'Normal (MEB LGS standardı)'], ['1.15', 'Büyük'], ['1.3', 'Çok büyük'], ['1.5', 'En büyük']].map(function(z) { return '<option value="' + z[0] + '"' + (+z[0] === HW.zoom ? ' selected' : '') + '>' + z[1] + '</option>'; }).join('') + '</select></label></div>';
       var n = Object.keys(HW.sn).filter(function(k) { return HW.sn[k]; }).length;
       foot = '<span id="hwSt" style="margin-right:auto;color:#475569"><b>' + n + '</b> sınav seçili</span><button type="button" class="ol-b g" onclick="olHwStep(1)">← Geri</button><button type="button" class="ol-b or" ' + (n ? '' : 'disabled style="opacity:.5"') + ' onclick="olHwGo()"><i class="fa-solid fa-file-pdf"></i> Oluştur</button>';
@@ -20604,8 +20633,8 @@ body.mod-etut>header #userBadge button{color:#475569!important}
   window.olHwDraw = function() { var f = document.activeElement, v = f && f.tagName === 'INPUT' && f.type !== 'checkbox' ? f.selectionStart : null; hwRender(); if (v != null) { var i = document.querySelector('#olBd input.ol-in'); if (i) { i.focus(); try { i.setSelectionRange(v, v); } catch (e) {} } } };
   window.olHwSet = function(t, k, v) { HW[t][k] = v; hwRender(); };
   window.olHwStep = function(n) { HW.step = n; if (n === 2) { var any = Object.keys(HW.sn).some(function(k) { return HW.sn[k]; }); if (!any) HW.D.sl.forEach(function(sn) { HW.sn[sn.id] = true; }); } hwRender(); };
-  window.olHwAllVis = function(v) { var q = HW.q.toLocaleLowerCase('tr'); HW.D.list.forEach(function(s) { if (!q || (s.ad + ' ' + s.no).toLocaleLowerCase('tr').indexOf(q) > -1) { if (v) HW.st[s.key] = true; else delete HW.st[s.key]; } }); if (!v) { HW.lv = {}; HW.sb = {}; } hwRender(); };
-  window.olHwSnAll = function(v) { var keys = {}; hwSel().forEach(function(s) { keys[s.key] = 1; }); HW.D.sl.forEach(function(sn) { HW.sn[sn.id] = v; }); hwRender(); };
+  window.olHwAllVis = function(v) { hwVis().forEach(function(s) { if (v) HW.st[s.key] = true; else delete HW.st[s.key]; }); if (!v && !HW.q) { HW.lv = {}; HW.sb = {}; HW.st = {}; } hwRender(); };
+  window.olHwSnAll = function(v) { var keys = {}; hwSel().forEach(function(s) { keys[s.key] = 1; }); HW.D.sl.forEach(function(sn) { if (rowsM(sn).some(function(r) { return keys[r.ogr || ('n:' + up(r.ad || ''))]; })) HW.sn[sn.id] = v; }); hwRender(); };
   window.olHwClose = function() { HW = null; olClose(); };
   function hkLib(cb) {
     if (window.PDFLib) return cb(true);
@@ -20934,7 +20963,7 @@ body.mod-etut>header #userBadge button{color:#475569!important}
           var url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), nm = 'Hata Kitapçığı - ' + (studs.length === 1 ? up(studs[0].ad) : studs.length + ' öğrenci') + '.pdf';
           var kap = KAP;
           try { studs.forEach(function(sd) { (sd.parts || []).forEach(function(pp) { fbDb.ref('olcYayin/hk/' + pubKey(sd.key) + '/' + pp.sn.id).set({ t: Date.now(), ad: pp.sn.ad || '', tarih: pp.sn.tarih || '' }); fbDb.ref('olcYayinSoru/' + syKey(pp.sn) + '/' + pubKey(sd.key)).set(1); }); }); } catch (e) {}
-          var rec = { id: Date.now(), t: new Date().toLocaleString('tr-TR'), kapsam: kap, n: studs.length, sn: sns.map(function(x) { return x.ad; }).join(', '), url: url, nm: nm, bytes: (files ? null : bytes), files: files, studs: studs.map(function(x) { return { key: x.key, ad: x.ad, sb: x.sb }; }), ranges: ranges, del: {} };
+          var rec = { id: Date.now(), t: new Date().toLocaleString('tr-TR'), kapsam: kap, n: studs.length, sn: sns.map(function(x) { return x.ad; }).join(', '), snL: sns.map(function(x) { return x.ad; }), url: url, nm: nm, bytes: (files ? null : bytes), files: files, studs: studs.map(function(x) { return { key: x.key, ad: x.ad, sb: x.sb }; }), ranges: ranges, del: {} };
           (O.hataHist = O.hataHist || []).unshift(rec); hkIdbPut(rec).catch(function() { O._hkErr = 1; });
           window.__hkRes = { bytes: bytes, files: files, studs: rec.studs, ranges: ranges, nm: nm, url: url, sel: {}, del: rec.del, rec: rec }; window.__hkRes.studs.forEach(function(x, k) { window.__hkRes.sel[k] = true; });
           var dlgOpen = !!$('hwPrgT'); HW = null; window.__hkRun = 0;
