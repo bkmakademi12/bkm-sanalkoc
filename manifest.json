@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "BKM Sanal Koç",
-  "short_name": "BKM Koç",
-  "description": "BKM Akademi Sanal Koç & Etüt Portalı",
+  "name": "Sanal Koç",
+  "short_name": "Sanal Koç",
+  "description": "Sanal Koç & Etüt Portalı",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
