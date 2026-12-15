@@ -21032,7 +21032,7 @@ body.mod-etut>header #userBadge button{color:#475569!important}
   window.olPubSrAll = function(cb) {
     if (isStuM() || !cloud()) { alert('Bulut bağlantısı yok.'); return; }
     var done = {}, ids = Object.keys(O.sinav).filter(function(k) { return O.sinav[k] && !done[k]; }), n = 0, i = 0;
-    (function nx() { if (i >= ids.length) { var al = Object.keys(O.analiz).filter(function(k) { return O.analiz[k] && O.analiz[k].yayin; }), j = 0; (function na() { if (j < al.length) return window.olPubAn(al[j++], function(c) { n += c || 0; na(); }); hkIdxFill(function(c2) { n += c2 || 0; if (cb) cb(n, ids.length + al.length); }); })(); return; } var id = ids[i++]; if (done[id]) return nx(); srGroup(id).forEach(function(g) { done[g] = 1; }); window.olPubSr(id, function(c) { n += c || 0; nx(); }); })();
+    (function nx() { if (i >= ids.length) { var al = Object.keys(O.analiz).filter(function(k) { return O.analiz[k] && O.analiz[k].yayin; }), j = 0; (function na() { if (j < al.length) return window.olPubAn(al[j++], function(c) { n += c || 0; na(); }); hkIdxFill(function(c2) { n += c2 || 0; if (window.owPubAll) window.owPubAll(function(c3) { n += c3 || 0; if (cb) cb(n, ids.length + al.length); }); else if (cb) cb(n, ids.length + al.length); }); })(); return; } var id = ids[i++]; if (done[id]) return nx(); srGroup(id).forEach(function(g) { done[g] = 1; }); window.olPubSr(id, function(c) { n += c || 0; nx(); }); })();
   };
   function srSoon(sid) { if (isStuM()) return; clearTimeout(SRT); SRT = setTimeout(function() { try { window.olPubSr(sid); } catch (e) {} }, 2500); }
   window.olSrLoad = function(cb) {
@@ -21957,8 +21957,31 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
   // v158: ÖDEV MODÜLÜ — ÖDEVLENDİRME · ÖDEV KONTROL · RAPOR · ERKEN UYARI MERKEZİ
   // =====================================================================
   O.od.odev = {}; O.od.durum = {}; O.od.uyari = {}; var OW = null;
+  // v540: öğrenciye özel ödev kopyası (hedef listesi olmadan): odOdevOgr/<öğrenci>/<ödev>
+  function owCopyOf(o) { var c = JSON.parse(JSON.stringify(o)); delete c.stu; return c; }
+  function owPubCopy(o) { try { if (!cloud() || !o) return; var u = {}, c = owCopyOf(o); arr(o.stu).forEach(function(un) { u['odOdevOgr/' + odKey(un) + '/' + o.id] = c; }); if (Object.keys(u).length) fbDb.ref().update(u).catch(function(e) { console.warn('Ödev kopyası:', e && e.message); }); } catch (e) {} }
+  function owUnCopy(id, stu) { try { if (!cloud()) return; var u = {}; arr(stu).forEach(function(un) { u['odOdevOgr/' + odKey(un) + '/' + id] = null; }); if (Object.keys(u).length) fbDb.ref().update(u); } catch (e) {} }
+  window.owPubAll = function(cb) {   // mevcut ödevler için öğrenci kopyalarını (yeniden) yaz
+    if (!cloud() || odStu()) { if (cb) cb(0); return; }
+    fbDb.ref('odOdev').once('value').then(function(sn) {
+      var v = sn.val() || {}, ids = Object.keys(v), n = 0, i = 0;
+      (function nx() { if (i >= ids.length) { if (cb) cb(n); return; } var o = v[ids[i++]]; if (o) { owPubCopy(o); n += arr(o.stu).length; } setTimeout(nx, 5); })();
+    }, function() { if (cb) cb(0); });
+  };
+  function owStuInit() {
+    var me = curU() && curU().username, uk = odKey(me), seen = {};
+    fbDb.ref('odOdevOgr/' + uk).on('value', function(sn) {
+      var v = sn.val() || {}; O.od.odev = {};
+      Object.keys(v).forEach(function(id) {
+        O.od.odev[id] = Object.assign({}, v[id], { stu: [me] });
+        if (!seen[id]) { seen[id] = 1; fbDb.ref('odDurum/' + id + '/' + uk).on('value', function(z) { O.od.durum[id] = O.od.durum[id] || {}; if (z.val()) O.od.durum[id][uk] = z.val(); else delete O.od.durum[id][uk]; owRedraw(); }); }
+      });
+      owRedraw();
+    });
+  }
   function owInit() {
     if (O.od.wl || !cloud()) return; O.od.wl = 1;
+    if (odStu()) { owStuInit(); return; }
     fbDb.ref('odOdev').on('value', function(sn) { O.od.odev = sn.val() || {}; owRedraw(); });
     fbDb.ref('odDurum').on('value', function(sn) { O.od.durum = sn.val() || {}; owRedraw(); });
     if (!odStu()) {
@@ -22086,7 +22109,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
     var id = nid('ow'), o = { id: id, ders: d.ders, baslik: ad || ozet, son: d.son, created: ms, by: me.username, byN: me.name || me.username, stu: stu, n: st.length, hedef: hedef };
     if (ad && ozet) o.ozet = ozet;
     if (tl.length) { o.tl = tl.map(function(f) { return { bk: f.b.id, ts: f.t.id, ad: f.b.ad + ' — ' + odTName(f.t) }; }); o.bk = o.tl[0].bk; o.ts = o.tl[0].ts; }
-    if (!put('odOdev/' + id, o)) return; O.od.odev[id] = o;
+    if (!put('odOdev/' + id, o)) return; O.od.odev[id] = o; owPubCopy(o);
     var items = [{ f: tl[0] || null, baslik: o.baslik }];
     try { st.forEach(function(u) { notifications.push({ id: 'notif_' + Date.now() + Math.random().toString(36).slice(2, 5), targetUsername: u.username, senderName: me.name || me.username, senderRole: me.role, message: '📚 Yeni ödev (' + d.ders + '): ' + (tl.length > 1 ? tl.length + ' test — ' + o.baslik : o.baslik) + ' — Son tarih: ' + owDate(d.son), read: false, date: new Date().toISOString() }); }); saveData(); } catch (e) {}
     alert('Ödev ' + st.length + ' öğrenciye verildi' + (tl.length ? ' (' + tl.length + ' test)' : '') + '.'); OW.d = owBlank(); OW.sel = { lv: {}, cls: {}, st: {}, ex: {} }; OW.tab = 'kontrol'; owRender();
@@ -22105,7 +22128,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
         ((owIsAdm() || o.by === currentUser.username) ? '<a style="cursor:pointer;color:#dc2626;padding:0 4px" onclick="event.stopPropagation();owDel(\'' + o.id + '\')">✕</a>' : '') + '</div></div>'; }).join('');
   }
   window.owOpenChk = function(id) { var o = owGrp(id); if (!o) return; OW.open = o.id; OW.edit = {}; arr(o.stu).forEach(function(u) { var d = owDur(o.id, u); if (d) OW.edit[u] = d.s; }); owRender(); };
-  window.owDel = function(id) { var o = owMine().filter(function(g) { return g.id === id; })[0] || O.od.odev[id]; if (!o || !confirm('"' + o.baslik + '" ödevi silinsin mi? (Kontrol kayıtları da silinir.)')) return; (o._ids || [id]).forEach(function(x) { put('odOdev/' + x, null); put('odDurum/' + x, null); delete O.od.odev[x]; delete O.od.durum[x]; }); OW.open = ''; owRender(); };
+  window.owDel = function(id) { var o = owMine().filter(function(g) { return g.id === id; })[0] || O.od.odev[id]; if (!o || !confirm('"' + o.baslik + '" ödevi silinsin mi? (Kontrol kayıtları da silinir.)')) return; (o._ids || [id]).forEach(function(x) { var o0 = O.od.odev[x]; owUnCopy(x, o0 ? o0.stu : o.stu); put('odOdev/' + x, null); put('odDurum/' + x, null); delete O.od.odev[x]; delete O.od.durum[x]; }); OW.open = ''; owRender(); };
   function owTl(o) { return o.tl && o.tl.length ? o.tl : (o.ts ? [{ bk: o.bk, ts: o.ts, ad: '' }] : []); }
   function owGrp(id) { return owGroupsOf(owList()).filter(function(g) { return g._ids.indexOf(id) > -1; })[0] || null; }
   function owOptN(o, u) { return owTl(o).filter(function(t) { return O.od.optik[t.ts] && O.od.optik[t.ts][owUk(u)]; }).length; }
@@ -32314,7 +32337,7 @@ return req("index"); })();
     b.innerHTML = '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6;margin-bottom:10px"><b>Ne yapar?</b> Aktif öğrencilerin her biri için bir giriş hesabı açar (kullanıcı adı: <b>T.C. kimlik no</b>). İlk şifre <b>T.C.’nin son 6 hanesi</b>dir. Hesabın yetki bilgisi (öğrenci, şube, kurum) hesaba işlenir ve kayıt ayrıca saklanır.<br><b>Ne yapmaz?</b> Var olan hesabın şifresine dokunmaz, bursluluk başvurusunu değiştirmez. Birden çok kez çalıştırılabilir: var olan hesapların yalnızca yetki bilgisi yenilenir.</div>' +
       '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:10px"><b>Hazır öğrenci: ' + S.list.length + '</b> (geçerli T.C. kimlik no)' + (S.bad ? ' · <span style="color:#b91c1c">T.C. geçersiz/eksik: ' + S.bad + '</span>' : '') + (S.have ? '<div style="margin-top:4px">Hesabı <b style="color:#059669">olan: ' + (S.list.length - missing().length) + '</b> · Hesabı <b style="color:#c2410c">eksik: ' + missing().length + '</b> <span style="color:#64748b">(veritabanı kaydına göre)</span></div>' : '') +
       (S.stat ? '<div style="margin-top:6px">Yeni açılan: <b style="color:#059669">' + (st.yeni || 0) + '</b> · Zaten var: <b>' + (st.var || 0) + '</b> · Sorunlu: <b style="color:#c2410c">' + (st.hata || 0) + '</b> · İşlenen: ' + (st.i || 0) + '</div>' : '') +
-      '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' + (S.busy ? '<button onclick="oaStop()" style="padding:9px 14px;border:0;border-radius:8px;background:#dc2626;color:#fff;font-weight:800;cursor:pointer">⏹ Durdur</button>' : '<button onclick="oaPubSr(this)" title="Sınav sonuçlarını öğrencilerin ekranına yayınlar" style="padding:9px 14px;border:0;border-radius:8px;background:#0201E3;color:#fff;font-weight:800;cursor:pointer">📊 Sınav ve analiz özetlerini yayınla</button><button onclick="oaRun()" style="padding:9px 14px;border:0;border-radius:8px;background:#059669;color:#fff;font-weight:800;cursor:pointer"' + (S.list.length ? '' : ' disabled') + '>▶ Eksik hesapları oluştur</button>') + '</div></div>' +
+      '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' + (S.busy ? '<button onclick="oaStop()" style="padding:9px 14px;border:0;border-radius:8px;background:#dc2626;color:#fff;font-weight:800;cursor:pointer">⏹ Durdur</button>' : '<button onclick="oaPubSr(this)" title="Sınav sonuçlarını öğrencilerin ekranına yayınlar" style="padding:9px 14px;border:0;border-radius:8px;background:#0201E3;color:#fff;font-weight:800;cursor:pointer">📊 Sınav, analiz ve ödev özetlerini yayınla</button><button onclick="oaRun()" style="padding:9px 14px;border:0;border-radius:8px;background:#059669;color:#fff;font-weight:800;cursor:pointer"' + (S.list.length ? '' : ' disabled') + '>▶ Eksik hesapları oluştur</button>') + '</div></div>' +
       (S.badList.length ? '<div style="background:#fff;border:1px solid #fecaca;border-radius:10px;padding:12px;margin-bottom:10px"><b style="color:#b91c1c">T.C. bilgisi eksik / hatalı öğrenciler (' + S.badList.length + ')</b> <span style="font-size:12px;color:#64748b">— Kurs Kayıt’ta düzeltince hesapları açılır</span><div style="overflow:auto;max-height:260px;margin-top:6px"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="background:#fee2e2;text-align:left"><th style="padding:5px 8px">Ad Soyad</th><th style="padding:5px 8px">Şube</th><th style="padding:5px 8px">Sınıf</th><th style="padding:5px 8px">Girilen T.C.</th><th style="padding:5px 8px">Sorun</th></tr></thead><tbody>' + S.badList.map(function(r) { return '<tr style="border-top:1px solid #fee2e2"><td style="padding:4px 8px"><b>' + E(r.ad) + '</b></td><td style="padding:4px 8px">' + E(String(r.sube).replace(/\s*ŞUBESİ/i, '')) + '</td><td style="padding:4px 8px">' + E(r.seviye + '-' + r.sinif) + '</td><td style="padding:4px 8px">' + E(r.tc || '—') + '</td><td style="padding:4px 8px;color:#b91c1c">' + E(r.why) + '</td></tr>'; }).join('') + '</tbody></table></div></div>' : '') +
       '<div id="oaLog" style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px;height:260px;overflow:auto;font:12px/1.5 monospace"></div>';
     renderLog();
