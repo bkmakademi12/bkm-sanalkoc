@@ -18997,7 +18997,7 @@ body.mod-etut>header #userBadge button{color:#475569!important}
   function cp(x) { return JSON.parse(JSON.stringify(x)); }
   var TPL = [
     { id: 'lgs90', ad: 'LGS · 90 soru (7-8. sınıf)', tur: 'LGS', seviye: '8', sec: 4, formlar: function() { return [{ ad: 'LGS', kit: ['A', 'B'], dersler: cp(SOZEL.concat(SAYISAL)) }]; }, hesap: lgsH },
-    { id: 'lgs75', ad: 'LGS · 75 soru (5. sınıf ve altı)', tur: 'LGS', seviye: '5', sec: 4, formlar: function() { return [{ ad: 'LGS', kit: ['A', 'B'], dersler: [{ ad: 'Türkçe', n: 15, ot: 'Sözel' }, { ad: 'Sosyal Bilgiler', n: 10, ot: 'Sözel' }, { ad: 'Din Kültürü ve Ahlak Bilgisi', n: 10, ot: 'Sözel' }, { ad: 'İngilizce', n: 10, ot: 'Sözel' }, { ad: 'Matematik', n: 15, ot: 'Sayısal' }, { ad: 'Fen Bilimleri', n: 15, ot: 'Sayısal' }] }]; }, hesap: null },
+    { id: 'lgs75', ad: 'LGS · 75 soru (5-6-7. sınıf)', sevTx: '5-6-7', tur: 'LGS', seviye: '5', sec: 4, formlar: function() { return [{ ad: 'LGS', kit: ['A', 'B'], dersler: [{ ad: 'Türkçe', n: 15, ot: 'Sözel' }, { ad: 'Sosyal Bilgiler', n: 10, ot: 'Sözel' }, { ad: 'Din Kültürü ve Ahlak Bilgisi', n: 10, ot: 'Sözel' }, { ad: 'İngilizce', n: 10, ot: 'Sözel' }, { ad: 'Matematik', n: 15, ot: 'Sayısal' }, { ad: 'Fen Bilimleri', n: 15, ot: 'Sayısal' }] }]; }, hesap: function() { return tRows({ rows: tFromForm(TPL[1]), taban: 187.81317, tavan: 500 }).hesap; } },
     { id: 'lgskonu', ad: 'LGS Konu Denemesi · 60 soru (12-12-12-8-8-8)', tur: 'Konu Tarama', seviye: '8', sec: 4, formlar: function() { return [{ ad: 'LGS Konu Denemesi', kit: ['A', 'B'], dersler: [{ ad: 'Türkçe', n: 12, ot: 'Sözel' }, { ad: 'T.C. İnkılap Tarihi ve Atatürkçülük', n: 8, ot: 'Sözel' }, { ad: 'Din Kültürü ve Ahlak Bilgisi', n: 8, ot: 'Sözel' }, { ad: 'Yabancı Dil', n: 8, ot: 'Sözel' }, { ad: 'Matematik', n: 12, ot: 'Sayısal' }, { ad: 'Fen Bilimleri', n: 12, ot: 'Sayısal' }] }]; }, hesap: function() { return tRows({ rows: rowsOf('l60'), taban: 187.81317, tavan: 500 }).hesap; } }
   ];
   function allTpl() { var s = scv(); return Object.keys(O.sablon || {}).map(function(k) { return O.sablon[k]; }).filter(function(x) { return x && !x.gz && (!x.kurum || s.indexOf(x.kurum) > -1); }); }
@@ -23604,7 +23604,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
   };
   function rowsOf(p) { return PRE[p].map(function(x) { return { ad: REFD[x[0]].ad, n: x[1], ref: x[0] }; }); }
   function sabList() {
-    var s = sc(), l = TPL.map(function(t) { return { id: t.id, ad: t.ad, builtin: 1, tur: t.tur, seviye: t.seviye || '', rows: tFromForm(t), hesap: t.hesap ? (typeof t.hesap === 'function' ? t.hesap() : t.hesap) : null, kurum: '' }; });
+    var s = sc(), l = TPL.map(function(t) { return { id: t.id, ad: t.ad, builtin: 1, tur: t.tur, seviye: t.seviye || '', sevTx: t.sevTx || '', rows: tFromForm(t), hesap: t.hesap ? (typeof t.hesap === 'function' ? t.hesap() : t.hesap) : null, kurum: '' }; });
     return l.concat(myTpl().map(function(t) { return { id: t.id, ad: t.ad, tur: t.tur, seviye: t.seviye || '', rows: (t.ed && t.ed.rows) || tFromForm(t), hesap: t.hesap, kurum: t.kurum || '', ed: t.ed, raw: t }; }));
   }
   function vSab() {
@@ -23615,7 +23615,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
         (t.builtin ? '' : '<a onclick="olSabEdit(\'' + t.id + '\')"><i class="fa-solid fa-pen-to-square" style="color:#f59e0b;width:20px"></i> Düzenle</a>') +
         '<a onclick="olSabKopya(\'' + t.id + '\')"><i class="fa-solid fa-copy" style="color:#7c3aed;width:20px"></i> Kopyala (yeni şablon)</a>' +
         (t.builtin ? '' : '<a class="x" onclick="olSabDel(\'' + t.id + '\')"><i class="fa-solid fa-trash" style="width:20px"></i> Sil</a>') + '</div></details></td>' +
-        '<td><b>' + E(t.ad) + '</b>' + (t.builtin ? ' <span class="ol-chip">Hazır</span>' : (t.kurum ? '' : ' <span class="ol-chip g" title="Tüm kurumlarda geçerli">Ana Kurum · ortak</span>')) + '</td><td>' + E(t.tur || '') + '</td><td class="c">' + (t.seviye ? E(t.seviye) + '. sınıf' : '—') + '</td><td class="c">' + tot + '</td>' +
+        '<td><b>' + E(t.ad) + '</b>' + (t.builtin ? ' <span class="ol-chip">Hazır</span>' : (t.kurum ? '' : ' <span class="ol-chip g" title="Tüm kurumlarda geçerli">Ana Kurum · ortak</span>')) + '</td><td>' + E(t.tur || '') + '</td><td class="c">' + (t.seviye ? E(t.sevTx || t.seviye) + '. sınıf' : '—') + '</td><td class="c">' + tot + '</td>' +
         '<td style="font-size:12px">' + t.rows.map(function(r) { return E(String(r.ad).replace('T.C. İnkılap Tarihi ve Atatürkçülük', 'İnkılap').replace('Din Kültürü ve Ahlak Bilgisi', 'Din').replace('Fen Bilimleri', 'Fen')) + ' ' + r.n; }).join(' · ') + '</td>' +
         '<td class="c">' + (t.hesap && +t.hesap.tavan > 0 ? '<span class="ol-chip g">Otomatik · ' + Math.round(t.hesap.tavan) + '</span>' : '<span class="ol-chip y">Puan yok</span>') + '</td></tr>';
     }).join('');
@@ -23866,7 +23866,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
   function txSuspList() { var seen = {}, out = [], sn = O.sinav[TX.sid]; TX.rows.forEach(function(r) { if (!r.id) return; var w = suspOf(sn, r.ad, r.id); if (seen[r.id] && !seen[r.id].dup) { seen[r.id].dup = 1; } if (seen[r.id]) w = (w ? w + ' · ' : '') + 'Aynı öğrenciye birden fazla satır eşleşti'; seen[r.id] = seen[r.id] || { dup: 0 }; if (w) out.push({ r: r, w: w }); }); return out; }
   function txSuspHtml() {
     var l = txSuspList(); if (!l.length) return '';
-    return '<div style="background:#fff7ed;border:2px solid #fb923c;border-radius:10px;padding:8px 10px;margin:8px 0"><b style="color:#c2410c">⚠ ' + l.length + ' şüpheli eşleşme var</b> <span style="font-size:12px;color:#7c2d12">— yüklemeden önce kontrol edin; yanlışsa o satırın seçimini kaldırıp Eşleştirme ile düzeltin.</span><div style="max-height:150px;overflow:auto;margin-top:6px;font-size:12.5px">' + l.slice(0, 80).map(function(x) { return '<div style="padding:2px 0;border-top:1px solid #fed7aa"><b>' + E(x.r.ad) + '</b> (' + E(x.r.no) + ') → ' + E(stuName(x.r.id)) + '<br><span style="color:#b45309">' + E(x.w) + '</span></div>'; }).join('') + (l.length > 80 ? '<div>… ve ' + (l.length - 80) + ' satır daha</div>' : '') + '</div></div>';
+    return '<div style="background:#fff7ed;border:2px solid #fb923c;border-radius:10px;padding:8px 10px;margin:8px 0"><b style="color:#c2410c">⚠ ' + l.length + ' şüpheli eşleşme var</b> <span style="font-size:12px;color:#7c2d12">— yüklemeden önce kontrol edin; yanlışsa o satırın tikini kaldırın: satır "Eşleştirme" listesine düşer, oradan doğru öğrenciyi seçin.</span><div style="max-height:150px;overflow:auto;margin-top:6px;font-size:12.5px">' + l.slice(0, 80).map(function(x) { return '<div style="padding:2px 0;border-top:1px solid #fed7aa"><b>' + E(x.r.ad) + '</b> (' + E(x.r.no) + ') → ' + E(stuName(x.r.id)) + '<br><span style="color:#b45309">' + E(x.w) + '</span></div>'; }).join('') + (l.length > 80 ? '<div>… ve ' + (l.length - 80) + ' satır daha</div>' : '') + '</div></div>';
   }
   function txSt(r) { // err | new | upd | same
     if (!r.id) return 'err'; var ex = (O.sonuc[TX.sid] || {})[r.id]; if (!ex) return 'new';
@@ -23961,7 +23961,8 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
   window.olTxtMatchOpen = function(sl) { TX.view = 'match'; TX.mslot = sl === undefined ? -1 : sl; TX.msel = -1; drawTx(); };
   window.olTxtMatchClose = function() { TX.view = 'main'; drawTx(); };
   window.olTxtOnly = function(sl, on) { TX.onlys[sl] = on; drawTx(); };
-  window.olTxtSel = function(i, on) { TX.rows[i].sel = on; drawTx(); };
+  /* v565: yanlış eşleşen satırın tiki kaldırılınca eşleşmesi çözülür → satır "Eşleştirme" listesine düşer; tik tekrar atılırsa eski eşleşme geri gelir */
+  window.olTxtSel = function(i, on) { var r = TX.rows[i]; if (!on && r.sel && r.id) { r.id0 = r.id; r.id = ''; r.man = false; } else if (on && !r.id && r.id0) { r.id = r.id0; r.id0 = ''; } r.sel = on && !!r.id; drawTx(); };
   window.olTxtSelAll = function(sl, on) { txSlotRows(sl).forEach(function(x) { if (!TX.onlys[sl] || !x.r.id) x.r.sel = on; }); drawTx(); };
   window.olTxtDel = function(sl) { var L = txSlotRows(sl).filter(function(x) { return x.r.sel; }); if (!L.length) { alert('Silinecek satırları işaretleyin.'); return; } if (!confirm(L.length + ' satır listeden çıkarılsın mı? (Sisteme kayıtlı sonuçlar silinmez.)')) return; TX.rows = TX.rows.filter(function(r) { return L.every(function(x) { return x.r !== r; }); }); drawTx(); };
   window.olTxtFileOpt = function(fi, v) {
