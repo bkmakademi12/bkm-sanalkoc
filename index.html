@@ -23280,15 +23280,30 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
         '<table style="border-collapse:collapse;width:100%;table-layout:fixed;' + FF + '">' + cols + head + '<tbody>' + c.map(function(x, i) { return row(x, 0, ci === 0 ? i : first + (ci - 1) * per + i); }).join('') + '</tbody></table></div>';
     }).join('') + '</div>';
   }
+  function owPgBar() {
+    var b = document.getElementById('owPgBar');
+    if (!b) { b = document.createElement('div'); b.id = 'owPgBar'; b.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483000;width:min(420px,92vw);background:#0f172a;color:#fff;border-radius:12px;padding:12px 16px;box-shadow:0 8px 28px rgba(0,0,0,.35);font:600 13px Arial,sans-serif'; b.innerHTML = '<div style="display:flex;justify-content:space-between;margin-bottom:8px"><span id="owPgT">Hazırlanıyor…</span><span id="owPgP">%0</span></div><div style="height:8px;background:#334155;border-radius:6px;overflow:hidden"><div id="owPgF" style="height:100%;width:0;background:#38bdf8;border-radius:6px;transition:width .25s"></div></div>'; document.body.appendChild(b); }
+    return { set: function(p, t) { p = Math.max(0, Math.min(100, Math.round(p))); document.getElementById('owPgF').style.width = p + '%'; document.getElementById('owPgP').textContent = '%' + p; if (t) document.getElementById('owPgT').textContent = t; }, off: function(ms) { setTimeout(function() { if (b.parentNode) b.remove(); }, ms || 0); } };
+  }
   window.owExamPdf = function() {
     var L = esCurrent(); if (!L.length) { alert('Şu an belirgin puan düşüşü yaşayan öğrenci yok (son 3 sınav ortalaması, önceki 3 sınavdan en az ' + ES_MIN_DROP + ' puan düşük olanlar listelenir).'); return; }
-    var html = owExamHtml(L), d = new Date(), fn = 'Sinav-Dusus-Raporu-' + d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + '.pdf';
-    var fb = function() { var w = window.open('', '_blank'); if (!w) { alert('PDF aracı yüklenemedi ve açılır pencere engellendi.'); return; } w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + fn + '</title><style>@page{size:A4 landscape;margin:8mm}body{margin:0}</style></head><body>' + html + '<script>setTimeout(function(){window.print()},400)<\/script></body></html>'); w.document.close(); };
+    var pg = owPgBar(); pg.set(2, 'Rapor hazırlanıyor…');
+    var html = owExamHtml(L), d = new Date(), fn = 'Sinav-Dusus-Raporu-' + d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + '.pdf', creep = null;
+    var stop = function() { if (creep) { clearInterval(creep); creep = null; } };
+    var fb = function() { stop(); pg.off(0); var w = window.open('', '_blank'); if (!w) { alert('PDF aracı yüklenemedi ve açılır pencere engellendi.'); return; } w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + fn + '</title><style>@page{size:A4 landscape;margin:8mm}body{margin:0}</style></head><body>' + html + '<script>setTimeout(function(){window.print()},400)<\/script></body></html>'); w.document.close(); };
     var go = function() {
+      pg.set(20, 'Tablo hazırlanıyor…');
       var host = document.createElement('div'); host.style.cssText = 'position:fixed;left:0;top:0;z-index:-1;background:#fff'; host.innerHTML = html; document.body.appendChild(host);
-      window.html2pdf().set({ margin: [8, 8, 8, 8], filename: fn, image: { type: 'jpeg', quality: 1 }, html2canvas: { scale: 3, useCORS: true, backgroundColor: '#ffffff', scrollY: 0, letterRendering: true }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape', compress: true }, pagebreak: { mode: ['css'] } }).from(host.firstChild).save().then(function() { host.remove(); }, function() { host.remove(); fb(); });
+      var cur = 25, fin = function() { stop(); host.remove(); };
+      setTimeout(function() {
+        var wk = window.html2pdf().set({ margin: [8, 8, 8, 8], filename: fn, image: { type: 'jpeg', quality: 1 }, html2canvas: { scale: 3, useCORS: true, backgroundColor: '#ffffff', scrollY: 0, letterRendering: true }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape', compress: true }, pagebreak: { mode: ['css'] } }).from(host.firstChild);
+        wk.toContainer().then(function() { pg.set(25, 'Sayfalar çiziliyor…'); creep = setInterval(function() { cur += (78 - cur) * 0.06; pg.set(cur, 'Sayfalar çiziliyor…'); }, 400); })
+          .toCanvas().then(function() { stop(); pg.set(82, 'PDF oluşturuluyor…'); })
+          .toPdf().then(function() { pg.set(92, 'Dosya kaydediliyor…'); })
+          .save().then(function() { fin(); pg.set(100, 'Tamamlandı ✓ İndirme başladı'); pg.off(2200); }, function() { fin(); fb(); });
+      }, 80);
     };
-    if (window.html2pdf) return go(); var sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'; sc.onload = function() { window.html2pdf ? go() : fb(); }; sc.onerror = fb; document.head.appendChild(sc);
+    if (window.html2pdf) return setTimeout(go, 30); pg.set(8, 'PDF aracı yükleniyor…'); var sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'; sc.onload = function() { window.html2pdf ? go() : fb(); }; sc.onerror = fb; document.head.appendChild(sc);
   };
   window.__owEs = { parse: owSinavParse, html: owExamHtml, tbl: owSinavTbl };
   window.owRead = function(id) { var w = O.od.uyari[id]; if (!w) return; var k = owUk(currentUser.username); w.read = w.read || {}; w.read[k] = Date.now(); put('odUyari/' + id + '/read/' + k, w.read[k]); owRender(); };
