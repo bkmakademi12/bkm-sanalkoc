@@ -1183,8 +1183,8 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     if (!I.ad) { msg.innerHTML = '<div class="kt-info kt-err">Sınav adı zorunludur.<\/div>'; return; }
     if (!I.sev) { msg.innerHTML = '<div class="kt-info kt-err">Sınıf seviyesini seçin.<\/div>'; return; }
     if (!f) { msg.innerHTML = '<div class="kt-info kt-err">Önce PDF dosyasını seçin.<\/div>'; return; }
-    var dup = Object.keys(D.sinav).filter(function (k) { var s = D.sinav[k]; return okulKey(s.okul) === okulKey(I.okul) && fold(s.ad) === fold(I.ad) && s.tarih === I.tarih; })[0];
-    if (dup && !confirm('Bu okulda aynı ad ve tarihli bir sınav zaten yüklenmiş. Yine de devam edilsin mi?')) return;
+    var dup = Object.keys(D.sinav).filter(function (k) { var s = D.sinav[k]; return okulKey(s.okul) === okulKey(I.okul) && fold(s.ad) === fold(I.ad) && s.tarih === I.tarih && (!s.sev || String(s.sev) === String(I.sev)); })[0];
+    if (dup && !confirm('Bu okulda, bu sınıf seviyesi için aynı ad ve tarihli bir sınav zaten yüklenmiş. Yine de devam edilsin mi?')) return;
     $('kiGo').disabled = true; msg.innerHTML = '<div class="kt-info">PDF okunuyor…<\/div>';
     readPdf(f, function (lines, err) {
       var m = $('kiMsg'); if (!UI.imp) return; $('kiGo') && ($('kiGo').disabled = false);
