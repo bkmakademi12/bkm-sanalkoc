@@ -1077,7 +1077,7 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
   window.ktClose = function () { var ov = $('ktOv'); if (ov) ov.style.display = 'none'; window.ktMoClose(); };
   function draw() {
     var ov = $('ktOv'); if (!ov || !LOADED) return;
-    var h = '<div class="kt-top"><b class="t"><i class="fa-solid fa-user-graduate"><\/i> Kayıt Takip<\/b><span style="color:#64748b;font-size:12px">Okul sınav sonuçları · aday öğrenci gelişimi<\/span><span style="flex:1"><\/span><button class="kt-b gr" onclick="ktImport()"><i class="fa-solid fa-file-pdf"><\/i> PDF’den Sonuç Yükle<\/button><button class="kt-b" onclick="ktAday(\'\')">+ Aday Ekle<\/button><button class="kt-b g" onclick="ktClose()">Kapat<\/button><\/div><div class="kt-w">' +
+    var h = '<div class="kt-top"><b class="t"><i class="fa-solid fa-user-graduate"><\/i> Kayıt Takip<\/b><span style="color:#64748b;font-size:12px">Okul sınav sonuçları · aday öğrenci gelişimi<\/span><span style="flex:1"><\/span><button class="kt-b gr" onclick="ktImport()"><i class="fa-solid fa-file-pdf"><\/i> PDF’den Sonuç Yükle<\/button><button class="kt-b" onclick="ktAday(\'\')">+ Aday Ekle<\/button><button class="kt-b g" title="Aynı adlı farklı öğrencilerin birleştiği kartları ayırır" onclick="ktAyir()">Karışmış Kartları Ayır<\/button><button class="kt-b g" onclick="ktClose()">Kapat<\/button><\/div><div class="kt-w">' +
       '<div class="kt-tabs"><button class="' + (UI.tab === 'aday' ? 'on' : '') + '" onclick="ktTab(\'aday\')">Aday Öğrenciler (' + Object.keys(D.aday).length + ')<\/button><button class="' + (UI.tab === 'sinav' ? 'on' : '') + '" onclick="ktTab(\'sinav\')">Yüklenen Sınavlar (' + Object.keys(D.sinav).length + ')<\/button><\/div>';
     h += UI.tab === 'aday' ? vAday() : vSinav();
     ov.innerHTML = h + '<\/div>';
@@ -1100,8 +1100,8 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     var h = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><input id="ktQ" class="kt-in" style="flex:1;min-width:200px" placeholder="Öğrenci / okul ara…" value="' + E(UI.q) + '" oninput="ktQset(this.value)"><select class="kt-in" onchange="UI_ktOkul(this.value)"><option value="">Tüm okullar<\/option>' + Object.keys(keys).map(function (k) { return '<option value="' + E(k) + '"' + (ok === k ? ' selected' : '') + '>' + E(keys[k]) + '<\/option>'; }).join('') + '<\/select><select class="kt-in" onchange="UI_ktTip(this.value)"><option value="">Tüm öğrenciler<\/option><option value="kendi"' + (tp === 'kendi' ? ' selected' : '') + '>Kendi öğrencilerimiz<\/option><option value="deneme"' + (tp === 'deneme' ? ' selected' : '') + '>Deneme öğrencilerimiz<\/option><option value="-"' + (tp === '-' ? ' selected' : '') + '>İşaretlenmemiş<\/option><\/select><select class="kt-in" onchange="UI_ktSev(this.value)"><option value="">Tüm sınıf seviyeleri<\/option>' + SEVS.filter(function (v) { return Object.keys(D.aday).some(function (k) { return levelOf(D.aday[k]) === v; }); }).map(function (v) { return '<option value="' + v + '"' + (sv === v ? ' selected' : '') + '>' + (v === 'Mezun' ? 'Mezun' : v + '. sınıf') + '<\/option>'; }).join('') + '<option value="-"' + (sv === '-' ? ' selected' : '') + '>Seviyesi belirsiz<\/option><\/select><select class="kt-in" onchange="UI_ktSnv(this.value)"><option value="">Tüm denemeler<\/option>' + Object.keys(G).map(function (k) { return G[k]; }).sort(function (a, b) { return String(b.tarih || '').localeCompare(String(a.tarih || '')) || String(a.ad).localeCompare(String(b.ad), 'tr'); }).map(function (v) { return '<option value="' + E(v.key) + '"' + (sn === v.key ? ' selected' : '') + '>' + E(v.ad) + ' · ' + E(dt(v.tarih)) + '<\/option>'; }).join('') + '<\/select><input type="number" step="any" class="kt-in" style="width:150px" placeholder="' + (sn ? 'Deneme puanı ≥' : 'Ortalama puan ≥') + '" title="' + (sn ? 'Seçili denemede bu puan ve üzeri (500’lük)' : 'Ortalaması (500’lük) bu puan ve üzeri') + '" value="' + E(UI.pmin) + '" onchange="UI_ktPmin(this.value)"><select class="kt-in" onchange="UI_ktSort(this.value)">' + [['ort', 'Ortalama (yüksek → düşük)'], ['son', 'Son sınav puanı'], ['ad', 'Ad (A → Z)'], ['n', 'Sınav sayısı']].map(function (o) { return '<option value="' + o[0] + '"' + (so === o[0] ? ' selected' : '') + '>' + o[1] + '<\/option>'; }).join('') + '<\/select><\/div>';
     var nk = 0, nd = 0; L.forEach(function (x) { if (x.a.tip === 'kendi') nk++; else if (x.a.tip === 'deneme') nd++; });
     h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px;font-size:13px"><b style="color:#0f172a">Listelenen: ' + L.length + ' öğrenci<\/b><span class="kt-tg own">Kendi öğrencimiz: ' + nk + '<\/span><span class="kt-tg dnm">Deneme öğrencimiz: ' + nd + '<\/span>' + (L.length - nk - nd ? '<span class="kt-tg" style="background:#e2e8f0;color:#334155">İşaretlenmemiş: ' + (L.length - nk - nd) + '<\/span>' : '') + '<\/div>';
-    h += '<div class="kt-card"><table class="kt-t"><thead><tr>' + (sn ? '<th class="c">Sıra<\/th><th class="c">Deneme puanı<\/th>' : '') + '<th>Öğrenci<\/th><th>Okul<\/th><th>Sınıf<\/th><th class="c">Sınav<\/th><th class="c">Ortalama<\/th><th class="c">Son puan<\/th><th class="c">Son değişim<\/th><th>Gelişim<\/th><\/tr><\/thead><tbody>' +
-      (L.length ? L.map(function (x) { var s = x.s; return '<tr class="kt-c' + (x.a.tip === 'kendi' ? ' own' : x.a.tip === 'deneme' ? ' dnm' : '') + '" onclick="ktDetay(\'' + x.a.id + '\')">' + (sn ? '<td class="c"><b>' + rk[x.a.id] + '<\/b> <small style="color:#64748b">/ ' + tot + '<\/small><\/td><td class="c"><b>' + r1(pv(x.a)) + '<\/b>' + (pr(x.a, G[sn]).m !== BASE ? ' <small style="color:#64748b">(' + r1(pr(x.a, G[sn]).p) + ')<\/small>' : '') + '<\/td>' : '') + '<td><b>' + E(up(x.a.ad)) + '<\/b>' + (x.a.tip === 'kendi' ? ' <span class="kt-tg own">Kendi öğrencimiz<\/span>' : x.a.tip === 'deneme' ? ' <span class="kt-tg dnm">Deneme öğrencimiz<\/span>' : '') + '<\/td><td>' + E(x.a.okul || '') + '<\/td><td>' + E(x.a.sinif || '') + '<\/td><td class="c">' + s.n + '<\/td><td class="c"><span class="kt-chip">' + r1(s.ort) + '<\/span><\/td><td class="c">' + (s.son ? r1(s.son.p) : '–') + '<\/td><td class="c">' + (s.fark == null ? '–' : '<span class="' + (s.fark >= 0 ? 'kt-up' : 'kt-dn') + '">' + (s.fark >= 0 ? '▲ +' : '▼ ') + r1(s.fark) + '<\/span>') + '<\/td><td>' + spark(s.rows, 90, 24) + '<\/td><\/tr>'; }).join('') : '<tr><td colspan="10" style="text-align:center;color:#64748b;padding:26px">' + (Object.keys(D.aday).length ? 'Aramaya uyan öğrenci yok.' : 'Henüz aday öğrenci yok. “+ Aday Ekle” ile ekleyin ya da “PDF’den Sonuç Yükle” ile okul listesinden aktarın.') + '<\/td><\/tr>') + '<\/tbody><\/table><\/div>' +
+    h += '<div class="kt-card"><table class="kt-t"><thead><tr>' + (sn ? '<th class="c">Sıra<\/th><th class="c">Deneme puanı<\/th>' : '') + '<th>Öğrenci<\/th><th>Okul<\/th><th>Sınıf<\/th><th class="c">Sınav<\/th><th class="c">Ortalama<\/th><th class="c">Son puan<\/th><th class="c">Son değişim<\/th><th>Gelişim<\/th><th><\/th><\/tr><\/thead><tbody>' +
+      (L.length ? L.map(function (x) { var s = x.s; return '<tr class="kt-c' + (x.a.tip === 'kendi' ? ' own' : x.a.tip === 'deneme' ? ' dnm' : '') + '" onclick="ktDetay(\'' + x.a.id + '\')">' + (sn ? '<td class="c"><b>' + rk[x.a.id] + '<\/b> <small style="color:#64748b">/ ' + tot + '<\/small><\/td><td class="c"><b>' + r1(pv(x.a)) + '<\/b>' + (pr(x.a, G[sn]).m !== BASE ? ' <small style="color:#64748b">(' + r1(pr(x.a, G[sn]).p) + ')<\/small>' : '') + '<\/td>' : '') + '<td><b>' + E(up(x.a.ad)) + '<\/b>' + (x.a.tip === 'kendi' ? ' <span class="kt-tg own">Kendi öğrencimiz<\/span>' : x.a.tip === 'deneme' ? ' <span class="kt-tg dnm">Deneme öğrencimiz<\/span>' : '') + '<\/td><td>' + E(x.a.okul || '') + '<\/td><td>' + E(x.a.sinif || '') + '<\/td><td class="c">' + s.n + '<\/td><td class="c"><span class="kt-chip">' + r1(s.ort) + '<\/span><\/td><td class="c">' + (s.son ? r1(s.son.p) : '–') + '<\/td><td class="c">' + (s.fark == null ? '–' : '<span class="' + (s.fark >= 0 ? 'kt-up' : 'kt-dn') + '">' + (s.fark >= 0 ? '▲ +' : '▼ ') + r1(s.fark) + '<\/span>') + '<\/td><td>' + spark(s.rows, 90, 24) + '<\/td><td style="text-align:right;white-space:nowrap">' + (x.a.tip === 'deneme' ? '<button class="kt-b o sm" style="background:#ea580c;color:#fff" onclick="event.stopPropagation();ktKayda(\'' + x.a.id + '\')">Kayda Dönüştür →<\/button>' : '') + '<\/td><\/tr>'; }).join('') : '<tr><td colspan="11" style="text-align:center;color:#64748b;padding:26px">' + (Object.keys(D.aday).length ? 'Aramaya uyan öğrenci yok.' : 'Henüz aday öğrenci yok. “+ Aday Ekle” ile ekleyin ya da “PDF’den Sonuç Yükle” ile okul listesinden aktarın.') + '<\/td><\/tr>') + '<\/tbody><\/table><\/div>' +
       '<div style="font-size:12px;color:#64748b;margin-top:6px">Ortalama, her sınavın puanı o sınavın tam puanına oranlanıp 500’lük sisteme çevrilerek alınır (örn. 100 üzerinden 80 → 400). Satıra tıklayınca öğrencinin sınav gelişimi açılır.<\/div>';
     return h;
   }
@@ -1143,6 +1143,46 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     if (dup && !confirm('Bu okulda aynı adlı bir aday zaten var (' + D.aday[dup].ad + '). Yine de kaydedilsin mi?')) return;
     var o = Object.assign({}, id ? D.aday[id] : { created: Date.now() }, { ad: ad, okul: ok, sinif: $('kaSn').value.trim(), tel: $('kaTel').value.trim(), not: $('kaNot').value.trim(), tc: tc, dogum: $('kaDg').value, veliAd: $('kaVa').value.trim(), veliMeslek: $('kaVm').value.trim(), gorYapan: $('kaGy').value.trim(), gorTarih: $('kaGt').value, gorNot: $('kaGn').value.trim() }); delete o.id; var nid = id || push(ROOT + '/aday'), u = {}; u['aday/' + nid] = o; u['okul/' + okulKey(ok)] = { ad: (D.okul[okulKey(ok)] || {}).ad || ok };
     fbDb.ref(ROOT).update(u).then(function () { D.aday[nid] = o; D.okul[okulKey(ok)] = u['okul/' + okulKey(ok)]; window.ktMoClose(); draw(); if (id) window.ktDetay(id); }, function (e) { alert('Kaydedilemedi: ' + (e && e.message || e)); });
+  };
+  window.ktKayda = function (id) {
+    var a = D.aday[id]; if (!a) return; if (typeof window.kyFromBasvuru !== 'function' || typeof pickModule !== 'function') { alert('Öğrenci Kayıt modülü hazır değil.'); return; }
+    var lv = levelOf(a), pl = { ad: a.ad, tc: a.tc || '', dogum: a.dogum || '', velTel: a.tel || '', veli: a.veliAd || '', sinif: lv && lv !== 'Mezun' ? lv : '', okul: a.okul || '', sube: '', ktId: id };
+    window.ktClose(); try { pickModule('kayit'); } catch (e) {} setTimeout(function () { window.kyFromBasvuru(pl); }, 250);
+  };
+  /* karışmış kartları ayır: aynı adlı farklı öğrencilerin tek kartta birleşmesini düzeltir */
+  function splitPlan() {
+    var gk = {}, plan = [];
+    Object.keys(D.sinav).forEach(function (id) { var v = D.sinav[id]; gk[id] = fold(v.ad) + '|' + (v.tarih || ''); });
+    Object.keys(D.aday).forEach(function (k) {
+      var a = D.aday[k], ids = Object.keys(a.s || {}).filter(function (id) { return D.sinav[id]; }); if (ids.length < 2) return;
+      ids.sort(function (x, y) { return String(D.sinav[x].tarih || '').localeCompare(String(D.sinav[y].tarih || '')); });
+      var bk = [];
+      ids.forEach(function (id) { var sv = String(D.sinav[id].sev || ''), b = bk.filter(function (b) { return (!b.sev || !sv || b.sev === sv) && !b.g[gk[id]]; })[0]; if (!b) { b = { sev: sv, g: {}, ids: [] }; bk.push(b); } if (!b.sev) b.sev = sv; b.g[gk[id]] = 1; b.ids.push(id); });
+      if (bk.length < 2) return;
+      var lv = levelOf(a), keep = bk.filter(function (b) { return lv && b.sev === lv; })[0] || bk[0];
+      plan.push({ id: k, a: a, keep: keep, rest: bk.filter(function (b) { return b !== keep; }) });
+    });
+    return plan;
+  }
+  window.ktAyir = function () {
+    var pl = splitPlan(); if (!pl.length) { alert('Karışmış kart bulunamadı. Her öğrenci kartında farklı sınıf seviyesine ya da aynı denemeye ait birden fazla sonuç yok.'); return; }
+    var n = 0; pl.forEach(function (p) { n += p.rest.length; });
+    if (!confirm(pl.length + ' öğrenci kartında farklı kişilere ait sonuçlar birleşmiş görünüyor:\n\n' + pl.slice(0, 15).map(function (p) { return '• ' + up(p.a.ad) + ' (' + (p.keep.sev || '?') + '. sınıf kalacak; ' + p.rest.map(function (b) { return (b.sev || '?') + '. sınıf'; }).join(', ') + ' ayrılacak)'; }).join('\n') + (pl.length > 15 ? '\n… ve ' + (pl.length - 15) + ' kart daha' : '') + '\n\nToplam ' + n + ' yeni kart oluşturulacak ve sonuçlar o kartlara taşınacak (hiçbir sonuç silinmez). Devam edilsin mi?')) return;
+    var u = {}, adds = {};
+    pl.forEach(function (p) {
+      p.rest.forEach(function (b) {
+        var first = D.sinav[b.ids[0]], nid = push(ROOT + '/aday'), o = { ad: p.a.ad, okul: first.okul || p.a.okul || '', created: Date.now(), s: {} }; if (b.sev) o.sev = b.sev;
+        b.ids.forEach(function (id) { o.s[id] = p.a.s[id]; u['aday/' + p.id + '/s/' + id] = null; });
+        adds[nid] = o; u['aday/' + nid] = o;
+      });
+    });
+    fbDb.ref(ROOT).update(u).then(function () {
+      pl.forEach(function (p) { p.rest.forEach(function (b) { b.ids.forEach(function (id) { delete D.aday[p.id].s[id]; }); }); }); Object.keys(adds).forEach(function (k) { D.aday[k] = adds[k]; });
+      draw(); alert('Tamamlandı: ' + Object.keys(adds).length + ' yeni kart oluşturuldu, sonuçlar doğru kartlara taşındı.');
+    }, function (e) { alert('Kaydedilemedi: ' + (e && e.message || e)); });
+  };
+  window.ktKayitDone = function (id) {
+    try { fbDb.ref(ROOT + '/aday/' + id + '/tip').set('kendi').then(function () { if (D.aday[id]) D.aday[id].tip = 'kendi'; }, function () {}); } catch (e) {}
   };
   window.ktTip = function (id, t, on) {
     var a = D.aday[id]; if (!a) return; var v = on ? t : null;
@@ -1230,13 +1270,21 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
   function tokSim(a, b) { var A = fold(a).split(' ').filter(Boolean), B = fold(b).split(' ').filter(Boolean), sh = 0, used = {}; A.forEach(function (x) { for (var j = 0; j < B.length; j++) { if (used[j]) continue; var y = B[j]; if (x === y || (Math.min(x.length, y.length) >= 4 && lev(x, y) <= 1) || (Math.min(x.length, y.length) >= 7 && lev(x, y) <= 2)) { used[j] = 1; sh++; break; } } }); return sh / Math.max(A.length, B.length, 1); }
   function sim(a, b) { var ka = nameKey(a), kb = nameKey(b); if (ka === kb) return 1; var m = Math.max(ka.length, kb.length), d = lev(ka, kb), s2 = d > 3 && m < 12 ? 0 : 1 - d / m; return Math.max(tokSim(a, b) * 0.9, s2); }
   function similar(ad, ok) { var out = []; Object.keys(D.aday).forEach(function (k) { var a = D.aday[k], same = okulKey(a.okul) === ok; if (!same) return; var s = sim(ad, a.ad); if (s >= 0.5) out.push({ id: k, s: s }); }); out.sort(function (x, y) { return y.s - x.s; }); return out.slice(0, 6); }
+  /* aynı adlı iki farklı öğrenciyi birleştirmemek için: seviye, sınıf ve okul uyumu */
+  function snNorm(x) { return String(x || '').toUpperCase().replace(/\s+/g, ''); }
+  function compat(a, r, ok) {
+    var lv = levelOf(a), I = UI.imp || {}; if (lv && I.sev && lv !== String(I.sev)) return false;
+    var both = a.sinif && r.sn; if (both && snNorm(a.sinif) !== snNorm(r.sn)) return false;
+    if (okulKey(a.okul) !== ok && !(both && snNorm(a.sinif) === snNorm(r.sn))) return false;
+    return true;
+  }
   window.ktMatch = function () {
     var I = UI.imp, P = I.pick, ok = okulKey(I.okul), pi = I.pi, idx = {}, list = Object.keys(D.aday);
     list.forEach(function (k) { var nk = nameKey(D.aday[k].ad); (idx[nk] = idx[nk] || []).push(k); });
     var rows = P.rows.map(function (r, i) { return { ad: r.ad, p: r.nums[pi], sira: i + 1, sn: r.sn || '' }; }).filter(function (r) { return isFinite(r.p); });
     var sel = rows.slice(); if (I.min !== '' && I.min != null) sel = sel.filter(function (r) { return r.p >= I.min; }); if (I.mod === 'ilk') { if (I.olc === 'puan') sel.sort(function (a, b) { return b.p - a.p; }); sel = sel.slice(0, I.n); }
     sel.forEach(function (r) {
-      var nk = nameKey(r.ad), ex = (idx[nk] || []).slice().sort(function (a, b) { return (okulKey(D.aday[b].okul) === ok ? 1 : 0) - (okulKey(D.aday[a].okul) === ok ? 1 : 0); }), cands = ex.map(function (id) { return { id: id, s: 1 }; });
+      var nk = nameKey(r.ad), ex = (idx[nk] || []).slice().sort(function (a, b) { return (okulKey(D.aday[b].okul) === ok ? 1 : 0) - (okulKey(D.aday[a].okul) === ok ? 1 : 0); }), cands = ex.map(function (id) { return { id: id, s: compat(D.aday[id], r, ok) ? 1 : 0.4 }; });
       similar(r.ad, ok).forEach(function (c) { if (!cands.some(function (x) { return x.id === c.id; })) cands.push(c); });
       cands.sort(function (a, b) { return b.s - a.s; });
       r.cands = cands.slice(0, 6); r.act = cands.length && cands[0].s >= 0.75 ? 'm:' + cands[0].id : 'new';
@@ -17022,12 +17070,12 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     function openWiz(w) { ky.w = w; var ov = document.getElementById('kyWiz'); if (!ov) { ov = document.createElement('div'); ov.id = 'kyWiz'; ov.className = 'ky-ov'; document.body.appendChild(ov); } ov.style.display = 'flex'; wizRender(); }
     window.kyAdd = function() { openWiz({ mode: 'add', choose: true, pick: '', step: 0, ogr: blankOgr(), kyt: blankKyt(), foto: null, fotoCh: false, search: '', errs: {} }); };
     window.kyFromBasvuru = function(a) {
-      var ex = null; Object.keys(ky.ogr).forEach(function(i) { if (!ex && ky.ogr[i] && String(ky.ogr[i].tc || '') === String(a.tc)) ex = i; });
+      var ex = null; Object.keys(ky.ogr).forEach(function(i) { if (!ex && a.tc && ky.ogr[i] && String(ky.ogr[i].tc || '') === String(a.tc)) ex = i; });
       var o, k = blankKyt(), nm = bkName(a.ad);
       if (ex) { o = clone(ky.ogr[ex]); if (!String(o.tel || '').trim() && a.velTel) { o.tel = a.velTel; o.telKod = o.telKod || '+90'; } alert('Bu T.C. ile sistemde zaten öğrenci kartı var; mevcut kart açıldı, yeni kayıt (dönem) eklenecek.'); }
       else { o = blankOgr(); o.tc = a.tc; o.ad = nm.ad; o.soyad = nm.soyad; o.dogum = a.dogum || ''; o.tel = a.velTel || ''; o.telKod = '+90'; var vn = bkName(a.veli); o.veliler = [{ yakinlik: 'Anne', ad: vn.ad, soyad: vn.soyad, tel: a.velTel || '', telKod: '+90' }]; }
       k.sube = a.sube || k.sube; k.seviye = String(a.sinif || ''); k.okul = a.okul || ''; k.girisTuru = 'Yeni Kayıt';
-      openWiz({ mode: 'add', choose: false, pick: '', step: 0, ogr: o, kyt: k, foto: null, fotoCh: false, search: '', errs: {}, ogrId: ex || undefined, basv: a.pid + '/' + a.id });
+      openWiz({ mode: 'add', choose: false, pick: '', step: 0, ogr: o, kyt: k, foto: null, fotoCh: false, search: '', errs: {}, ogrId: ex || undefined, basv: a.pid ? a.pid + '/' + a.id : undefined, ktId: a.ktId || undefined });
     };
     window.kyYilSonlandir = function(yil, tarih, auto) {
       if (!ready()) return -1; var n = 0, d = tarih || todayKey(), td = todayKey();
@@ -17205,7 +17253,7 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
       var oid = w.ogrId || uid('o'); o.id = oid; if (!o.created) o.created = Date.now();
       k.ogrId = oid; k.no = String(k.no).trim(); k.sinif = String(k.sinif).trim(); k.okul = String(k.okul || '').replace(/\s+/g, ' ').trim(); if (!k.okul) delete k.okul; if (w.mode === 'edit') { k.durum = k.ayrilma ? 'pasif' : 'aktif'; if (!k.ayrilma) delete k.ayrilma; if (!k.gecme) delete k.gecme; } else { k.durum = 'aktif'; }
       var kid = w.kytId || uid('k'); k.id = kid; if (!k.created) k.created = Date.now();
-      ky.ogr[oid] = o; ky.kyt[kid] = k; put(ROOT + '/ogr/' + oid, o); put(ROOT + '/kyt/' + kid, k); try { if (w.basv && window.bvKayitDone) bvKayitDone(w.basv, oid, kid); } catch (e5) {}
+      ky.ogr[oid] = o; ky.kyt[kid] = k; put(ROOT + '/ogr/' + oid, o); put(ROOT + '/kyt/' + kid, k); try { if (w.basv && window.bvKayitDone) bvKayitDone(w.basv, oid, kid); } catch (e5) {} try { if (w.ktId && window.ktKayitDone) window.ktKayitDone(w.ktId); } catch (e6) {}
       if (w.fotoCh || (w.foto && !ky.foto[oid])) { if (w.foto) { ky.foto[oid] = w.foto; put(FOTO + '/' + oid, w.foto); } else { delete ky.foto[oid]; put(FOTO + '/' + oid, null); } saveFotoLocal(); }
       try { localStorage.setItem('bkm_kayit_last_sube', k.sube); } catch (e) {}
       try {
