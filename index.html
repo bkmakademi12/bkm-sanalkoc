@@ -942,7 +942,7 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
    Veri: kayitTakip/{okul,profil,aday,sinav}  (kurum yolu katmanı otomatik: t/<kurum>/kayitTakip/...) */
 (function () {
   'use strict';
-  var BASE = 500, ROOT = 'kayitTakip', D = { okul: {}, profil: {}, aday: {}, sinav: {} }, UI = { tab: 'aday', q: '', okul: '', sort: 'ort', imp: null }, LOADED = false;
+  var BASE = 500, ROOT = 'kayitTakip', D = { okul: {}, profil: {}, aday: {}, sinav: {} }, UI = { tab: 'aday', q: '', okul: '', sort: 'ort', sev: '', imp: null }, LOADED = false;
   function $(i) { return document.getElementById(i); }
   function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function up(s) { return String(s || '').toLocaleUpperCase('tr'); }
@@ -985,14 +985,33 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     cells.forEach(function (t) { if (NUM.test(t)) nums.push(toNum(t)); else if (ALPHA.test(t) && t.length > 1 && !STOP[fold(t).replace(/ /g, '')]) nm.push(t); });
     return { ad: nm.join(' ').replace(/\s+/g, ' ').trim(), nums: nums, raw: cells.join(' | ') };
   }
+  /* okul net listesi satırı: ad + LGS puanı (3 ondalıklı 500,000 ya da 2 ondalıklı 100–500); birden çok aday sayı varsa en büyüğü puandır (netler ≤90) */
+  var KT_AL = /^[A-Za-zÇĞİÖŞÜçğıöşüÂâÎîÛû.'’*\-]+$/, KT_P3 = /^\d{2,3}[,.]\d{3}$/, KT_P2 = /^[1-5]\d\d[,.]\d{2}$/;
+  function lgsRow(cells) {
+    var tk = cells.join(' ').replace(/([A-Za-zÇĞİÖŞÜçğıöşü*])(\d-[A-Za-z])/g, '$1 $2').split(/\s+/).filter(function (x) { return x !== ''; }), pu = null, k, ad = [], on = false, off = false;
+    for (k = 0; k < tk.length; k++) if (KT_P3.test(tk[k]) || KT_P2.test(tk[k])) { var v = toNum(tk[k].replace('.', ',')); if (v <= 500.001 && (pu == null || v > pu)) pu = v; }
+    if (pu == null) return null;
+    for (k = 0; k < tk.length && !off; k++) { var t = tk[k]; if (KT_AL.test(t) && !STOP[fold(t)]) { ad.push(t); on = true; } else if (on) off = true; }
+    var nm = ad.join(' ').replace(/\s+/g, ' ').trim(), f = fold(nm);
+    if (nm.length < 3 || f.indexOf('ORTALAMA') > -1 || f.indexOf('TOPLAM') > -1 || f.indexOf('OKUL') > -1) return null;
+    var cm = /(?:^|\s)(\d{1,2}-[A-Za-zÇĞİÖŞÜ])(?=\s|$)/.exec(tk.join(' '));
+    return { ad: nm, nums: [pu], raw: cells.join(' | '), sn: cm ? cm[1].toUpperCase() : '' };
+  }
+  var SEVS = ['4', '5', '6', '7', '8', '9', '10', '11', '12', 'Mezun'];
+  function levelOf(a) { if (!a) return ''; if (a.sev) return String(a.sev); var m = /^\s*(\d{1,2})\s*[-. ]?/.exec(a.sinif || ''); return m && SEVS.indexOf(m[1]) > -1 ? m[1] : ''; }
   /* satırlardan öğrenci satırlarını seçer: ≥2 kelimelik ad + ≥1 sayı; en sık görülen sayı adedine sahip satırlar */
   function pickRows(lines) {
+    var lr = [];
+    lines.forEach(function (cells) { if (cells.pg !== 'list') return; var r = lgsRow(cells); if (r) lr.push(r); });
+    if (lr.length >= 5) return { rows: lr, odd: [], k: 1, skipped: [], lgs: true };
     var cand = [], skipped = [];
     lines.forEach(function (cells) { var r = rowOf(cells); if (r.ad && r.ad.split(' ').length >= 2 && r.nums.length) cand.push(r); else if (r.nums.length || r.ad) skipped.push(r); });
     var cnt = {}, mode = 0, best = 0; cand.forEach(function (r) { var k = r.nums.length; cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] > best || (cnt[k] === best && k > mode)) { best = cnt[k]; mode = k; } });
     var rows = [], odd = []; cand.forEach(function (r) { if (r.nums.length === mode) rows.push(r); else odd.push(r); });
     return { rows: rows, odd: odd, k: mode, skipped: skipped };
   }
+  /* v580: bir sayfanın satırları; "NET LİSTESİ" sayfalarındaki satırlar 'list' diye etiketlenir */
+  function pageLines(items) { var ls = linesOf(items), kw = ls.some(function (l) { var f = fold(l.join(' ')); return f.indexOf('NET LISTESI') > -1 || f.indexOf('SIRALI LISTE') > -1; }), n = 0; ls.forEach(function (l) { if (lgsRow(l)) n++; }); var sm = ls.some(function (l) { var f = fold(l.join(' ')); return f.indexOf('OKUL ORTALAMASI') > -1 || f.indexOf('GENEL ORTALAMA') > -1; }), isL = kw || n >= 6 || (n >= 2 && sm); ls.forEach(function (l) { l.pg = isL ? 'list' : 'doc'; }); return ls; }
   function readPdf(file, cb) {
     pdfLib(function (ok) {
       if (!ok) return cb(null, 'PDF okuyucu (pdf.js) yüklenemedi; internet bağlantısını kontrol edin.');
@@ -1002,14 +1021,14 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
           var all = [], p = 1, tot = 0;
           (function nx() {
             if (p > doc.numPages) { return cb(all, tot ? '' : 'Bu PDF’de seçilebilir metin bulunamadı (taranmış/fotoğraf PDF olabilir).'); }
-            doc.getPage(p++).then(function (pg) { return pg.getTextContent(); }).then(function (tc) { tot += tc.items.length; linesOf(tc.items).forEach(function (l) { all.push(l); }); nx(); }, function (e) { cb(null, 'PDF okunamadı: ' + (e && e.message || e)); });
+            doc.getPage(p++).then(function (pg) { return pg.getTextContent(); }).then(function (tc) { tot += tc.items.length; pageLines(tc.items).forEach(function (l) { all.push(l); }); nx(); }, function (e) { cb(null, 'PDF okunamadı: ' + (e && e.message || e)); });
           })();
         }, function (e) { cb(null, 'PDF açılamadı: ' + (e && e.message || e)); });
       };
       fr.readAsArrayBuffer(file);
     });
   }
-  window.__KT = { linesOf: linesOf, rowOf: rowOf, pickRows: pickRows, nameKey: nameKey, toNum: toNum, lev: lev };
+  window.__KT = { pageLines: pageLines, linesOf: linesOf, rowOf: rowOf, pickRows: pickRows, nameKey: nameKey, toNum: toNum, lev: lev, levelOf: levelOf, D: D, UI: UI, draw: function () { LOADED = true; draw(); } };
 
   /* ---------- veri ---------- */
   function load(cb) {
@@ -1022,20 +1041,20 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     return { rows: rows, ort: ort, n: rows.length, son: rows[rows.length - 1] || null, fark: rows.length > 1 ? rows[rows.length - 1].pc - rows[rows.length - 2].pc : null };
   }
   function spark(rows, w, h) {
-    if (rows.length < 2) return '<span style="color:#94a3b8;font-size:11px">—</span>';
+    if (rows.length < 2) return '<span style="color:#94a3b8;font-size:11px">—<\/span>';
     var v = rows.map(function (x) { return x.pc; }), mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), sp = mx - mn || 1;
     var pts = v.map(function (y, i) { return (2 + i * (w - 4) / (v.length - 1)).toFixed(1) + ',' + (h - 3 - (y - mn) / sp * (h - 6)).toFixed(1); }).join(' ');
-    return '<svg width="' + w + '" height="' + h + '"><polyline fill="none" stroke="#2563eb" stroke-width="1.6" points="' + pts + '"/></svg>';
+    return '<svg width="' + w + '" height="' + h + '"><polyline fill="none" stroke="#2563eb" stroke-width="1.6" points="' + pts + '"/><\/svg>';
   }
   function chart(rows) {
     if (!rows.length) return '';
     var W = 560, H = 170, L = 38, R = 10, T = 12, B = 34, st = BASE / 10, v = rows.map(function (x) { return x.pc; }), mn = Math.max(0, Math.floor((Math.min.apply(null, v) - st / 2) / st) * st), mx = Math.min(BASE, Math.max(mn + st, Math.ceil((Math.max.apply(null, v) + st / 2) / st) * st));
     var X = function (i) { return L + (rows.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (rows.length - 1)); }, Y = function (y) { return T + (1 - (y - mn) / (mx - mn)) * (H - T - B); };
-    var g = '', t; for (t = mn; t <= mx; t += (mx - mn) / 4) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(t) + '" y2="' + Y(t) + '" stroke="#e2e8f0"/><text x="' + (L - 4) + '" y="' + (Y(t) + 3) + '" font-size="9" text-anchor="end" fill="#64748b">' + Math.round(t) + '</text>';
+    var g = '', t; for (t = mn; t <= mx; t += (mx - mn) / 4) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(t) + '" y2="' + Y(t) + '" stroke="#e2e8f0"/><text x="' + (L - 4) + '" y="' + (Y(t) + 3) + '" font-size="9" text-anchor="end" fill="#64748b">' + Math.round(t) + '<\/text>';
     var pts = rows.map(function (x, i) { return X(i) + ',' + Y(x.pc); }).join(' ');
     var ort = v.reduce(function (a, b) { return a + b; }, 0) / v.length;
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;max-width:' + W + 'px">' + g + '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(ort) + '" y2="' + Y(ort) + '" stroke="#f59e0b" stroke-dasharray="4 3"/><polyline fill="none" stroke="#2563eb" stroke-width="2" points="' + pts + '"/>' +
-      rows.map(function (x, i) { return '<circle cx="' + X(i) + '" cy="' + Y(x.pc) + '" r="3.5" fill="#2563eb"/><text x="' + X(i) + '" y="' + (Y(x.pc) - 7) + '" font-size="9.5" text-anchor="middle" fill="#0f172a">' + r1(x.pc) + '</text><text x="' + X(i) + '" y="' + (H - 18) + '" font-size="8.5" text-anchor="middle" fill="#64748b">' + E(dt(x.tarih).slice(0, 5)) + '</text>'; }).join('') + '</svg><div style="font-size:11px;color:#b45309">- - - ortalama (' + r1(ort) + ')</div>';
+      rows.map(function (x, i) { return '<circle cx="' + X(i) + '" cy="' + Y(x.pc) + '" r="3.5" fill="#2563eb"/><text x="' + X(i) + '" y="' + (Y(x.pc) - 7) + '" font-size="9.5" text-anchor="middle" fill="#0f172a">' + r1(x.pc) + '<\/text><text x="' + X(i) + '" y="' + (H - 18) + '" font-size="8.5" text-anchor="middle" fill="#64748b">' + E(dt(x.tarih).slice(0, 5)) + '<\/text>'; }).join('') + '<\/svg><div style="font-size:11px;color:#b45309">- - - ortalama (' + r1(ort) + ')<\/div>';
   }
 
   /* ---------- arayüz ---------- */
@@ -1043,47 +1062,48 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
   function css() { if ($('ktCss')) return; var s = document.createElement('style'); s.id = 'ktCss'; s.textContent = CSS; document.head.appendChild(s); }
   function mo(title, body, foot, w) {
     var m = $('ktMo'); if (!m) { m = document.createElement('div'); m.id = 'ktMo'; m.className = 'kt-mo'; document.body.appendChild(m); }
-    m.innerHTML = '<div class="kt-md" style="max-width:' + (w || 760) + 'px"><div class="kt-mh"><span>' + title + '</span><a onclick="ktMoClose()">✕</a></div><div class="kt-mb" id="ktMb">' + body + '</div><div class="kt-mf" id="ktMf">' + (foot || '') + '</div></div>';
+    m.innerHTML = '<div class="kt-md" style="max-width:' + (w || 760) + 'px"><div class="kt-mh"><span>' + title + '<\/span><a onclick="ktMoClose()">✕<\/a><\/div><div class="kt-mb" id="ktMb">' + body + '<\/div><div class="kt-mf" id="ktMf">' + (foot || '') + '<\/div><\/div>';
   }
   window.ktMoClose = function () { var m = $('ktMo'); if (m) m.remove(); UI.imp = null; };
   function setMo(body, foot) { var b = $('ktMb'), f = $('ktMf'); if (b) b.innerHTML = body; if (f) f.innerHTML = foot || ''; }
-  function okulOpts() { return '<datalist id="ktOkulDl">' + okulList().map(function (o) { return '<option value="' + E(o) + '">'; }).join('') + '</datalist>'; }
+  function okulOpts() { return '<datalist id="ktOkulDl">' + okulList().map(function (o) { return '<option value="' + E(o) + '">'; }).join('') + '<\/datalist>'; }
 
   window.ktOpen = function () {
     if (!isMgr()) { alert('Kayıt Takip yalnızca yönetici ve müdür içindir.'); return; }
     css(); var ov = $('ktOv'); if (!ov) { ov = document.createElement('div'); ov.id = 'ktOv'; document.body.appendChild(ov); }
-    ov.style.display = 'block'; ov.innerHTML = '<div class="kt-w" style="padding-top:40px;color:#64748b">Yükleniyor…</div>';
-    load(function (ok) { if (!ok) { ov.innerHTML = '<div class="kt-w"><div class="kt-info kt-err">Bulut verisi okunamadı (bağlantı yok ya da yetki yok).</div><button class="kt-b g" onclick="ktClose()">Kapat</button></div>'; return; } draw(); });
+    ov.style.display = 'block'; ov.innerHTML = '<div class="kt-w" style="padding-top:40px;color:#64748b">Yükleniyor…<\/div>';
+    load(function (ok) { if (!ok) { ov.innerHTML = '<div class="kt-w"><div class="kt-info kt-err">Bulut verisi okunamadı (bağlantı yok ya da yetki yok).<\/div><button class="kt-b g" onclick="ktClose()">Kapat<\/button><\/div>'; return; } draw(); });
   };
   window.ktClose = function () { var ov = $('ktOv'); if (ov) ov.style.display = 'none'; window.ktMoClose(); };
   function draw() {
     var ov = $('ktOv'); if (!ov || !LOADED) return;
-    var h = '<div class="kt-top"><b class="t"><i class="fa-solid fa-user-graduate"></i> Kayıt Takip</b><span style="color:#64748b;font-size:12px">Okul sınav sonuçları · aday öğrenci gelişimi</span><span style="flex:1"></span><button class="kt-b gr" onclick="ktImport()"><i class="fa-solid fa-file-pdf"></i> PDF’den Sonuç Yükle</button><button class="kt-b" onclick="ktAday(\'\')">+ Aday Ekle</button><button class="kt-b g" onclick="ktClose()">Kapat</button></div><div class="kt-w">' +
-      '<div class="kt-tabs"><button class="' + (UI.tab === 'aday' ? 'on' : '') + '" onclick="ktTab(\'aday\')">Aday Öğrenciler (' + Object.keys(D.aday).length + ')</button><button class="' + (UI.tab === 'sinav' ? 'on' : '') + '" onclick="ktTab(\'sinav\')">Yüklenen Sınavlar (' + Object.keys(D.sinav).length + ')</button></div>';
+    var h = '<div class="kt-top"><b class="t"><i class="fa-solid fa-user-graduate"><\/i> Kayıt Takip<\/b><span style="color:#64748b;font-size:12px">Okul sınav sonuçları · aday öğrenci gelişimi<\/span><span style="flex:1"><\/span><button class="kt-b gr" onclick="ktImport()"><i class="fa-solid fa-file-pdf"><\/i> PDF’den Sonuç Yükle<\/button><button class="kt-b" onclick="ktAday(\'\')">+ Aday Ekle<\/button><button class="kt-b g" onclick="ktClose()">Kapat<\/button><\/div><div class="kt-w">' +
+      '<div class="kt-tabs"><button class="' + (UI.tab === 'aday' ? 'on' : '') + '" onclick="ktTab(\'aday\')">Aday Öğrenciler (' + Object.keys(D.aday).length + ')<\/button><button class="' + (UI.tab === 'sinav' ? 'on' : '') + '" onclick="ktTab(\'sinav\')">Yüklenen Sınavlar (' + Object.keys(D.sinav).length + ')<\/button><\/div>';
     h += UI.tab === 'aday' ? vAday() : vSinav();
-    ov.innerHTML = h + '</div>';
+    ov.innerHTML = h + '<\/div>';
     var q = $('ktQ'); if (q && UI._focus) { q.focus(); try { q.setSelectionRange(q.value.length, q.value.length); } catch (e) {} UI._focus = false; }
   }
   window.ktTab = function (t) { UI.tab = t; draw(); };
   function vAday() {
-    var q = fold(UI.q), ok = UI.okul;
-    var L = Object.keys(D.aday).map(function (k) { var a = D.aday[k]; a.id = k; return { a: a, s: stats(a) }; }).filter(function (x) { return (!ok || okulKey(x.a.okul) === ok) && (!q || fold(x.a.ad + ' ' + (x.a.okul || '') + ' ' + (x.a.sinif || '')).indexOf(q) > -1); });
+    var q = fold(UI.q), ok = UI.okul, sv = UI.sev;
+    var L = Object.keys(D.aday).map(function (k) { var a = D.aday[k]; a.id = k; return { a: a, s: stats(a) }; }).filter(function (x) { return (!ok || okulKey(x.a.okul) === ok) && (!sv || (sv === '-' ? !levelOf(x.a) : levelOf(x.a) === sv)) && (!q || fold(x.a.ad + ' ' + (x.a.okul || '') + ' ' + (x.a.sinif || '')).indexOf(q) > -1); });
     var so = UI.sort; L.sort(function (x, y) { if (so === 'ad') return String(x.a.ad).localeCompare(String(y.a.ad), 'tr'); if (so === 'son') return (y.s.son ? y.s.son.pc : -1) - (x.s.son ? x.s.son.pc : -1); if (so === 'n') return y.s.n - x.s.n; return (y.s.ort == null ? -1 : y.s.ort) - (x.s.ort == null ? -1 : x.s.ort); });
     var ol = okulList(), keys = {}; ol.forEach(function (o) { keys[okulKey(o)] = o; });
-    var h = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><input id="ktQ" class="kt-in" style="flex:1;min-width:200px" placeholder="Öğrenci / okul ara…" value="' + E(UI.q) + '" oninput="ktQset(this.value)"><select class="kt-in" onchange="UI_ktOkul(this.value)"><option value="">Tüm okullar</option>' + Object.keys(keys).map(function (k) { return '<option value="' + E(k) + '"' + (ok === k ? ' selected' : '') + '>' + E(keys[k]) + '</option>'; }).join('') + '</select><select class="kt-in" onchange="UI_ktSort(this.value)">' + [['ort', 'Ortalama (yüksek → düşük)'], ['son', 'Son sınav puanı'], ['ad', 'Ad (A → Z)'], ['n', 'Sınav sayısı']].map(function (o) { return '<option value="' + o[0] + '"' + (so === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
-    h += '<div class="kt-card"><table class="kt-t"><thead><tr><th>Öğrenci</th><th>Okul</th><th>Sınıf</th><th class="c">Sınav</th><th class="c">Ortalama</th><th class="c">Son puan</th><th class="c">Son değişim</th><th>Gelişim</th></tr></thead><tbody>' +
-      (L.length ? L.map(function (x) { var s = x.s; return '<tr class="kt-c" onclick="ktDetay(\'' + x.a.id + '\')"><td><b>' + E(up(x.a.ad)) + '</b></td><td>' + E(x.a.okul || '') + '</td><td>' + E(x.a.sinif || '') + '</td><td class="c">' + s.n + '</td><td class="c"><span class="kt-chip">' + r1(s.ort) + '</span></td><td class="c">' + (s.son ? r1(s.son.p) : '–') + '</td><td class="c">' + (s.fark == null ? '–' : '<span class="' + (s.fark >= 0 ? 'kt-up' : 'kt-dn') + '">' + (s.fark >= 0 ? '▲ +' : '▼ ') + r1(s.fark) + '</span>') + '</td><td>' + spark(s.rows, 90, 24) + '</td></tr>'; }).join('') : '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:26px">' + (Object.keys(D.aday).length ? 'Aramaya uyan öğrenci yok.' : 'Henüz aday öğrenci yok. “+ Aday Ekle” ile ekleyin ya da “PDF’den Sonuç Yükle” ile okul listesinden aktarın.') + '</td></tr>') + '</tbody></table></div>' +
-      '<div style="font-size:12px;color:#64748b;margin-top:6px">Ortalama, her sınavın puanı o sınavın tam puanına oranlanıp 500’lük sisteme çevrilerek alınır (örn. 100 üzerinden 80 → 400). Satıra tıklayınca öğrencinin sınav gelişimi açılır.</div>';
+    var h = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><input id="ktQ" class="kt-in" style="flex:1;min-width:200px" placeholder="Öğrenci / okul ara…" value="' + E(UI.q) + '" oninput="ktQset(this.value)"><select class="kt-in" onchange="UI_ktOkul(this.value)"><option value="">Tüm okullar<\/option>' + Object.keys(keys).map(function (k) { return '<option value="' + E(k) + '"' + (ok === k ? ' selected' : '') + '>' + E(keys[k]) + '<\/option>'; }).join('') + '<\/select><select class="kt-in" onchange="UI_ktSev(this.value)"><option value="">Tüm sınıf seviyeleri<\/option>' + SEVS.filter(function (v) { return Object.keys(D.aday).some(function (k) { return levelOf(D.aday[k]) === v; }); }).map(function (v) { return '<option value="' + v + '"' + (sv === v ? ' selected' : '') + '>' + (v === 'Mezun' ? 'Mezun' : v + '. sınıf') + '<\/option>'; }).join('') + '<option value="-"' + (sv === '-' ? ' selected' : '') + '>Seviyesi belirsiz<\/option><\/select><select class="kt-in" onchange="UI_ktSort(this.value)">' + [['ort', 'Ortalama (yüksek → düşük)'], ['son', 'Son sınav puanı'], ['ad', 'Ad (A → Z)'], ['n', 'Sınav sayısı']].map(function (o) { return '<option value="' + o[0] + '"' + (so === o[0] ? ' selected' : '') + '>' + o[1] + '<\/option>'; }).join('') + '<\/select><\/div>';
+    h += '<div class="kt-card"><table class="kt-t"><thead><tr><th>Öğrenci<\/th><th>Okul<\/th><th>Sınıf<\/th><th class="c">Sınav<\/th><th class="c">Ortalama<\/th><th class="c">Son puan<\/th><th class="c">Son değişim<\/th><th>Gelişim<\/th><\/tr><\/thead><tbody>' +
+      (L.length ? L.map(function (x) { var s = x.s; return '<tr class="kt-c" onclick="ktDetay(\'' + x.a.id + '\')"><td><b>' + E(up(x.a.ad)) + '<\/b><\/td><td>' + E(x.a.okul || '') + '<\/td><td>' + E(x.a.sinif || '') + '<\/td><td class="c">' + s.n + '<\/td><td class="c"><span class="kt-chip">' + r1(s.ort) + '<\/span><\/td><td class="c">' + (s.son ? r1(s.son.p) : '–') + '<\/td><td class="c">' + (s.fark == null ? '–' : '<span class="' + (s.fark >= 0 ? 'kt-up' : 'kt-dn') + '">' + (s.fark >= 0 ? '▲ +' : '▼ ') + r1(s.fark) + '<\/span>') + '<\/td><td>' + spark(s.rows, 90, 24) + '<\/td><\/tr>'; }).join('') : '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:26px">' + (Object.keys(D.aday).length ? 'Aramaya uyan öğrenci yok.' : 'Henüz aday öğrenci yok. “+ Aday Ekle” ile ekleyin ya da “PDF’den Sonuç Yükle” ile okul listesinden aktarın.') + '<\/td><\/tr>') + '<\/tbody><\/table><\/div>' +
+      '<div style="font-size:12px;color:#64748b;margin-top:6px">Ortalama, her sınavın puanı o sınavın tam puanına oranlanıp 500’lük sisteme çevrilerek alınır (örn. 100 üzerinden 80 → 400). Satıra tıklayınca öğrencinin sınav gelişimi açılır.<\/div>';
     return h;
   }
   window.ktQset = function (v) { UI.q = v; UI._focus = true; draw(); };
   window.UI_ktOkul = function (v) { UI.okul = v; draw(); };
+  window.UI_ktSev = function (v) { UI.sev = v; draw(); };
   window.UI_ktSort = function (v) { UI.sort = v; draw(); };
   function vSinav() {
     var L = Object.keys(D.sinav).map(function (k) { var s = D.sinav[k]; s.id = k; return s; }).sort(function (a, b) { return String(b.tarih || '').localeCompare(String(a.tarih || '')); });
-    return '<div class="kt-card"><table class="kt-t"><thead><tr><th>Tarih</th><th>Okul</th><th>Sınav</th><th class="c">Tam puan</th><th class="c">Aktarılan öğrenci</th><th class="c">Ortalama</th><th></th></tr></thead><tbody>' + (L.length ? L.map(function (s) {
+    return '<div class="kt-card"><table class="kt-t"><thead><tr><th>Tarih<\/th><th>Okul<\/th><th>Sınav<\/th><th class="c">Tam puan<\/th><th class="c">Aktarılan öğrenci<\/th><th class="c">Ortalama<\/th><th><\/th><\/tr><\/thead><tbody>' + (L.length ? L.map(function (s) {
       var sum = 0, n = 0; Object.keys(D.aday).forEach(function (k) { var r = (D.aday[k].s || {})[s.id]; if (r && isFinite(+r.p)) { sum += +r.p / (+s.max || BASE) * BASE; n++; } });
-      return '<tr><td>' + E(dt(s.tarih)) + '</td><td>' + E(s.okul) + '</td><td><b>' + E(s.ad) + '</b></td><td class="c">' + E(s.max || BASE) + '</td><td class="c">' + n + '</td><td class="c">' + (n ? r1(sum / n) : '–') + '</td><td><button class="kt-b r sm" onclick="ktSinavSil(\'' + s.id + '\')">Sil</button></td></tr>'; }).join('') : '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:26px">Henüz sınav yüklenmedi.</td></tr>') + '</tbody></table></div>';
+      return '<tr><td>' + E(dt(s.tarih)) + '<\/td><td>' + E(s.okul) + '<\/td><td><b>' + E(s.ad) + '<\/b>' + (s.sev ? ' <small style="color:#64748b">· ' + (s.sev === 'Mezun' ? 'Mezun' : s.sev + '. sınıf') + '<\/small>' : '') + '<\/td><td class="c">' + E(s.max || BASE) + '<\/td><td class="c">' + n + '<\/td><td class="c">' + (n ? r1(sum / n) : '–') + '<\/td><td><button class="kt-b r sm" onclick="ktSinavSil(\'' + s.id + '\')">Sil<\/button><\/td><\/tr>'; }).join('') : '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:26px">Henüz sınav yüklenmedi.<\/td><\/tr>') + '<\/tbody><\/table><\/div>';
   }
   window.ktSinavSil = function (id) {
     var s = D.sinav[id]; if (!s || !confirm('"' + s.ad + '" (' + s.okul + ') sınavı ve öğrencilere aktarılmış puanları silinsin mi? Bu işlem geri alınamaz.')) return;
@@ -1093,8 +1113,8 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
   /* ---- aday ekle/düzenle/detay ---- */
   window.ktAday = function (id) {
     var a = id ? D.aday[id] : {}; css();
-    mo(id ? 'Aday Öğrenciyi Düzenle' : 'Aday Öğrenci Ekle', okulOpts() + '<div class="kt-fr"><label>Ad Soyad *</label><input class="kt-in" id="kaAd" value="' + E(a.ad || '') + '"></div><div class="kt-fr"><label>Okul * <small style="font-weight:400">(daha önce yazılanlar listelenir)</small></label><input class="kt-in" id="kaOk" list="ktOkulDl" value="' + E(a.okul || '') + '"></div><div class="kt-g2"><div class="kt-fr"><label>Sınıf</label><input class="kt-in" id="kaSn" value="' + E(a.sinif || '') + '" placeholder="8-A"></div><div class="kt-fr"><label>Veli telefonu</label><input class="kt-in" id="kaTel" value="' + E(a.tel || '') + '"></div></div><div class="kt-fr"><label>Not</label><textarea class="kt-in" id="kaNot" rows="3">' + E(a.not || '') + '</textarea></div>',
-      '<button class="kt-b g" onclick="ktMoClose()">Vazgeç</button><button class="kt-b" onclick="ktAdaySave(\'' + (id || '') + '\')">Kaydet</button>', 560);
+    mo(id ? 'Aday Öğrenciyi Düzenle' : 'Aday Öğrenci Ekle', okulOpts() + '<div class="kt-fr"><label>Ad Soyad *<\/label><input class="kt-in" id="kaAd" value="' + E(a.ad || '') + '"><\/div><div class="kt-fr"><label>Okul * <small style="font-weight:400">(daha önce yazılanlar listelenir)<\/small><\/label><input class="kt-in" id="kaOk" list="ktOkulDl" value="' + E(a.okul || '') + '"><\/div><div class="kt-g2"><div class="kt-fr"><label>Sınıf<\/label><input class="kt-in" id="kaSn" value="' + E(a.sinif || '') + '" placeholder="8-A"><\/div><div class="kt-fr"><label>Veli telefonu<\/label><input class="kt-in" id="kaTel" value="' + E(a.tel || '') + '"><\/div><\/div><div class="kt-fr"><label>Not<\/label><textarea class="kt-in" id="kaNot" rows="3">' + E(a.not || '') + '<\/textarea><\/div>',
+      '<button class="kt-b g" onclick="ktMoClose()">Vazgeç<\/button><button class="kt-b" onclick="ktAdaySave(\'' + (id || '') + '\')">Kaydet<\/button>', 560);
   };
   window.ktAdaySave = function (id) {
     var ad = $('kaAd').value.trim(), ok = $('kaOk').value.trim(); if (!ad || !ok) { alert('Ad Soyad ve Okul zorunludur.'); return; }
@@ -1105,9 +1125,9 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
   };
   window.ktDetay = function (id) {
     var a = D.aday[id]; if (!a) return; var s = stats(a); css();
-    var h = '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px"><div><div style="font-size:12px;color:#64748b">Okul</div><b>' + E(a.okul || '') + '</b></div><div><div style="font-size:12px;color:#64748b">Sınıf</div><b>' + E(a.sinif || '–') + '</b></div><div><div style="font-size:12px;color:#64748b">Veli tel.</div><b>' + E(a.tel || '–') + '</b></div><div><div style="font-size:12px;color:#64748b">Sınav</div><b>' + s.n + '</b></div><div><div style="font-size:12px;color:#64748b">Ortalama (500’lük)</div><span class="kt-chip" style="font-size:15px">' + r1(s.ort) + '</span></div></div>' + (a.not ? '<div class="kt-info">' + E(a.not) + '</div>' : '') +
-      (s.rows.length ? chart(s.rows) + '<table class="kt-t" style="margin-top:8px"><thead><tr><th>Tarih</th><th>Sınav</th><th>Okul</th><th class="c">Puan</th><th class="c">500’lük</th><th class="c">Fark</th></tr></thead><tbody>' + s.rows.map(function (r, i) { var f = i ? r.pc - s.rows[i - 1].pc : null; return '<tr><td>' + E(dt(r.tarih)) + '</td><td>' + E(r.ad) + '</td><td>' + E(r.okul) + '</td><td class="c">' + r1(r.p) + (r.mx !== BASE ? ' / ' + r.mx : '') + '</td><td class="c">' + r1(r.pc) + '</td><td class="c">' + (f == null ? '–' : '<span class="' + (f >= 0 ? 'kt-up' : 'kt-dn') + '">' + (f >= 0 ? '+' : '') + r1(f) + '</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="kt-info kt-warn">Bu öğrenciye henüz sınav sonucu aktarılmadı.</div>');
-    mo(E(up(a.ad)), h, '<button class="kt-b r sm" onclick="ktAdaySil(\'' + id + '\')">Sil</button><span style="flex:1"></span><button class="kt-b o" onclick="ktAday(\'' + id + '\')">Düzenle</button><button class="kt-b g" onclick="ktMoClose()">Kapat</button>', 680);
+    var h = '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px"><div><div style="font-size:12px;color:#64748b">Okul<\/div><b>' + E(a.okul || '') + '<\/b><\/div><div><div style="font-size:12px;color:#64748b">Sınıf<\/div><b>' + E(a.sinif || '–') + '<\/b><\/div><div><div style="font-size:12px;color:#64748b">Veli tel.<\/div><b>' + E(a.tel || '–') + '<\/b><\/div><div><div style="font-size:12px;color:#64748b">Sınav<\/div><b>' + s.n + '<\/b><\/div><div><div style="font-size:12px;color:#64748b">Ortalama (500’lük)<\/div><span class="kt-chip" style="font-size:15px">' + r1(s.ort) + '<\/span><\/div><\/div>' + (a.not ? '<div class="kt-info">' + E(a.not) + '<\/div>' : '') +
+      (s.rows.length ? chart(s.rows) + '<table class="kt-t" style="margin-top:8px"><thead><tr><th>Tarih<\/th><th>Sınav<\/th><th>Okul<\/th><th class="c">Puan<\/th><th class="c">500’lük<\/th><th class="c">Fark<\/th><\/tr><\/thead><tbody>' + s.rows.map(function (r, i) { var f = i ? r.pc - s.rows[i - 1].pc : null; return '<tr><td>' + E(dt(r.tarih)) + '<\/td><td>' + E(r.ad) + '<\/td><td>' + E(r.okul) + '<\/td><td class="c">' + r1(r.p) + (r.mx !== BASE ? ' / ' + r.mx : '') + '<\/td><td class="c">' + r1(r.pc) + '<\/td><td class="c">' + (f == null ? '–' : '<span class="' + (f >= 0 ? 'kt-up' : 'kt-dn') + '">' + (f >= 0 ? '+' : '') + r1(f) + '<\/span>') + '<\/td><\/tr>'; }).join('') + '<\/tbody><\/table>' : '<div class="kt-info kt-warn">Bu öğrenciye henüz sınav sonucu aktarılmadı.<\/div>');
+    mo(E(up(a.ad)), h, '<button class="kt-b r sm" onclick="ktAdaySil(\'' + id + '\')">Sil<\/button><span style="flex:1"><\/span><button class="kt-b o" onclick="ktAday(\'' + id + '\')">Düzenle<\/button><button class="kt-b g" onclick="ktMoClose()">Kapat<\/button>', 680);
   };
   window.ktAdaySil = function (id) {
     var a = D.aday[id]; if (!a || !confirm('"' + a.ad + '" adayı ve tüm sınav puanları silinsin mi? Bu işlem geri alınamaz.')) return;
@@ -1115,43 +1135,43 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
   };
 
   /* ---- PDF'den sonuç yükleme sihirbazı ---- */
-  window.ktImport = function () { css(); UI.imp = { step: 1, ad: '', okul: '', tarih: today(), max: BASE, min: '', mod: 'tum', n: 20, olc: 'sira', pi: -1 }; stepRender(); };
+  window.ktImport = function () { css(); UI.imp = { step: 1, ad: '', okul: '', tarih: today(), max: BASE, min: '', mod: 'tum', sev: '', n: 20, olc: 'sira', pi: -1 }; stepRender(); };
   function impRead() {
     var I = UI.imp; if (!I || I.step !== 1) return; var g = function (i) { var e = $(i); return e ? e.value : ''; };
-    I.okul = g('kiOk').trim(); I.ad = g('kiAd').trim(); I.tarih = g('kiTr') || I.tarih; I.max = +g('kiMx') || BASE; I.min = g('kiMin') === '' ? '' : (parseFloat(String(g('kiMin')).replace(',', '.')) || 0); I.mod = g('kiMod') || I.mod; I.n = Math.max(1, parseInt(g('kiN'), 10) || I.n); I.olc = g('kiOlc') || I.olc;
+    I.okul = g('kiOk').trim(); I.ad = g('kiAd').trim(); I.sev = g('kiSv') || ''; I.tarih = g('kiTr') || I.tarih; I.max = +g('kiMx') || BASE; I.min = g('kiMin') === '' ? '' : (parseFloat(String(g('kiMin')).replace(',', '.')) || 0); I.mod = g('kiMod') || I.mod; I.n = Math.max(1, parseInt(g('kiN'), 10) || I.n); I.olc = g('kiOlc') || I.olc;
   }
   function stepRender() {
     var I = UI.imp; if (!I) return;
     if (I.step === 1) {
-      mo('PDF’den Okul Sınav Sonucu Yükle', okulOpts() + '<div class="kt-info">Okulun sınav sonuç PDF’sini (içindeki yazı seçilebilen) yükleyin. Öğrenci adı ve puan sütunu bir kez gösterilir; aynı okul için sonraki yüklemelerde hatırlanır.</div>' +
-        '<div class="kt-g2"><div class="kt-fr"><label>Okul adı * <small style="font-weight:400">(önceki okullar listelenir)</small></label><input class="kt-in" id="kiOk" list="ktOkulDl" value="' + E(I.okul) + '" placeholder="Okul adını yazın"></div><div class="kt-fr"><label>Sınav adı *</label><input class="kt-in" id="kiAd" value="' + E(I.ad) + '" placeholder="1. Dönem 1. Yazılı"></div>' +
-        '<div class="kt-fr"><label>Sınav tarihi *</label><input type="date" class="kt-in" id="kiTr" value="' + E(I.tarih) + '"></div><div class="kt-fr"><label>Sınavın tam puanı <small style="font-weight:400">(ortalama 500’lüğe çevrilir)</small></label><input type="number" class="kt-in" id="kiMx" value="' + E(I.max) + '" min="1"></div></div>' +
-        '<div class="kt-g2"><div class="kt-fr"><label>Alınacak öğrenci</label><select class="kt-in" id="kiMod" onchange="ktModCh()"><option value="tum"' + (I.mod === 'tum' ? ' selected' : '') + '>Listenin tamamı</option><option value="ilk"' + (I.mod === 'ilk' ? ' selected' : '') + '>Yalnızca ilk N öğrenci</option></select></div>' +
-        '<div class="kt-fr" id="kiNw" style="' + (I.mod === 'ilk' ? '' : 'display:none') + '"><label>N (kaç öğrenci)</label><input type="number" class="kt-in" id="kiN" value="' + E(I.n) + '" min="1"></div></div>' +
-        '<div class="kt-fr" id="kiOw" style="' + (I.mod === 'ilk' ? '' : 'display:none') + '"><label>“İlk N” neye göre?</label><select class="kt-in" id="kiOlc"><option value="sira"' + (I.olc === 'sira' ? ' selected' : '') + '>PDF’deki liste sırasına göre (ilk N satır)</option><option value="puan"' + (I.olc === 'puan' ? ' selected' : '') + '>En yüksek puana göre</option></select></div>' +
-        '<div class="kt-fr"><label>Puan sınırı <small style="font-weight:400">(isteğe bağlı: yalnızca bu puan ve üzerindekiler alınır; “ilk N” ile birlikte de kullanılabilir)</small></label><input type="number" step="any" class="kt-in" id="kiMin" value="' + E(I.min) + '" placeholder="örn. 400"></div>' +
-        '<div class="kt-fr"><label>Sonuç PDF’si *</label><input type="file" id="kiFile" accept="application/pdf,.pdf" class="kt-in"></div><div id="kiMsg"></div>',
-        '<button class="kt-b g" onclick="ktMoClose()">Vazgeç</button><button class="kt-b" id="kiGo" onclick="ktImpRead()">PDF’yi Oku →</button>', 680);
+      mo('PDF’den Okul Sınav Sonucu Yükle', okulOpts() + '<div class="kt-info">Okulun sınav sonuç PDF’sini (içindeki yazı seçilebilen) yükleyin. Öğrenci adı ve puan sütunu bir kez gösterilir; aynı okul için sonraki yüklemelerde hatırlanır.<\/div>' +
+        '<div class="kt-g2"><div class="kt-fr"><label>Okul adı * <small style="font-weight:400">(önceki okullar listelenir)<\/small><\/label><input class="kt-in" id="kiOk" list="ktOkulDl" value="' + E(I.okul) + '" placeholder="Okul adını yazın"><\/div><div class="kt-fr"><label>Sınav adı *<\/label><input class="kt-in" id="kiAd" value="' + E(I.ad) + '" placeholder="1. Dönem 1. Yazılı"><\/div>' +
+        '<div class="kt-fr"><label>Sınıf seviyesi *<\/label><select class="kt-in" id="kiSv"><option value="">Seçin…<\/option>' + SEVS.map(function (v) { return '<option value="' + v + '"' + (I.sev === v ? ' selected' : '') + '>' + (v === 'Mezun' ? 'Mezun' : v + '. sınıf') + '<\/option>'; }).join('') + '<\/select><\/div><div class="kt-fr"><label>Sınav tarihi *<\/label><input type="date" class="kt-in" id="kiTr" value="' + E(I.tarih) + '"><\/div><div class="kt-fr"><label>Sınavın tam puanı <small style="font-weight:400">(ortalama 500’lüğe çevrilir)<\/small><\/label><input type="number" class="kt-in" id="kiMx" value="' + E(I.max) + '" min="1"><\/div><\/div>' +
+        '<div class="kt-g2"><div class="kt-fr"><label>Alınacak öğrenci<\/label><select class="kt-in" id="kiMod" onchange="ktModCh()"><option value="tum"' + (I.mod === 'tum' ? ' selected' : '') + '>Listenin tamamı<\/option><option value="ilk"' + (I.mod === 'ilk' ? ' selected' : '') + '>Yalnızca ilk N öğrenci<\/option><\/select><\/div>' +
+        '<div class="kt-fr" id="kiNw" style="' + (I.mod === 'ilk' ? '' : 'display:none') + '"><label>N (kaç öğrenci)<\/label><input type="number" class="kt-in" id="kiN" value="' + E(I.n) + '" min="1"><\/div><\/div>' +
+        '<div class="kt-fr" id="kiOw" style="' + (I.mod === 'ilk' ? '' : 'display:none') + '"><label>“İlk N” neye göre?<\/label><select class="kt-in" id="kiOlc"><option value="sira"' + (I.olc === 'sira' ? ' selected' : '') + '>PDF’deki liste sırasına göre (ilk N satır)<\/option><option value="puan"' + (I.olc === 'puan' ? ' selected' : '') + '>En yüksek puana göre<\/option><\/select><\/div>' +
+        '<div class="kt-fr"><label>Puan sınırı <small style="font-weight:400">(isteğe bağlı: yalnızca bu puan ve üzerindekiler alınır; “ilk N” ile birlikte de kullanılabilir)<\/small><\/label><input type="number" step="any" class="kt-in" id="kiMin" value="' + E(I.min) + '" placeholder="örn. 400"><\/div>' +
+        '<div class="kt-fr"><label>Sonuç PDF’si *<\/label><input type="file" id="kiFile" accept="application/pdf,.pdf" class="kt-in"><\/div><div id="kiMsg"><\/div>',
+        '<button class="kt-b g" onclick="ktMoClose()">Vazgeç<\/button><button class="kt-b" id="kiGo" onclick="ktImpRead()">PDF’yi Oku →<\/button>', 680);
     } else if (I.step === 2) {
       var P = I.pick, k = P.k, rows = P.rows.slice(0, 12);
       if (I.pi < 0 || I.pi >= k) { var pr = D.profil[okulKey(I.okul)]; I.pi = pr && pr.k === k && pr.i < k ? pr.i : k - 1; }
-      var th = ''; for (var c = 0; c < k; c++) th += '<th class="c"><label style="cursor:pointer;display:block;margin:0"><input type="radio" name="kiPi" value="' + c + '"' + (I.pi === c ? ' checked' : '') + ' onchange="ktPi(' + c + ')"><br>' + (c + 1) + '. sayı</label></th>';
-      mo('Puan sütununu seçin', '<div class="kt-info"><b>' + E(I.okul) + '</b> · ' + E(I.ad) + ' — PDF’de <b>' + P.rows.length + '</b> öğrenci satırı bulundu' + (P.odd.length ? ' (' + P.odd.length + ' satırın sayı adedi farklı olduğu için atlandı)' : '') + '. Aşağıda <b>puan</b> olan sütunun başlığındaki daireyi işaretleyin.</div>' +
-        (k ? '<div class="kt-card"><table class="kt-t"><thead><tr><th>#</th><th>Öğrenci (PDF’deki ad)</th>' + th + '</tr></thead><tbody>' + rows.map(function (r, i) { return '<tr><td>' + (i + 1) + '</td><td><b>' + E(r.ad) + '</b></td>' + r.nums.map(function (n, c) { return '<td class="c" style="' + (c === I.pi ? 'background:#ede9fe;font-weight:800' : '') + '">' + E(n) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '') +
-        (P.odd.length ? '<details style="margin-top:8px;font-size:12px"><summary style="cursor:pointer;color:#92400e">Atlanan satırlar (' + P.odd.length + ')</summary>' + P.odd.slice(0, 15).map(function (r) { return '<div>' + E(r.raw) + '</div>'; }).join('') + '</details>' : ''),
-        '<button class="kt-b g" onclick="ktStep(1)">← Geri</button><button class="kt-b" onclick="ktMatch()">İleri: Öğrencileri Eşleştir →</button>', 820);
+      var th = ''; for (var c = 0; c < k; c++) th += '<th class="c"><label style="cursor:pointer;display:block;margin:0"><input type="radio" name="kiPi" value="' + c + '"' + (I.pi === c ? ' checked' : '') + ' onchange="ktPi(' + c + ')"><br>' + (c + 1) + '. sayı<\/label><\/th>';
+      mo('Puan sütununu seçin', '<div class="kt-info"><b>' + E(I.okul) + '<\/b> · ' + E(I.ad) + ' — PDF’de <b>' + P.rows.length + '<\/b> öğrenci satırı bulundu' + (P.odd.length ? ' (' + P.odd.length + ' satırın sayı adedi farklı olduğu için atlandı)' : '') + '. Aşağıda <b>puan<\/b> olan sütunun başlığındaki daireyi işaretleyin.<\/div>' +
+        (k ? '<div class="kt-card"><table class="kt-t"><thead><tr><th>#<\/th><th>Öğrenci (PDF’deki ad)<\/th>' + th + '<\/tr><\/thead><tbody>' + rows.map(function (r, i) { return '<tr><td>' + (i + 1) + '<\/td><td><b>' + E(r.ad) + '<\/b><\/td>' + r.nums.map(function (n, c) { return '<td class="c" style="' + (c === I.pi ? 'background:#ede9fe;font-weight:800' : '') + '">' + E(n) + '<\/td>'; }).join('') + '<\/tr>'; }).join('') + '<\/tbody><\/table><\/div>' : '') +
+        (P.odd.length ? '<details style="margin-top:8px;font-size:12px"><summary style="cursor:pointer;color:#92400e">Atlanan satırlar (' + P.odd.length + ')<\/summary>' + P.odd.slice(0, 15).map(function (r) { return '<div>' + E(r.raw) + '<\/div>'; }).join('') + '<\/details>' : ''),
+        '<button class="kt-b g" onclick="ktStep(1)">← Geri<\/button><button class="kt-b" onclick="ktMatch()">İleri: Öğrencileri Eşleştir →<\/button>', 820);
     } else if (I.step === 3) {
       var R = I.sel, nm = 0, nn = 0, nw = 0; R.forEach(function (r) { if (r.act === 'skip') return; if (r.act === 'new') nn++; else nm++; });
       var big = R.some(function (r) { return r.p > I.max; });
-      mo('Eşleştirme ve aktarım', '<div class="kt-info"><b>' + E(I.okul) + '</b> · ' + E(I.ad) + ' · ' + dt(I.tarih) + ' — ' + R.length + ' öğrenci alındı' + ((I.min !== '' && I.min != null ? ' (puanı ' + I.min + ' ve üzeri' + (I.mod === 'ilk' ? ', ilk ' + I.n + ' · ' + (I.olc === 'puan' ? 'en yüksek puana göre' : 'liste sırasına göre') : '') + ')' : (I.mod === 'ilk' ? ' (ilk ' + I.n + ', ' + (I.olc === 'puan' ? 'en yüksek puana göre' : 'liste sırasına göre') + ')' : ' (listenin tamamı)'))) + '. Önceden kayıtlı adaylar adına göre otomatik bulundu. Adı yanlış yazılmış öğrenciler için o okuldaki benzer adlar (%) listelenir; listede yoksa “Başka aday seç…” ile arayın.</div>' +
-        (big ? '<div class="kt-info kt-warn">Bazı puanlar tam puandan (' + I.max + ') büyük. Puanlar 500’lük vb. ise 1. adıma dönüp “Tam puan”ı düzeltin.</div>' : '') +
-        '<div class="kt-card" style="max-height:52vh"><table class="kt-t"><thead><tr><th>#</th><th>PDF’deki ad</th><th class="c">Puan</th><th>Durum</th><th>İşlem</th></tr></thead><tbody>' + R.map(function (r, i) {
+      mo('Eşleştirme ve aktarım', '<div class="kt-info"><b>' + E(I.okul) + '<\/b> · ' + E(I.ad) + ' · ' + dt(I.tarih) + ' — ' + R.length + ' öğrenci alındı' + ((I.min !== '' && I.min != null ? ' (puanı ' + I.min + ' ve üzeri' + (I.mod === 'ilk' ? ', ilk ' + I.n + ' · ' + (I.olc === 'puan' ? 'en yüksek puana göre' : 'liste sırasına göre') : '') + ')' : (I.mod === 'ilk' ? ' (ilk ' + I.n + ', ' + (I.olc === 'puan' ? 'en yüksek puana göre' : 'liste sırasına göre') + ')' : ' (listenin tamamı)'))) + '. Önceden kayıtlı adaylar adına göre otomatik bulundu. Adı yanlış yazılmış öğrenciler için o okuldaki benzer adlar (%) listelenir; listede yoksa “Başka aday seç…” ile arayın.<\/div>' +
+        (big ? '<div class="kt-info kt-warn">Bazı puanlar tam puandan (' + I.max + ') büyük. Puanlar 500’lük vb. ise 1. adıma dönüp “Tam puan”ı düzeltin.<\/div>' : '') +
+        '<div class="kt-card" style="max-height:52vh"><table class="kt-t"><thead><tr><th>#<\/th><th>PDF’deki ad<\/th><th class="c">Puan<\/th><th>Durum<\/th><th>İşlem<\/th><\/tr><\/thead><tbody>' + R.map(function (r, i) {
           var cs = r.cands.slice(); if (r.act.indexOf('m:') === 0 && !cs.some(function (c) { return 'm:' + c.id === r.act; })) cs.unshift({ id: r.act.slice(2), s: -1 });
-          var opts = '<option value="skip"' + (r.act === 'skip' ? ' selected' : '') + '>Atla</option><option value="new"' + (r.act === 'new' ? ' selected' : '') + '>Yeni aday olarak ekle</option>' + cs.map(function (c) { var A = D.aday[c.id]; return '<option value="m:' + c.id + '"' + (r.act === 'm:' + c.id ? ' selected' : '') + '>' + (c.s === 1 ? '✓ ' : '≈ ') + E(A.ad) + (c.s >= 0 && c.s < 1 ? ' (%' + Math.round(c.s * 100) + ')' : '') + (okulKey(A.okul) !== okulKey(I.okul) ? ' — ' + E(A.okul) : '') + '</option>'; }).join('') + '<option value="pick">🔎 Başka aday seç…</option>';
-          var cur = r.act.indexOf('m:') === 0 ? cs.filter(function (c) { return 'm:' + c.id === r.act; })[0] : null, st = r.act === 'skip' ? '<span style="color:#94a3b8">atlanacak</span>' : r.act === 'new' ? '<span style="color:#2563eb;font-weight:700">yeni</span>' : (cur && cur.s === 1 ? '<span style="color:#16a34a;font-weight:700">eşleşti</span>' : '<span style="color:#d97706;font-weight:700">benzer — kontrol edin</span>');
-          return '<tr><td>' + (i + 1) + '</td><td><b>' + E(r.ad) + '</b></td><td class="c">' + E(r.p) + '</td><td>' + st + '</td><td><select class="kt-in" onchange="ktAct(' + i + ',this.value)">' + opts + '</select></td></tr>'; }).join('') + '</tbody></table></div>' +
-        '<div style="margin-top:8px;font-size:13px">Aktarılacak: <b>' + nm + '</b> eşleşen aday · <b>' + nn + '</b> yeni aday</div>',
-        '<button class="kt-b g" onclick="ktStep(2)">← Geri</button><button class="kt-b gr" ' + (nm + nn ? '' : 'disabled') + ' onclick="ktSave()"><i class="fa-solid fa-check"></i> Kaydet ve Aktar</button>', 820);
+          var opts = '<option value="skip"' + (r.act === 'skip' ? ' selected' : '') + '>Atla<\/option><option value="new"' + (r.act === 'new' ? ' selected' : '') + '>Yeni aday olarak ekle<\/option>' + cs.map(function (c) { var A = D.aday[c.id]; return '<option value="m:' + c.id + '"' + (r.act === 'm:' + c.id ? ' selected' : '') + '>' + (c.s === 1 ? '✓ ' : '≈ ') + E(A.ad) + (c.s >= 0 && c.s < 1 ? ' (%' + Math.round(c.s * 100) + ')' : '') + (okulKey(A.okul) !== okulKey(I.okul) ? ' — ' + E(A.okul) : '') + '<\/option>'; }).join('') + '<option value="pick">🔎 Başka aday seç…<\/option>';
+          var cur = r.act.indexOf('m:') === 0 ? cs.filter(function (c) { return 'm:' + c.id === r.act; })[0] : null, st = r.act === 'skip' ? '<span style="color:#94a3b8">atlanacak<\/span>' : r.act === 'new' ? '<span style="color:#2563eb;font-weight:700">yeni<\/span>' : (cur && cur.s === 1 ? '<span style="color:#16a34a;font-weight:700">eşleşti<\/span>' : '<span style="color:#d97706;font-weight:700">benzer — kontrol edin<\/span>');
+          return '<tr><td>' + (i + 1) + '<\/td><td><b>' + E(r.ad) + '<\/b><\/td><td class="c">' + E(r.p) + '<\/td><td>' + st + '<\/td><td><select class="kt-in" onchange="ktAct(' + i + ',this.value)">' + opts + '<\/select><\/td><\/tr>'; }).join('') + '<\/tbody><\/table><\/div>' +
+        '<div style="margin-top:8px;font-size:13px">Aktarılacak: <b>' + nm + '<\/b> eşleşen aday · <b>' + nn + '<\/b> yeni aday<\/div>',
+        '<button class="kt-b g" onclick="ktStep(2)">← Geri<\/button><button class="kt-b gr" ' + (nm + nn ? '' : 'disabled') + ' onclick="ktSave()"><i class="fa-solid fa-check"><\/i> Kaydet ve Aktar<\/button>', 820);
     }
   }
   window.ktModCh = function () { var m = $('kiMod').value; $('kiNw').style.display = m === 'ilk' ? '' : 'none'; $('kiOw').style.display = m === 'ilk' ? '' : 'none'; };
@@ -1159,18 +1179,20 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
   window.ktPi = function (c) { UI.imp.pi = c; stepRender(); };
   window.ktImpRead = function () {
     var I = UI.imp; impRead(); var f = $('kiFile') && $('kiFile').files[0], msg = $('kiMsg');
-    if (!I.okul) { msg.innerHTML = '<div class="kt-info kt-err">Okul adı zorunludur.</div>'; return; }
-    if (!I.ad) { msg.innerHTML = '<div class="kt-info kt-err">Sınav adı zorunludur.</div>'; return; }
-    if (!f) { msg.innerHTML = '<div class="kt-info kt-err">Önce PDF dosyasını seçin.</div>'; return; }
+    if (!I.okul) { msg.innerHTML = '<div class="kt-info kt-err">Okul adı zorunludur.<\/div>'; return; }
+    if (!I.ad) { msg.innerHTML = '<div class="kt-info kt-err">Sınav adı zorunludur.<\/div>'; return; }
+    if (!I.sev) { msg.innerHTML = '<div class="kt-info kt-err">Sınıf seviyesini seçin.<\/div>'; return; }
+    if (!f) { msg.innerHTML = '<div class="kt-info kt-err">Önce PDF dosyasını seçin.<\/div>'; return; }
     var dup = Object.keys(D.sinav).filter(function (k) { var s = D.sinav[k]; return okulKey(s.okul) === okulKey(I.okul) && fold(s.ad) === fold(I.ad) && s.tarih === I.tarih; })[0];
     if (dup && !confirm('Bu okulda aynı ad ve tarihli bir sınav zaten yüklenmiş. Yine de devam edilsin mi?')) return;
-    $('kiGo').disabled = true; msg.innerHTML = '<div class="kt-info">PDF okunuyor…</div>';
+    $('kiGo').disabled = true; msg.innerHTML = '<div class="kt-info">PDF okunuyor…<\/div>';
     readPdf(f, function (lines, err) {
       var m = $('kiMsg'); if (!UI.imp) return; $('kiGo') && ($('kiGo').disabled = false);
-      if (!lines) { if (m) m.innerHTML = '<div class="kt-info kt-err">' + E(err) + '</div>'; return; }
-      var P = pickRows(lines);
-      if (!P.rows.length) { if (m) m.innerHTML = '<div class="kt-info kt-err">' + E(err || 'PDF’de “ad soyad + puan” içeren satır bulunamadı. Dosyanın metin içerdiğinden ve öğrenci adlarının tam yazıldığından emin olun.') + '</div>'; return; }
-      I.pick = P; I.step = 2; I.pi = -1; stepRender();
+      if (!lines) { if (m) m.innerHTML = '<div class="kt-info kt-err">' + E(err) + '<\/div>'; return; }
+      var P = pickRows(lines), cnt = {}, det = '', bc = 0; P.rows.forEach(function (r) { var m = /^(\d{1,2})-/.exec(r.sn || ''); if (m) { cnt[m[1]] = (cnt[m[1]] || 0) + 1; if (cnt[m[1]] > bc) { bc = cnt[m[1]]; det = m[1]; } } });
+      if (det && bc >= 5 && det !== I.sev && !confirm('PDF’deki sınıflar çoğunlukla ' + det + '. sınıf görünüyor, ancak seçilen seviye: ' + I.sev + '. Seçilen seviyeyle devam edilsin mi?')) return;
+      if (!P.rows.length) { if (m) m.innerHTML = '<div class="kt-info kt-err">' + E(err || 'PDF’de “ad soyad + puan” içeren satır bulunamadı. Dosyanın metin içerdiğinden ve öğrenci adlarının tam yazıldığından emin olun.') + '<\/div>'; return; }
+      I.pick = P; I.step = 2; I.pi = -1; if (P.lgs) { I.pi = 0; if (!(+I.max > 100)) I.max = 500; return window.ktMatch(); } stepRender();
     });
   };
   function tokSim(a, b) { var A = fold(a).split(' ').filter(Boolean), B = fold(b).split(' ').filter(Boolean), sh = 0, used = {}; A.forEach(function (x) { for (var j = 0; j < B.length; j++) { if (used[j]) continue; var y = B[j]; if (x === y || (Math.min(x.length, y.length) >= 4 && lev(x, y) <= 1) || (Math.min(x.length, y.length) >= 7 && lev(x, y) <= 2)) { used[j] = 1; sh++; break; } } }); return sh / Math.max(A.length, B.length, 1); }
@@ -1179,7 +1201,7 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
   window.ktMatch = function () {
     var I = UI.imp, P = I.pick, ok = okulKey(I.okul), pi = I.pi, idx = {}, list = Object.keys(D.aday);
     list.forEach(function (k) { var nk = nameKey(D.aday[k].ad); (idx[nk] = idx[nk] || []).push(k); });
-    var rows = P.rows.map(function (r, i) { return { ad: r.ad, p: r.nums[pi], sira: i + 1 }; }).filter(function (r) { return isFinite(r.p); });
+    var rows = P.rows.map(function (r, i) { return { ad: r.ad, p: r.nums[pi], sira: i + 1, sn: r.sn || '' }; }).filter(function (r) { return isFinite(r.p); });
     var sel = rows.slice(); if (I.min !== '' && I.min != null) sel = sel.filter(function (r) { return r.p >= I.min; }); if (I.mod === 'ilk') { if (I.olc === 'puan') sel.sort(function (a, b) { return b.p - a.p; }); sel = sel.slice(0, I.n); }
     sel.forEach(function (r) {
       var nk = nameKey(r.ad), ex = (idx[nk] || []).slice().sort(function (a, b) { return (okulKey(D.aday[b].okul) === ok ? 1 : 0) - (okulKey(D.aday[a].okul) === ok ? 1 : 0); }), cands = ex.map(function (id) { return { id: id, s: 1 }; });
@@ -1194,25 +1216,25 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
   window.ktAct = function (i, v) { if (v === 'pick') { ktPick(i); return; } UI.imp.sel[i].act = v; var c = document.querySelector('#ktMb .kt-card'), sc = c ? c.scrollTop : 0, mb = $('ktMb'), ms = mb ? mb.scrollTop : 0; stepRender(); c = document.querySelector('#ktMb .kt-card'); if (c) c.scrollTop = sc; if ($('ktMb')) $('ktMb').scrollTop = ms; };
   window.ktPick = function (i) {
     var I = UI.imp, r = I.sel[i], ok = okulKey(I.okul), m = document.createElement('div'); m.id = 'ktPk'; m.className = 'kt-mo'; m.style.zIndex = 9200;
-    m.innerHTML = '<div class="kt-md" style="max-width:520px"><div class="kt-mh"><span>“' + E(r.ad) + '” için aday seç</span><a onclick="ktPickClose(' + i + ')">✕</a></div><div class="kt-mb"><input class="kt-in" id="ktPkQ" style="width:100%;margin-bottom:8px" placeholder="Aday adı ara…" oninput="ktPickList(' + i + ')"><div id="ktPkL" style="max-height:50vh;overflow:auto"></div></div></div>';
+    m.innerHTML = '<div class="kt-md" style="max-width:520px"><div class="kt-mh"><span>“' + E(r.ad) + '” için aday seç<\/span><a onclick="ktPickClose(' + i + ')">✕<\/a><\/div><div class="kt-mb"><input class="kt-in" id="ktPkQ" style="width:100%;margin-bottom:8px" placeholder="Aday adı ara…" oninput="ktPickList(' + i + ')"><div id="ktPkL" style="max-height:50vh;overflow:auto"><\/div><\/div><\/div>';
     document.body.appendChild(m); ktPickList(i); $('ktPkQ').focus();
   };
   window.ktPickClose = function (i) { var m = $('ktPk'); if (m) m.remove(); stepRender(); };
   window.ktPickList = function (i) {
     var I = UI.imp, r = I.sel[i], ok = okulKey(I.okul), q = fold($('ktPkQ').value), L = Object.keys(D.aday).map(function (k) { var a = D.aday[k]; return { id: k, a: a, same: okulKey(a.okul) === ok, s: sim(r.ad, a.ad) }; }).filter(function (x) { return !q || fold(x.a.ad + ' ' + x.a.okul).indexOf(q) > -1; });
     L.sort(function (x, y) { return (y.same ? 1 : 0) - (x.same ? 1 : 0) || y.s - x.s || String(x.a.ad).localeCompare(String(y.a.ad), 'tr'); });
-    $('ktPkL').innerHTML = L.slice(0, 60).map(function (x) { return '<div onclick="ktPickSet(' + i + ',\'' + x.id + '\')" style="padding:7px 9px;border-bottom:1px solid #f1f5f9;cursor:pointer;display:flex;justify-content:space-between;gap:8px"><span><b>' + E(up(x.a.ad)) + '</b> <small style="color:#64748b">' + E(x.a.okul || '') + (x.same ? '' : ' · başka okul') + '</small></span><span style="color:#7c3aed;font-weight:700">%' + Math.round(x.s * 100) + '</span></div>'; }).join('') || '<div style="padding:14px;color:#64748b">Aday bulunamadı.</div>';
+    $('ktPkL').innerHTML = L.slice(0, 60).map(function (x) { return '<div onclick="ktPickSet(' + i + ',\'' + x.id + '\')" style="padding:7px 9px;border-bottom:1px solid #f1f5f9;cursor:pointer;display:flex;justify-content:space-between;gap:8px"><span><b>' + E(up(x.a.ad)) + '<\/b> <small style="color:#64748b">' + E(x.a.okul || '') + (x.same ? '' : ' · başka okul') + '<\/small><\/span><span style="color:#7c3aed;font-weight:700">%' + Math.round(x.s * 100) + '<\/span><\/div>'; }).join('') || '<div style="padding:14px;color:#64748b">Aday bulunamadı.<\/div>';
   };
   window.ktPickSet = function (i, id) { UI.imp.sel[i].act = 'm:' + id; ktPickClose(i); };
   window.ktSave = function () {
     var I = UI.imp, ok = okulKey(I.okul), sid = push(ROOT + '/sinav'), u = {}, nNew = 0, nM = 0, used = {};
-    u['sinav/' + sid] = { ad: I.ad, okul: (D.okul[ok] || {}).ad || I.okul, tarih: I.tarih, max: I.max, n: 0, created: Date.now(), tur: 'okul' };
+    u['sinav/' + sid] = { ad: I.ad, okul: (D.okul[ok] || {}).ad || I.okul, tarih: I.tarih, max: I.max, n: 0, created: Date.now(), tur: 'okul', sev: I.sev };
     u['okul/' + ok] = { ad: (D.okul[ok] || {}).ad || I.okul }; u['profil/' + ok] = { i: I.pi, k: I.pick.k };
     var adds = {};
     I.sel.forEach(function (r) {
       if (r.act === 'skip') return; var o = { p: r.p, sira: r.sira };
-      if (r.act === 'new') { var nid = push(ROOT + '/aday'); adds[nid] = { ad: r.ad, okul: u['okul/' + ok].ad, created: Date.now(), s: {} }; adds[nid].s[sid] = o; u['aday/' + nid] = adds[nid]; nNew++; }
-      else { var id = r.act.slice(2); if (used[id]) return; used[id] = 1; u['aday/' + id + '/s/' + sid] = o; nM++; }
+      if (r.act === 'new') { var nid = push(ROOT + '/aday'); adds[nid] = { ad: r.ad, okul: u['okul/' + ok].ad, sev: I.sev, created: Date.now(), s: {} }; if (r.sn) adds[nid].sinif = r.sn; adds[nid].s[sid] = o; u['aday/' + nid] = adds[nid]; nNew++; }
+      else { var id = r.act.slice(2); if (used[id]) return; used[id] = 1; u['aday/' + id + '/s/' + sid] = o; nM++; if (!levelOf(D.aday[id])) u['aday/' + id + '/sev'] = I.sev; if (r.sn && !D.aday[id].sinif) u['aday/' + id + '/sinif'] = r.sn; }
     });
     u['sinav/' + sid].n = nNew + nM;
     var btn = document.querySelector('#ktMf .kt-b.gr'); if (btn) btn.disabled = true;
