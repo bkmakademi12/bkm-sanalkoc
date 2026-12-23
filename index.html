@@ -1267,13 +1267,16 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     var str = ''; for (i = 0; i < n; i++) str += out[i] || '-'; return str;
   }
   function stOf(a, k) { if (!a) return 'B'; if (k === '*') return 'D'; if (!k || k === '-') return '?'; return a === k ? 'D' : 'Y'; }
+  function winLen(def) { return (+def.sure >= 60 ? 10 : 5) * 60000; }
+  function nf(x) { return (Math.round(x * 10) / 10).toString().replace('.', ','); }
   function analyze(def, key, rec, ist, zn) {
+    def.cv = 1; def.ses = 1;
     var n = +def.n || 0, ch = +def.ch || 4, sureMs = (+def.sure || 0) * 60000, b = rec.b || 0, bit = rec.bit || 0;
     var used = bit ? Math.min(Math.max(0, bit - b), sureMs * 1.02) : Math.max(0, Math.min(Date.now() - b, sureMs)), left = Math.max(0, sureMs - used);
     var A = rec.a || {}, Q = rec.q || {}, qs = [], D0 = 0, Y0 = 0, B0 = 0, dd = {}, i, hasKey = !!key && /[A-E*]/.test(key);
     for (i = 0; i < n; i++) {
       var a = A[i] || '', k = key ? key.charAt(i) : '', st = stOf(a, k), q = Q[i] || {};
-      qs.push({ i: i, ders: dersOf(def, i), a: a, k: k, st: st, t: q.t || 0, v: q.v || 0, c: q.c || 0, f: q.f, fv: q.fv, fa: q.fa || '', fl: !!(rec.fl && rec.fl[i]) });
+      qs.push({ i: i, ders: dersOf(def, i), a: a, k: k, st: st, t: q.t || 0, v: q.v || 0, c: q.c || 0, f: q.f, fv: q.fv, fa: q.fa || '', r: q.r, fl: !!(rec.fl && rec.fl[i]) });
       var dn = dersOf(def, i); dd[dn] = dd[dn] || { ad: dn, D: 0, Y: 0, B: 0 };
       if (st === 'D') { D0++; dd[dn].D++; } else if (st === 'Y') { Y0++; dd[dn].Y++; } else if (st === 'B') { B0++; dd[dn].B++; }
     }
@@ -1395,14 +1398,71 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     }
     if (hasKey && ai.strokes) { var wu = qs.filter(function (x) { return (ai.per[x.i] || {}).s > 0 && x.st !== '?'; }), nu = qs.filter(function (x) { return !((ai.per[x.i] || {}).s > 0) && x.st !== '?'; }); if (wu.length >= 3 && nu.length >= 3) al.push('Doğru oranı: altını çizdiği sorularda %' + Math.round(wu.filter(function (x) { return x.st === 'D'; }).length / wu.length * 100) + ' (' + wu.length + ' soru), çizmediklerinde %' + Math.round(nu.filter(function (x) { return x.st === 'D'; }).length / nu.length * 100) + ' (' + nu.length + ' soru).'); }
     cats.alt = { ad: 'Altını çizme (önemli yerler)', ic: '🖍', items: al, n: alv ? Math.max(1, (ai.sTot - ai.sHit) + ai.missed.length + ai.many.length) : 0, lv: alv, extra: zok && pr != null ? 'İsabet %' + pr + ' · yakalama %' + rc : '', tip: 'Soru kökünde "değildir, yalnızca, en az, en çok", sayılar, birimler ve soruyu değiştiren anahtar ifadelerin altını çiz; paragrafın tamamını değil, karar verdiren kısa ifadeleri işaretle.' };
+    // ---- v575: bakış/zaman dağılımı, cevap kağıdı, okuma-işaretleme, fazla düşünme, dakika bazlı odak, ses testi
+    var hasCv = !!def.cv, cvA = arrv(rec.cv).map(function (e) { e = arrv(e); return { s: +e[0] || 0, d: +e[1] || 0, q: e[2] == null ? -1 : +e[2], m: +e[3] || 0 }; });
+    var qMs = qs.reduce(function (t, x) { return t + x.t; }, 0), cvMs = cvA.reduce(function (t, x) { return t + x.d; }, 0), extMs = Math.min((rec.bl || {}).ms || 0, used), totMs = Math.max(1, used);
+    var dist = { soru: qMs, cv: cvMs, ext: extMs, tot: totMs, hasCv: hasCv, vis: cvA.length, marks: cvA.reduce(function (t, x) { return t + x.m; }, 0), idl: hasCv ? { soru: .905, cv: .075, ext: .02 } : { soru: .98, cv: 0, ext: .02 } };
+    var s1 = [], s1lv = 0, topX = function (a, k) { return a.slice(0, k); };
+    if (hasCv) {
+      var frc = cvMs / totMs;
+      if (frc >= .12) { s1.push('Cevap kağıdı işlemleri sınav süresinin %' + Math.round(frc * 100) + '\'ini aldı (ideal ≈ %7,5): ' + cvA.length + ' kez gitti, toplam ' + mmss(cvMs) + '.'); s1lv = Math.max(s1lv, frc >= .18 ? 2 : 1); }
+      var dump = cvA.filter(function (x) { return x.s >= .9 * sureMs && x.m >= Math.max(8, .25 * n); });
+      if (dump.length) { s1.push('Son dakikalarda tek seferde ' + dump[0].m + ' cevabı kağıda aktardı — süre bitince işaretlenmemiş cevap kalma riski var.'); s1lv = 2; }
+      if (dist.marks >= 10 && cvMs / dist.marks > 12000) { s1.push('Her cevabı kağıda aktarmak ortalama ' + Math.round(cvMs / dist.marks / 1000) + ' sn sürdü (aktarım yavaş).'); s1lv = Math.max(s1lv, 1); }
+    } else {
+      var rr = qs.filter(function (x) { return x.a && x.r != null; });
+      if (rr.length >= 5) {
+        var stay = rr.filter(function (x) { return x.t - x.r >= Math.max(40000, x.r) && !x.c; });
+        if (stay.length >= 3) { var stL = stay.reduce(function (t, x) { return t + (x.t - x.r); }, 0); s1.push('Cevabı işaretledikten sonra da uzun süre soruda kaldı (' + stay.length + ' soru, toplam ' + mmss(stL) + ', cevabı değiştirmeden): ' + topX(stay, 6).map(function (x) { return x.i + 1; }).join(', ') + '.'); s1lv = Math.max(s1lv, stay.length >= 6 ? 2 : 1); }
+      }
+    }
+    var ot = qs.filter(function (x) { var rt = rf(x); return x.st === 'D' && rt > 0 && x.t >= Math.max(2 * rt, 60000); });
+    if (ot.length) { var exc = ot.reduce(function (t, x) { return t + (x.t - rf(x)); }, 0); ot.sort(function (x, y) { return (y.t - rf(y)) - (x.t - rf(x)); }); s1.push('Doğru bildiği ' + ot.length + ' soruda gereğinden fazla düşündü (ortalamanın 2 katından uzun; yaklaşık ' + mmss(exc) + ' fazladan): ' + topX(ot, 4).map(function (x) { return 'Soru ' + (x.i + 1) + ' (' + mm(x.t) + ' / ort. ' + mm(rf(x)) + ')'; }).join(', ') + '.'); s1lv = Math.max(s1lv, ot.length >= 3 || exc > .08 * sureMs ? 2 : 1); }
+    cats.sure.items = cats.sure.items.concat(s1); cats.sure.n += s1.length; cats.sure.lv = Math.max(cats.sure.lv, s1lv);
+    // dakika bazlı odak
+    var wl = winLen(def), W = [], wi0, nwa = Math.max(1, Math.ceil(totMs / wl));
+    for (wi0 = 0; wi0 < nwa; wi0++) W.push({ s: wi0 * wl / 60000, e: (wi0 + 1) * wl / 60000, len: Math.min(wl, Math.max(0, used - wi0 * wl)), ans: 0, ok: 0, ext: 0, fl: [] });
+    qs.forEach(function (x) { if (x.f != null) { var w = Math.min(W.length - 1, Math.floor(x.f / wl)); W[w].ans++; if (x.st === 'D') W[w].ok++; } });
+    arrv(rec.bw).forEach(function (e) { e = arrv(e); var w = Math.min(W.length - 1, Math.floor((+e[0] || 0) / wl)); W[w].ext += +e[1] || 0; });
+    var revSt = turInfo.length > 1 ? turInfo[1].st : Infinity;
+    W.forEach(function (w, ix) { w.tempo = w.len >= 180000 ? w.ans / (w.len / 60000) : null; w.rev = ix * wl >= revSt; });
+    var okW = W.filter(function (w) { return w.tempo != null && !w.rev && w.ans > 0; }), base = okW.length ? median(okW.map(function (w) { return w.tempo * 1000; })) / 1000 : 0;
+    var accAll = hasKey && (D0 + Y0) > 0 ? D0 / (D0 + Y0) : null, wr = ist && ist.wr ? arrv(ist.wr).map(Number) : null;
+    W.forEach(function (w, ix) {
+      var cw = wr && wr[ix] > .2 ? wr[ix] : 0; w.cr = cw || null;
+      if (w.tempo != null && !w.rev && okW.length >= 3) { var rf0 = cw || base, fc = cw ? .5 : .4; if (rf0 && w.tempo <= fc * rf0) w.fl.push('hiz'); }
+      if (accAll != null && w.ans >= 4 && w.ok / w.ans <= accAll - .25) w.fl.push('dogruluk');
+      if (w.ext >= 90000) w.fl.push('ekran');
+    });
+    var rngs = function (f) { var out = [], cu = null; W.forEach(function (w) { if (w.fl.indexOf(f) > -1) { if (cu && cu.e === w.s) { cu.e = w.e; cu.ws.push(w); } else { cu = { s: w.s, e: w.e, ws: [w] }; out.push(cu); } } }); return out; };
+    var mn = function (a, k) { var t = 0; a.forEach(function (x) { t += +x[k] || 0; }); return a.length ? t / a.length : 0; };
+    var rg = function (r) { return Math.round(r.s) + '–' + Math.round(Math.min(r.e, totMs / 60000)) + '. dakikalar'; }, fo = [];
+    rngs('hiz').forEach(function (r) { var t = mn(r.ws, 'tempo'), cc = mn(r.ws, 'cr'); fo.push(rg(r) + ' arasında çözüm hızı düştü (' + nf(t) + ' soru/dk; ' + (cc ? 'sınıf ort. ' + nf(cc) : 'kendi ortalaması ' + nf(base)) + ') — odak düşmüş olabilir.'); });
+    rngs('dogruluk').forEach(function (r) { var an = 0, ok1 = 0; r.ws.forEach(function (w) { an += w.ans; ok1 += w.ok; }); fo.push(rg(r) + ' arasında cevapladığı soruların yalnızca %' + Math.round(ok1 / Math.max(1, an) * 100) + '\'i doğru (genel %' + Math.round(accAll * 100) + ').'); });
+    rngs('ekran').forEach(function (r) { var e = 0; r.ws.forEach(function (w) { e += w.ext; }); fo.push(rg(r) + ' arasında ekran dışında ' + mmss(e) + ' geçirdi.'); });
+    // ses uyaranı testi
+    var sdA = arrv(rec.sd), gm = +rec.gm || 0, bs2 = Math.max(3 * gm, 25000), sesL = [];
+    sdA.forEach(function (e) { if (!e || e.sm) return; var remain = (bit ? bit - b : used) - e.t, bwH = arrv(rec.bw).some(function (w) { w = arrv(w); return +w[0] >= e.t - 2000 && +w[0] <= e.t + 15000; }), unk = e.r == null && remain < bs2, late = e.r != null ? e.r > bs2 : !unk; sesL.push({ m: Math.round(e.t / 60000), q: e.q, r: e.r, ib: e.ib, bw: bwH, bad: bwH || late, unk: unk && !bwH }); });
+    var sesBad = sesL.filter(function (x) { return x.bad; }).length;
+    if (sesBad) fo.push(sesBad + '/' + sesL.length + ' ses uyaranında dikkati dağıldı (ekrandan çıktı ya da uzun süre hiçbir işlem yapmadı).');
+    cats.dik.items = cats.dik.items.concat(fo); cats.dik.n += fo.length; cats.dik.lv = Math.max(cats.dik.lv, fo.length >= 3 || sesBad >= 2 ? 2 : fo.length ? 1 : 0);
     var worst = Object.keys(cats).map(function (k) { return cats[k]; }).sort(function (a, b) { return b.lv - a.lv || b.n - a.n; })[0];
-    return { n: n, D: D0, Y: Y0, B: B0, net: net, used: used, left: left, medT: medT, turInfo: turInfo, ai: ai, pr: pr, rc: rc, ders: Object.keys(dd).map(function (k) { return dd[k]; }), qs: qs, cats: cats, worst: worst && worst.lv ? worst.ad : '', sureMs: sureMs };
+    return { n: n, D: D0, Y: Y0, B: B0, net: net, used: used, left: left, medT: medT, turInfo: turInfo, ai: ai, pr: pr, rc: rc, ders: Object.keys(dd).map(function (k) { return dd[k]; }), qs: qs, cats: cats, worst: worst && worst.lv ? worst.ad : '', sureMs: sureMs, win: W, dist: dist, ses: { list: sesL, bad: sesBad, base: bs2 }, focus: fo, wl: wl };
   }
   function cohort(def, key, all) {
     var fin = all.filter(function (x) { return x.rec && x.rec.bit; }), q = {}, i;
     for (i = 0; i < def.n; i++) q[i] = { n: 0, c: 0, ts: [] };
     fin.forEach(function (x) { var A = x.rec.a || {}, Q = x.rec.q || {}; for (i = 0; i < def.n; i++) { var qq = (Q[i] || {}), a = A[i] || ''; q[i].n++; if (stOf(a, key.charAt(i)) === 'D') q[i].c++; if (qq.t > 0) q[i].ts.push(qq.t); } });
-    var out = { n: fin.length, q: {} }; for (i = 0; i < def.n; i++) out.q[i] = { n: q[i].n, dr: q[i].n ? Math.round(q[i].c / q[i].n * 100) / 100 : null, mt: Math.round(median(q[i].ts)) };
+    var Wms = winLen(def), nw = Math.max(1, Math.ceil(def.sure * 60000 / Wms)), ws = [], wc = [], dsum = { soru: 0, cv: 0, ext: 0 }, w0;
+    for (w0 = 0; w0 < nw; w0++) { ws.push(0); wc.push(0); }
+    fin.forEach(function (x) {
+      var r = x.rec, us = Math.min(Math.max(0, (r.bit || 0) - (r.b || 0)), def.sure * 60000 * 1.02), cnt = [], Q = r.q || {}, qm = 0, cm = 0, k2;
+      for (w0 = 0; w0 < nw; w0++) cnt.push(0);
+      for (k2 = 0; k2 < def.n; k2++) { var qq = Q[k2] || {}; if (qq.f != null) cnt[Math.min(nw - 1, Math.floor(qq.f / Wms))]++; qm += qq.t || 0; }
+      for (w0 = 0; w0 < nw; w0++) { var len = Math.min(Wms, Math.max(0, us - w0 * Wms)); if (len >= 180000) { ws[w0] += cnt[w0] / (len / 60000); wc[w0]++; } }
+      arrv(r.cv).forEach(function (e) { cm += +arrv(e)[1] || 0; }); var tt = Math.max(1, us); dsum.soru += qm / tt; dsum.cv += cm / tt; dsum.ext += Math.min((r.bl || {}).ms || 0, us) / tt;
+    });
+    var out = { n: fin.length, q: {}, wr: ws.map(function (v, k3) { return wc[k3] ? Math.round(v / wc[k3] * 100) / 100 : 0; }), dist: fin.length ? { soru: Math.round(dsum.soru / fin.length * 1000) / 1000, cv: Math.round(dsum.cv / fin.length * 1000) / 1000, ext: Math.round(dsum.ext / fin.length * 1000) / 1000 } : null }; for (i = 0; i < def.n; i++) out.q[i] = { n: q[i].n, dr: q[i].n ? Math.round(q[i].c / q[i].n * 100) / 100 : null, mt: Math.round(median(q[i].ts)) };
     return out;
   }
 
@@ -1426,18 +1486,48 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
   var CUR = null;
   function mm(ms) { ms = Math.round(ms / 1000); var m = Math.floor(ms / 60), s = ms % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
   function tTable(a, def, ist, mode) {
-    var rows = a.qs.slice(); if (mode === 'sure') rows.sort(function (x, y) { return y.t - x.t; });
+    var hasR = a.qs.some(function (x) { return x.r != null; }), rows = a.qs.slice(); if (mode === 'sure') rows.sort(function (x, y) { return y.t - x.t; });
     var mx = Math.max.apply(null, a.qs.map(function (x) { return x.t; }).concat([1])), cl = { D: '#16a34a', Y: '#dc2626', B: '#94a3b8', '?': '#cbd5e1' }, tx = { D: 'Doğru', Y: 'Yanlış', B: 'Boş', '?': '–' };
-    return '<table><tr><th>Soru<\/th><th>Ders<\/th><th>Süre<\/th><th style="width:28%"><\/th><th>Sonuç<\/th><th>Ziyaret<\/th><th>Değişiklik<\/th><th>Çizgi<\/th>' + (ist ? '<th>Sınıf ort.<\/th>' : '') + '<th><\/th><\/tr>' + rows.map(function (x) {
+    return '<table><tr><th>Soru<\/th><th>Ders<\/th><th>Süre<\/th><th style="width:28%"><\/th><th>Sonuç<\/th><th>Ziyaret<\/th>' + (hasR ? '<th title="Soru açıldıktan ilk cevaba kadar geçen süre">İlk cevaba kadar<\/th>' : '') + '<th>Değişiklik<\/th><th>Çizgi<\/th>' + (ist ? '<th>Sınıf ort.<\/th>' : '') + '<th><\/th><\/tr>' + rows.map(function (x) {
       var p = (a.ai.per || {})[x.i] || {}, cm = ist && ist.q && ist.q[x.i] ? ist.q[x.i].mt : 0, long = cm > 0 ? x.t >= Math.max(2.5 * cm, 90000) : x.t >= 2.5 * a.medT && x.t >= 90000;
-      return '<tr><td><b>' + (x.i + 1) + '<\/b>' + (x.fl ? ' 🚩' : '') + '<\/td><td>' + E(x.ders) + '<\/td><td style="font-weight:800;' + (long ? 'color:#dc2626' : '') + '">' + (x.v ? mm(x.t) : '–') + '<\/td><td><div style="background:#e2e8f0;border-radius:4px;height:8px"><div style="width:' + Math.round(x.t / mx * 100) + '%;height:8px;border-radius:4px;background:' + cl[x.st] + '"><\/div><\/div><\/td><td style="color:' + cl[x.st] + ';font-weight:700">' + tx[x.st] + '<\/td><td>' + (x.v || 0) + '<\/td><td>' + (x.c || '') + '<\/td><td>' + (p.s ? p.s + (p.zn ? ' (' + p.hit + ' isabet)' : '') : '') + '<\/td>' + (ist ? '<td>' + (cm ? mm(cm) : '') + '<\/td>' : '') + '<td>' + ((p.s || p.zn) ? '<button type="button" class="ol-b o sm" onclick="osnQv(' + x.i + ')">Soruyu gör<\/button>' : '') + '<\/td><\/tr>';
+      return '<tr><td><b>' + (x.i + 1) + '<\/b>' + (x.fl ? ' 🚩' : '') + '<\/td><td>' + E(x.ders) + '<\/td><td style="font-weight:800;' + (long ? 'color:#dc2626' : '') + '">' + (x.v ? mm(x.t) : '–') + '<\/td><td><div style="background:#e2e8f0;border-radius:4px;height:8px"><div style="width:' + Math.round(x.t / mx * 100) + '%;height:8px;border-radius:4px;background:' + cl[x.st] + '"><\/div><\/div><\/td><td style="color:' + cl[x.st] + ';font-weight:700">' + tx[x.st] + '<\/td><td>' + (x.v || 0) + '<\/td>' + (hasR ? '<td>' + (x.r != null ? mm(x.r) : '') + '<\/td>' : '') + '<td>' + (x.c || '') + '<\/td><td>' + (p.s ? p.s + (p.zn ? ' (' + p.hit + ' isabet)' : '') : '') + '<\/td>' + (ist ? '<td>' + (cm ? mm(cm) : '') + '<\/td>' : '') + '<td>' + ((p.s || p.zn) ? '<button type="button" class="ol-b o sm" onclick="osnQv(' + x.i + ')">Soruyu gör<\/button>' : '') + '<\/td><\/tr>';
     }).join('') + '<\/table>';
   }
   window.osnTSort = function (m) { if (!CUR) return; var e = document.getElementById('osr_tt'); if (e) e.innerHTML = tTable(CUR.a, CUR.def, CUR.ist, m); };
+
+  function distHtml(a, ist) {
+    var d = a.dist, cd = ist && ist.dist, rows = [['Sınav kağıdı (soru ekranı)', 'soru', '#2563eb'], ['Cevap kağıdı', 'cv', '#7c3aed'], ['Ekran dışı', 'ext', '#dc2626']].filter(function (r) { return r[1] !== 'cv' || d.hasCv; });
+    var bar = function (p, c) { return '<div style="background:#e2e8f0;border-radius:4px;height:8px;min-width:90px"><div style="width:' + Math.min(100, Math.round(p * 100)) + '%;height:8px;border-radius:4px;background:' + c + '"><\/div><\/div>'; };
+    var h = '<h3>Bakış / zaman dağılımı<\/h3><table><tr><th>Alan<\/th><th>Öğrenci<\/th><th style="width:22%"><\/th>' + (cd ? '<th>Sınıf ort.<\/th>' : '') + '<th>İdeal<\/th><th style="width:22%"><\/th><\/tr>' + rows.map(function (r) {
+      var v = d[r[1]], p = v / d.tot, i = d.idl[r[1]];
+      return '<tr><td><b>' + r[0] + '<\/b><\/td><td>' + mmss(v).replace(' sn', '') + ' <span style="color:#64748b">(%' + (Math.round(p * 1000) / 10).toString().replace('.', ',') + ')<\/span><\/td><td>' + bar(p, r[2]) + '<\/td>' + (cd ? '<td>%' + (Math.round(cd[r[1]] * 1000) / 10).toString().replace('.', ',') + '<\/td>' : '') + '<td>%' + (Math.round(i * 1000) / 10).toString().replace('.', ',') + '<\/td><td>' + bar(i, '#16a34a') + '<\/td><\/tr>';
+    }).join('') + '<\/table><div style="font-size:11px;color:#64748b;margin-top:3px">Yüzdeler kullanılan sürenin payıdır. "İdeal", referans alınan hedef dağılımdır (cevap kağıdı ≈ %7,5; ekran dışı ≤ %2). Ekran dışı: uygulamadan / ekrandan ayrıldığı süre.<\/div>';
+    if (d.hasCv) h += '<div class="tip">📄 Cevap kağıdına <b>' + d.vis + '<\/b> kez gitti' + (d.vis ? ' · gidiş başına ortalama <b>' + Math.round(d.cv / d.vis / 1000) + ' sn<\/b>' : '') + (d.marks ? ' · cevap başına <b>' + nf(d.cv / d.marks / 1000) + ' sn<\/b>' : '') + '.<\/div>';
+    return h;
+  }
+  function focusHtml(a, ist) {
+    var W = a.win; if (!W || W.length < 2 || !a.qs.some(function (x) { return x.f != null; })) return '';
+    var mx = .5; W.forEach(function (w) { if (w.tempo > mx) mx = w.tempo; if (w.cr > mx) mx = w.cr; }); var bw = 56, H0 = 110, Wd = 40 + W.length * bw, s = '<svg viewBox="0 0 ' + Wd + ' ' + (H0 + 46) + '" style="width:100%;max-height:230px">';
+    W.forEach(function (w, i) {
+      var x0 = 30 + i * bw, h = w.tempo == null ? 0 : w.tempo / mx * H0, col = w.fl.length ? '#dc2626' : w.rev ? '#94a3b8' : '#2563eb';
+      s += '<rect x="' + (x0 + 6) + '" y="' + (H0 - h + 8).toFixed(1) + '" width="' + (bw - 14) + '" height="' + Math.max(0.5, h).toFixed(1) + '" fill="' + col + '"><title>' + Math.round(w.s) + '–' + Math.round(w.e) + '. dk · ' + w.ans + ' ilk cevap' + (w.fl.length ? ' · ' + w.fl.join(', ') : '') + '<\/title><\/rect>';
+      if (w.cr) { var yy = H0 - w.cr / mx * H0 + 8; s += '<line x1="' + (x0 + 2) + '" x2="' + (x0 + bw - 8) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '" stroke="#f59e0b" stroke-width="2.5"/>'; }
+      s += '<text x="' + (x0 + bw / 2 - 1) + '" y="' + (H0 + 22) + '" font-size="9" text-anchor="middle" fill="#334155">' + Math.round(w.s) + '–' + Math.round(w.e) + '<\/text>';
+      if (w.tempo != null) s += '<text x="' + (x0 + bw / 2 - 1) + '" y="' + (Math.max(10, H0 - h + 5)).toFixed(1) + '" font-size="9" text-anchor="middle" fill="#0f172a">' + nf(w.tempo) + '<\/text>';
+      if (w.ans >= 1 && a.cats.deg) s += '<text x="' + (x0 + bw / 2 - 1) + '" y="' + (H0 + 34) + '" font-size="8.5" text-anchor="middle" fill="#64748b">' + (w.ans >= 4 && /[A-E*]/.test((CUR && CUR.key) || '') ? '%' + Math.round(w.ok / w.ans * 100) + ' doğru' : w.ans + ' cevap') + '<\/text>';
+    });
+    s += '<\/svg>';
+    return '<h3>Dakika bazlı çalışma temposu <span style="font-weight:400;font-size:12px">(odak düşüşü)<\/span><\/h3>' + s + '<div style="font-size:11px;color:#64748b">Her çubuk bir zaman dilimi (dakika); yükseklik: dakikada ilk kez cevapladığı soru sayısı. <span style="color:#dc2626">■<\/span> odak düşüşü şüphesi · <span style="color:#94a3b8">■<\/span> kontrol turu dilimi · <span style="color:#f59e0b">▬<\/span> sınıf ortalaması' + (a.focus.length ? '' : ' · bu sınavda belirgin odak düşüşü görülmedi') + '<\/div>';
+  }
+  function sesHtml(a) {
+    var L = a.ses && a.ses.list; if (!L || !L.length) return '';
+    return '<h3>Ses uyaranı testi<\/h3><table><tr><th>Dakika<\/th><th>Soru<\/th><th>İlk işleme kadar<\/th><th>Ekrandan çıktı mı?<\/th><th>Sonuç<\/th><\/tr>' + L.map(function (x) { return '<tr><td>' + x.m + '. dk<\/td><td>' + (x.q >= 0 ? x.q + 1 : '–') + '<\/td><td>' + (x.r != null ? Math.round(x.r / 1000) + ' sn' : '–') + '<\/td><td>' + (x.bw ? 'evet' : 'hayır') + '<\/td><td style="font-weight:700;color:' + (x.bad ? '#dc2626' : x.unk ? '#64748b' : '#16a34a') + '">' + (x.bad ? 'Dikkati dağıldı' : x.unk ? 'Belirsiz' : 'Çalışmaya devam etti') + '<\/td><\/tr>'; }).join('') + '<\/table><div style="font-size:11px;color:#64748b;margin-top:3px">Dolaylı ölçümdür: sese rağmen ' + Math.round(a.ses.base / 1000) + ' sn\'den uzun süre hiçbir işlem yapmamak ya da 15 sn içinde ekrandan çıkmak "dikkat dağıldı" sayılır. Uzun düşünme de bekleme gibi görünebilir; tek bir denemeye değil, 3 denemenin ortak eğilimine bakın.<\/div>';
+  }
   function repHtml(def, key, rec, ist, who, zn) {
     var a = analyze(def, key, rec, ist, zn), hasKey = !!key && /[A-E*]/.test(key); CUR = { def: def, key: key, rec: rec, ist: ist, zn: zn || {}, a: a, k: null };
     var h = '<style>' + RCSS + '<\/style><div class="osr">' + (who ? '<div style="font-size:15px"><b>' + E(who) + '<\/b> · ' + E(def.ad) + '<\/div>' : '');
     h += '<div class="kp"><div><b>' + (hasKey ? a.D : '–') + '<\/b><small>Doğru<\/small><\/div><div><b>' + (hasKey ? a.Y : '–') + '<\/b><small>Yanlış<\/small><\/div><div><b>' + a.B + '<\/b><small>Boş<\/small><\/div><div><b>' + (hasKey ? r1(a.net) : '–') + '<\/b><small>Net<\/small><\/div><div><b>' + mmss(a.used).replace(' sn', '') + '<\/b><small>Kullanılan süre / ' + (def.sure || 0) + ' dk<\/small><\/div><\/div>';
+    h += distHtml(a, ist);
     if (!hasKey) h += '<div class="tip">Cevap anahtarı henüz girilmediği / açıklanmadığı için doğru-yanlış tabanlı analizler gösterilemiyor.<\/div>';
     if (a.worst && hasKey) h += '<div class="tip" style="background:#fff7ed"><b>Öne çıkan sorun:<\/b> ' + E(a.worst) + '<\/div>';
     h += '<h3>Sınav yönetimi hata analizi<\/h3><div class="cg">' + ['sure', 'tur', 'atl', 'deg', 'dik', 'alt'].map(function (k) {
@@ -1446,7 +1536,7 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
         (c.items.length && !skipped ? '<ul>' + c.items.slice(0, 7).map(function (t) { return '<li>' + E(t) + '<\/li>'; }).join('') + (c.items.length > 7 ? '<li>… +' + (c.items.length - 7) + ' madde daha<\/li>' : '') + '<\/ul>' : '<div style="font-size:12.5px;color:#166534">Bu başlıkta belirgin bir sorun görülmedi.<\/div>') +
         (c.extra && !skipped ? '<div class="ex">' + E(c.extra) + '<\/div>' : '') + (c.lv > 0 && !skipped ? '<div class="tip">💡 ' + E(c.tip) + '<\/div>' : '') + '<\/div>';
     }).join('') + '<\/div>';
-    h += '<h3>Soru bazlı süre grafiği<\/h3>' + timeline(a);
+    h += '<h3>Soru bazlı süre grafiği<\/h3>' + timeline(a) + focusHtml(a, ist) + sesHtml(a);
     if (a.turInfo.length) h += '<h3>Turlar<\/h3><table><tr><th>Tur<\/th><th>Başlangıç<\/th><th>Süre<\/th><th>Görülen soru<\/th><th>İlk kez cevaplanan<\/th>' + (hasKey ? '<th>Bunlardan doğru<\/th>' : '') + '<\/tr>' + a.turInfo.map(function (t) { return '<tr><td>' + t.k + '. tur<\/td><td>' + mm(t.st) + '<\/td><td>' + mm(t.dur) + '<\/td><td>' + t.vis + '<\/td><td>' + t.ans + '<\/td>' + (hasKey ? '<td>' + t.ok + '<\/td>' : '') + '<\/tr>'; }).join('') + '<\/table>';
     h += '<h3>Hangi soruya ne kadar süre ayırdı? <span style="font-weight:400;font-size:12px"><a onclick="osnTSort(\'sira\')" style="cursor:pointer;color:#2563eb">soru sırası<\/a> · <a onclick="osnTSort(\'sure\')" style="cursor:pointer;color:#2563eb">süreye göre (çoktan aza)<\/a><\/span><\/h3><div id="osr_tt" style="max-height:420px;overflow:auto">' + tTable(a, def, ist, 'sira') + '<\/div>';
     if (a.ders.length > 1) h += '<h3>Ders dağılımı<\/h3><table><tr><th>Ders<\/th><th>Doğru<\/th><th>Yanlış<\/th><th>Boş<\/th><\/tr>' + a.ders.map(function (d) { return '<tr><td>' + E(d.ad) + '<\/td><td>' + d.D + '<\/td><td>' + d.Y + '<\/td><td>' + d.B + '<\/td><\/tr>'; }).join('') + '<\/table>';
@@ -1494,6 +1584,7 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     H0.dlg(s ? 'Online Sınavı Düzenle' : 'Yeni Online Sınav', '<div class="ol-info">Sınav bu ekranda tanımlanır; soruları <b>✂ Sorular<\/b> ile PDF\'ten kırpar, cevap anahtarını <b>🔑 Anahtar<\/b> ile girersiniz.<\/div>' +
       '<label class="ol-l">Sınav adı<\/label><input class="ol-in" id="osn_ad" style="width:100%" value="' + E(s ? s.ad : '') + '" placeholder="Örn. 8. Sınıf Online Deneme-1">' +
       '<div style="display:flex;gap:10px;margin-top:8px"><div><label class="ol-l">Süre (dk)<\/label><input class="ol-in" id="osn_su" type="number" min="1" style="width:100px" value="' + (s ? s.sure : 155) + '"><\/div><div><label class="ol-l">Seçenek sayısı<\/label><select class="ol-in" id="osn_ch"><option value="4"' + (s && s.ch == 5 ? '' : ' selected') + '>4 (A-D)<\/option><option value="5"' + (s && s.ch == 5 ? ' selected' : '') + '>5 (A-E)<\/option><\/select><\/div><\/div>' +
+      '<div class="ol-info" style="margin-top:10px">Her sınavda <b>cevap kağıdı ekranı<\/b> ve <b>3 ses uyaranlı dikkat testi<\/b> otomatik uygulanır; öğrencilere önceden "sınavda sesler duyabilirsiniz, aldırmayın" deyin.<\/div>' +
       '<div style="margin:10px 0 4px;display:flex;gap:6px;align-items:center"><b style="font-size:13px">Dersler ve soru sayıları<\/b><span style="flex:1"><\/span><button type="button" class="ol-b o sm" onclick="osnPre(\'lgs\')">LGS (90 soru)<\/button><button type="button" class="ol-b o sm" onclick="osnPre(\'tek\')">Tek ders (20)<\/button><button type="button" class="ol-b o sm" onclick="document.getElementById(\'osn_drs\').insertAdjacentHTML(\'beforeend\',osnDrRow())">+ Ders<\/button><\/div><div id="osn_drs">' + drRows(ders) + '<\/div>',
       '<button type="button" class="ol-b gr" onclick="osnSave(\'' + (id || '') + '\')">Kaydet<\/button><button type="button" class="ol-b g" onclick="olClose()">Vazgeç<\/button>', 620);
   };
@@ -1504,7 +1595,7 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     document.querySelectorAll('#osn_drs .osn-dr').forEach(function (r) { var a = r.querySelector('.osn-da').value.trim(), c = parseInt(r.querySelector('.osn-dn').value, 10) || 0; if (a && c > 0) { ders.push({ ad: a, n: c }); n += c; } });
     if (!ad) { alert('Sınav adı yazın.'); return; } if (su < 1) { alert('Süre girin.'); return; } if (!ders.length) { alert('En az bir ders ve soru sayısı girin.'); return; }
     var old = id ? D.sinav[id] : null; if (old && old.n !== n && !confirm('Soru sayısı değişiyor; yüklenen sorular ve cevap anahtarı yeniden kontrol edilmeli. Devam?')) return;
-    id = id || nid(); var o = old ? clean(old) : { id: id, created: Date.now(), dur: 'taslak' }; o.ad = ad; o.sure = su; o.ch = ch; o.ders = ders; o.n = n; o.id = id;
+    id = id || nid(); var o = old ? clean(old) : { id: id, created: Date.now(), dur: 'taslak' }; o.ad = ad; o.sure = su; o.ch = ch; o.ders = ders; o.n = n; o.id = id; o.cv = 1; o.ses = 1;
     ref('onlineSinav/' + id).set(clean(o)).then(function () { D.sinav[id] = o; H().olClose(); }, function (e) { alert('Kaydedilemedi: ' + (e && e.message)); });
   };
   window.osnSoru = function (id) {
@@ -1606,8 +1697,8 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     H().dlg('Öğrenci Raporu', rh, '<button type="button" class="ol-b o" onclick="osnSonuc(\'' + LS.id + '\')">← Listeye dön<\/button><button type="button" class="ol-b g" onclick="olClose()">Kapat<\/button>', 980);
   };
   window.osnXls = function () {
-    if (typeof XLSX === 'undefined' || !LS) { alert('Excel kütüphanesi yüklenemedi.'); return; } var s = D.sinav[LS.id], d = [['Öğrenci', 'Sınıf', 'Durum', 'Doğru', 'Yanlış', 'Boş', 'Net', 'Süre (dk)', 'Süre yönetimi', 'Turlama', 'Soru sırası/atlama', 'Cevap değiştirme', 'Dikkat', 'Altını çizme', 'Tur sayısı', 'Öne çıkan sorun']];
-    LS.L.all.forEach(function (x) { var r = x.rec; if (!r || !r.bit || !x.a) { d.push([x.ad, x.c, r ? 'devam' : 'girmedi']); return; } var a = x.a; d.push([x.ad, x.c, 'bitirdi', a.D, a.Y, a.B, Math.round(a.net * 100) / 100, Math.round(a.used / 600) / 100, a.cats.sure.n, a.cats.tur.lv ? 'Sorun' : 'Uygun', a.cats.atl.n, a.cats.deg.n, a.cats.dik.n, a.cats.alt.lv ? 'Sorun' : 'Uygun', a.turInfo.length || 1, a.worst]); });
+    if (typeof XLSX === 'undefined' || !LS) { alert('Excel kütüphanesi yüklenemedi.'); return; } var s = D.sinav[LS.id], d = [['Öğrenci', 'Sınıf', 'Durum', 'Doğru', 'Yanlış', 'Boş', 'Net', 'Süre (dk)', 'Süre yönetimi', 'Turlama', 'Soru sırası/atlama', 'Cevap değiştirme', 'Dikkat', 'Altını çizme', 'Tur sayısı', 'Öne çıkan sorun', 'Cevap kağıdı gidiş', 'Cevap kağıdı (dk)', 'Ekran dışı %', 'Odak düşüşü (dilim)', 'Ses testi (dikkati dağılan/toplam)']];
+    LS.L.all.forEach(function (x) { var r = x.rec; if (!r || !r.bit || !x.a) { d.push([x.ad, x.c, r ? 'devam' : 'girmedi']); return; } var a = x.a; d.push([x.ad, x.c, 'bitirdi', a.D, a.Y, a.B, Math.round(a.net * 100) / 100, Math.round(a.used / 600) / 100, a.cats.sure.n, a.cats.tur.lv ? 'Sorun' : 'Uygun', a.cats.atl.n, a.cats.deg.n, a.cats.dik.n, a.cats.alt.lv ? 'Sorun' : 'Uygun', a.turInfo.length || 1, a.worst, a.dist.hasCv ? a.dist.vis : '', a.dist.hasCv ? Math.round(a.dist.cv / 600) / 100 : '', Math.round(a.dist.ext / a.dist.tot * 1000) / 10, a.focus.length, a.ses.list.length ? a.ses.bad + '/' + a.ses.list.length : '']); });
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(d), 'Online Sınav'); XLSX.writeFile(wb, (s.ad || 'online-sinav').replace(/[^\w\- ]+/g, '') + '.xlsx');
   };
   window.osnDel = function (id) {
@@ -1653,7 +1744,7 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
   };
 
   // ================= ÖĞRENCİ TARAFI =================
-  var SCSS = '#osOv{position:fixed;inset:0;z-index:9100;background:#f1f5f9;overflow:auto;font-family:inherit;color:#0f172a;-webkit-user-select:none;user-select:none}#osOv *{box-sizing:border-box}.os-top{position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid #e2e8f0;padding:8px 14px;display:flex;gap:10px;align-items:center}.os-top b{font-size:15px}.os-btn{border:0;border-radius:10px;padding:10px 16px;font-weight:800;font-size:15px;cursor:pointer;background:#2563eb;color:#fff;touch-action:manipulation}.os-btn.g{background:#e2e8f0;color:#0f172a}.os-btn.r{background:#dc2626}.os-btn.gr{background:#16a34a}.os-btn:disabled{opacity:.45}.os-tm{font-size:20px;font-weight:900;font-variant-numeric:tabular-nums;background:#0f172a;color:#fff;border-radius:10px;padding:4px 12px}.os-tm.w{background:#dc2626}.os-wrap{max-width:760px;margin:0 auto;padding:14px}.os-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px;margin-bottom:10px}.os-main{display:grid;grid-template-columns:1fr 330px;gap:12px;padding:12px;align-items:start}.os-q{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px;min-height:60vh;overflow:auto;text-align:center}.os-q img{max-width:100%;height:auto;-webkit-user-drag:none;pointer-events:none}.os-side{position:sticky;top:60px;display:flex;flex-direction:column;gap:10px}.os-qn{font-weight:900;font-size:16px}.os-ans{display:flex;gap:8px;flex-wrap:wrap}.os-ans button{flex:1;min-width:52px;height:64px;font-size:26px;font-weight:900;border-radius:14px;border:2px solid #cbd5e1;background:#fff;cursor:pointer;touch-action:manipulation}.os-ans button.on{background:#2563eb;border-color:#1d4ed8;color:#fff}.os-nav{display:flex;gap:8px}.os-nav button{flex:1}.os-pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:5px}.os-pal button{height:40px;border-radius:9px;border:2px solid #cbd5e1;background:#fff;font-weight:800;cursor:pointer;touch-action:manipulation;font-size:14px}.os-pal button.v{background:#fef9c3;border-color:#facc15}.os-pal button.a{background:#dbeafe;border-color:#3b82f6}.os-pal button.f{box-shadow:inset 0 0 0 3px #f97316}.os-pal button.c{outline:3px solid #0f172a}.os-lg{font-size:11px;color:#64748b}'+ '.os-tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start;margin-bottom:8px}.os-tools button{border:2px solid #cbd5e1;background:#fff;border-radius:10px;padding:8px 12px;font-weight:800;font-size:14px;cursor:pointer;touch-action:manipulation}.os-tools button.on{background:#e11d48;border-color:#be123c;color:#fff}.os-iw{position:relative;display:inline-block;line-height:0;max-width:100%}.os-iw canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}.os-iw canvas.on{pointer-events:auto;touch-action:none;cursor:crosshair}@media(max-width:900px){.os-main{grid-template-columns:1fr}.os-side{position:static}}';
+  var SCSS = '#osCvS{display:none;position:fixed;left:0;right:0;top:56px;bottom:0;z-index:9150;background:#f1f5f9;overflow:auto}.cvh{position:sticky;top:0;background:#fff;border-bottom:1px solid #e2e8f0;padding:8px 14px;display:flex;gap:10px;align-items:center}.cvg{display:flex;flex-wrap:wrap;gap:14px;padding:10px 14px;align-items:flex-start}.cvs{background:#e2e8f0;border-radius:12px;padding:8px}.cvt{font-weight:800;font-size:14px;margin:0 4px 6px;color:#0f172a}.cvt span{font-weight:400;font-size:12px;color:#64748b}.cvk{display:grid;grid-auto-flow:column;gap:6px;grid-auto-columns:226px}.cvr{display:flex;gap:6px;align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:4px 8px}.cvr.cur{border-color:#2563eb;box-shadow:0 0 0 2px #bfdbfe}.cvn{width:30px;font-weight:900;font-size:15px}.cvr button{flex:none;width:40px;height:40px;border-radius:50%;border:2px solid #94a3b8;background:#fff;font-weight:800;font-size:16px;cursor:pointer;touch-action:manipulation}.cvr button.on{background:#0f172a;border-color:#0f172a;color:#fff}'+ '#osOv{position:fixed;inset:0;z-index:9100;background:#f1f5f9;overflow:auto;font-family:inherit;color:#0f172a;-webkit-user-select:none;user-select:none}#osOv *{box-sizing:border-box}.os-top{position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid #e2e8f0;padding:8px 14px;display:flex;gap:10px;align-items:center}.os-top b{font-size:15px}.os-btn{border:0;border-radius:10px;padding:10px 16px;font-weight:800;font-size:15px;cursor:pointer;background:#2563eb;color:#fff;touch-action:manipulation}.os-btn.g{background:#e2e8f0;color:#0f172a}.os-btn.r{background:#dc2626}.os-btn.gr{background:#16a34a}.os-btn:disabled{opacity:.45}.os-tm{font-size:20px;font-weight:900;font-variant-numeric:tabular-nums;background:#0f172a;color:#fff;border-radius:10px;padding:4px 12px}.os-tm.w{background:#dc2626}.os-wrap{max-width:760px;margin:0 auto;padding:14px}.os-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px;margin-bottom:10px}.os-main{display:grid;grid-template-columns:1fr 330px;gap:12px;padding:12px;align-items:start}.os-q{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px;min-height:60vh;overflow:auto;text-align:center}.os-q img{max-width:100%;height:auto;-webkit-user-drag:none;pointer-events:none}.os-side{position:sticky;top:60px;display:flex;flex-direction:column;gap:10px}.os-qn{font-weight:900;font-size:16px}.os-ans{display:flex;gap:8px;flex-wrap:wrap}.os-ans button{flex:1;min-width:52px;height:64px;font-size:26px;font-weight:900;border-radius:14px;border:2px solid #cbd5e1;background:#fff;cursor:pointer;touch-action:manipulation}.os-ans button.on{background:#2563eb;border-color:#1d4ed8;color:#fff}.os-nav{display:flex;gap:8px}.os-nav button{flex:1}.os-pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:5px}.os-pal button{height:40px;border-radius:9px;border:2px solid #cbd5e1;background:#fff;font-weight:800;cursor:pointer;touch-action:manipulation;font-size:14px}.os-pal button.v{background:#fef9c3;border-color:#facc15}.os-pal button.a{background:#dbeafe;border-color:#3b82f6}.os-pal button.f{box-shadow:inset 0 0 0 3px #f97316}.os-pal button.c{outline:3px solid #0f172a}.os-lg{font-size:11px;color:#64748b}'+ '.os-tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start;margin-bottom:8px}.os-tools button{border:2px solid #cbd5e1;background:#fff;border-radius:10px;padding:8px 12px;font-weight:800;font-size:14px;cursor:pointer;touch-action:manipulation}.os-tools button.on{background:#e11d48;border-color:#be123c;color:#fff}.os-iw{position:relative;display:inline-block;line-height:0;max-width:100%}.os-iw canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}.os-iw canvas.on{pointer-events:auto;touch-action:none;cursor:crosshair}@media(max-width:900px){.os-main{grid-template-columns:1fr}.os-side{position:static}}';
   function css() { if ($('osCss')) return; var st = document.createElement('style'); st.id = 'osCss'; st.textContent = SCSS; document.head.appendChild(st); }
   function ov() { css(); var o = $('osOv'); if (!o) { o = document.createElement('div'); o.id = 'osOv'; document.body.appendChild(o); } o.style.display = 'block'; return o; }
   window.osnStuClose = function () { var o = $('osOv'); if (o) o.style.display = 'none'; };
@@ -1684,14 +1775,15 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
   };
   window.osnOpenStu = openStu;
   window.osnStart = function (id) {
-    var x = UI.stu && UI.stu[id]; if (!x || !x.def) return; var d = x.def, k = myKey(), o = ov();
+    acInit(); var x = UI.stu && UI.stu[id]; if (!x || !x.def) return; var d = x.def; d.cv = 1; d.ses = 1; var k = myKey(), o = ov();
     o.innerHTML = '<div class="os-top"><b>Sınav hazırlanıyor…<\/b><\/div><div class="os-wrap"><div class="os-card" id="osLd">Sorular indiriliyor…<\/div><\/div>';
     Promise.all([once('onlineSoru/' + id), once('onlineSnc/' + id + '/' + k)]).then(function (r) {
       var imgs = r[0] || {}, rec = r[1];
       if (rec && rec.bit) { openStu(); return; }
-      var resume = !!rec; if (!resume && !confirm('Sınav başlıyor. Süre (' + d.sure + ' dk) başlayınca durmaz. Hazır mısın?')) { openStu(); return; }
+      acInit(); var resume = !!rec; if (!resume && !confirm('Sınav başlıyor. Süre (' + d.sure + ' dk) başlayınca durmaz. Hazır mısın?')) { openStu(); return; }
       var now = Date.now(); rec = rec || { ad: currentUser.name || '', c: '', b: now, a: {}, q: {}, s: [], ch: [], fl: {}, u: {}, bl: { n: 0, ms: 0 }, tm: '' };
-      rec.a = rec.a || {}; rec.q = rec.q || {}; rec.fl = rec.fl || {}; rec.bl = rec.bl || { n: 0, ms: 0 }; rec.s = arrv(rec.s); rec.ch = arrv(rec.ch);
+      rec.a = rec.a || {}; rec.q = rec.q || {}; rec.fl = rec.fl || {}; rec.bl = rec.bl || { n: 0, ms: 0 }; rec.s = arrv(rec.s); rec.ch = arrv(rec.ch); rec.cv = arrv(rec.cv); rec.bw = arrv(rec.bw); rec.sd = arrv(rec.sd);
+      if (d.ses && !rec.sdp) { var sm = d.sure * 60000, jt = function () { return (Math.random() - .5) * .08 * sm; }; rec.sdp = [Math.round(.25 * sm + jt()), Math.round(.5 * sm + jt()), Math.round(.72 * sm + jt())]; }
       if (resume) { rec.bl.n++; }
       if (resume) { runStart(id, d, rec, imgs, k); return; }
       /* yeni başlangıç: kayıt sunucuya yazılamazsa sınav BAŞLATILMAZ (öğrenci cevapları kaybolmasın) */
@@ -1700,12 +1792,14 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
   };
   function runStart(id, d, rec, imgs, k) {
     var U0 = {}; Object.keys(rec.u || {}).forEach(function (q) { U0[q] = arrv(rec.u[q]).map(function (st) { return arrv(st).map(Number); }); }); rec.u = U0;
-    R = { id: id, d: d, rec: rec, imgs: imgs, k: k, pen: 0, cur: -1, cs: 0, hid: 0, sv: null, dead: rec.b + d.sure * 60000, fin: false };
+    R = { id: id, d: d, rec: rec, imgs: imgs, k: k, pen: 0, cur: -1, cs: 0, hid: 0, sv: null, dead: rec.b + d.sure * 60000, fin: false, cvOpen: 0, cvS: 0, cvAcc: 0, cvT0: 0, cvQ: -1, cvM: 0, la: 0, gaps: [], pend: null };
     var o = ov();
     o.innerHTML = '<div class="os-top"><b style="flex:1">' + E(d.ad) + '<\/b><span id="osW" style="color:#dc2626;font-weight:800;font-size:13px"><\/span><span class="os-tm" id="osT">--:--<\/span><button class="os-btn r" onclick="osnFin()">Sınavı Bitir<\/button><\/div>' +
-      '<div class="os-main"><div class="os-q" id="osQ"><\/div><div class="os-side"><div class="os-card" style="margin:0"><div class="os-qn" id="osQn"><\/div><div class="os-ans" id="osA" style="margin-top:10px"><\/div><div style="display:flex;gap:8px;margin-top:8px"><button class="os-btn g" style="flex:1" onclick="osnSet(\'\')">Temizle<\/button><button class="os-btn g" style="flex:1" id="osF" onclick="osnFlag()">🚩 İşaretle<\/button><\/div><\/div>' +
+      '<div class="os-main"><div class="os-q" id="osQ"><\/div><div class="os-side"><div class="os-card" style="margin:0"><div class="os-qn" id="osQn"><\/div><div class="os-ans" id="osA" style="margin-top:10px"><\/div><div style="display:flex;gap:8px;margin-top:8px">' + (d.cv ? '' : '<button class="os-btn g" style="flex:1" onclick="osnSet(\'\')">Temizle<\/button>') + '<button class="os-btn g" style="flex:1" id="osF" onclick="osnFlag()">🚩 İşaretle<\/button><\/div><\/div>' +
       '<div class="os-nav"><button class="os-btn g" onclick="osnGo(-1)">◀ Önceki<\/button><button class="os-btn" onclick="osnGo(1)">Sonraki ▶<\/button><\/div><div class="os-card" style="margin:0"><div class="os-pal" id="osP"><\/div><div class="os-lg" style="margin-top:6px">Mavi: cevaplı · Sarı: görüldü, boş · Turuncu çerçeve: işaretli<\/div><\/div><\/div><\/div>';
     document.addEventListener('visibilitychange', onVis); window.addEventListener('beforeunload', onUnload); document.addEventListener('keydown', onKey);
+    o.addEventListener('pointerdown', onAct, true); document.addEventListener('keydown', onAct, true);
+    if (d.cv) { var sh = document.createElement('div'); sh.id = 'osCvS'; o.appendChild(sh); }
     R.tick = setInterval(tick, 1000); R.hb = setInterval(function () { flush(); save(); }, 30000); tick();
     var first = 0; for (var i = 0; i < d.n; i++) { if (!rec.a[i]) { first = i; break; } }
     goTo(rec.s.length ? +(rec.s[rec.s.length - 1] || [])[0] || first : first, true); save();
@@ -1718,21 +1812,41 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     R.cur = i; R.cs = now(); var q = R.rec.q[i] = R.rec.q[i] || { t: 0, v: 0, c: 0 }; q.v = (q.v || 0) + 1; if (q.fv == null) q.fv = now() - R.rec.b;
     if (R.rec.s.length < 500) R.rec.s.push([i, now() - R.rec.b]); paint(true); soon();
   }
-  window.osnGo = function (dl) { if (R) goTo(R.cur + dl); };
-  window.osnJump = function (i) { if (R) goTo(i); };
-  window.osnSet = function (l) {
-    if (!R) return; var i = R.cur, rec = R.rec, prev = rec.a[i] || ''; if (l === prev) l = (l ? '' : prev); if (l === prev && !l) { paint(); return; }
+  window.osnGo = function (dl) { if (R && !R.cvOpen) goTo(R.cur + dl); };
+  window.osnJump = function (i) { if (R && !R.cvOpen) goTo(i); };
+  function setAt(i, l) {
+    var rec = R.rec, prev = rec.a[i] || ''; if (l === prev) l = (l ? '' : prev); if (l === prev && !l) { paint(); return; }
     var q = rec.q[i] = rec.q[i] || { t: 0, v: 0, c: 0 }, t = now() - rec.b;
     if (prev !== l) { if (prev) { q.c = (q.c || 0) + 1; } if (rec.ch.length < 800 && (prev || l)) rec.ch.push([i, prev, l, t]); }
-    if (l) { rec.a[i] = l; if (q.f == null) { q.f = t; q.fa = l; } q.la = l; } else delete rec.a[i];
+    if (l) { rec.a[i] = l; if (q.f == null) { q.f = t; q.fa = l; if (!R.d.cv && R.cs && R.cur === i) q.r = (q.t || 0) + (now() - R.cs); } q.la = l; if (R.cvOpen && prev !== l) R.cvM++; } else delete rec.a[i];
     paint(); soon();
+  }
+  window.osnSet = function (l) { if (!R || R.d.cv || R.cvOpen) return; setAt(R.cur, l); };
+  window.osnSetAt = function (i, l) { if (!R || !R.d.cv || !R.cvOpen || i < 0 || i >= R.d.n) return; setAt(i, l); cvPaint(); };
+  window.osnCv = function (on) {
+    if (!R || R.fin || !R.d.cv) return;
+    if (on && !R.cvOpen) { addT(); R.cs = 0; R.cvOpen = 1; R.cvS = R.hid ? 0 : now(); R.cvAcc = 0; R.cvT0 = now() - R.rec.b; R.cvQ = R.cur; R.cvM = 0; cvPaint(); var el = $('osCvS'); if (el) el.style.display = 'block'; soon(); }
+    else if (!on) cvClose();
   };
+  function cvClose() {
+    if (!R || !R.cvOpen) return; if (R.cvS) { R.cvAcc += now() - R.cvS; R.cvS = 0; } R.cvOpen = 0; var rc = R.rec; rc.cv = arrv(rc.cv); if (rc.cv.length < 300) rc.cv.push([R.cvT0, Math.round(R.cvAcc), R.cvQ, R.cvM]);
+    var el = $('osCvS'); if (el) el.style.display = 'none'; if (!R.hid && R.cur >= 0) R.cs = now(); paint(); soon();
+  }
+  function cvPaint() {
+    var el = $('osCvS'); if (!el || !R) return; var d = R.d, rec = R.rec, secs = '', off = 0, ds = (d.ders && d.ders.length) ? d.ders : [{ ad: 'Sorular', n: d.n }];
+    ds.forEach(function (ders) {
+      var n = Math.min(+ders.n || 0, d.n - off), rows = '', k, rn = Math.min(10, n); if (n <= 0) return;
+      for (k = 0; k < n; k++) { var i = off + k, a = rec.a[i] || ''; rows += '<div class="cvr' + (i === R.cvQ ? ' cur' : '') + '"><span class="cvn">' + (k + 1) + '<\/span>' + LET.slice(0, d.ch || 4).map(function (l) { return '<button class="' + (a === l ? 'on' : '') + '" onclick="osnSetAt(' + i + ',\'' + l + '\')">' + l + '<\/button>'; }).join('') + '<\/div>'; }
+      secs += '<div class="cvs"><div class="cvt">' + E(ders.ad || 'Ders') + ' <span>(' + n + ' soru)<\/span><\/div><div class="cvk" style="grid-template-rows:repeat(' + rn + ',auto)">' + rows + '<\/div><\/div>'; off += n;
+    });
+    el.innerHTML = '<div class="cvh"><b style="flex:1">📄 Cevap Kağıdı<\/b><span style="font-size:12px;color:#64748b">Aynı harfe tekrar dokunursan cevap silinir<\/span><button class="os-btn" onclick="osnCv(0)">Soruya dön ▶<\/button><\/div><div class="cvg">' + secs + '<\/div>';
+  }
   window.osnFlag = function () { if (!R) return; var f = R.rec.fl; if (f[R.cur]) delete f[R.cur]; else f[R.cur] = 1; paint(); soon(); };
   function paint(img) {
     var d = R.d, i = R.cur, rec = R.rec, a = rec.a[i] || '';
     if (img) { var im = R.imgs[i], q = $('osQ'); q.innerHTML = '<div class="os-tools"><button id="osPen" onclick="osnPen(1)">✏️ Altını çiz<\/button><button id="osEr" onclick="osnPen(2)">🧽 Sil<\/button><button onclick="osnPenClr()">Bu sorudaki çizgileri sil<\/button><\/div>' + (im && im.i ? '<div class="os-iw"><img id="osImg" src="' + im.i + '" alt="Soru ' + (i + 1) + '"><canvas id="osCv"><\/canvas><\/div>' : '<div style="padding:80px 10px;color:#64748b">Bu sorunun görseli yüklenmemiş.<\/div>'); q.scrollTop = 0; penInit(); }
     $('osQn').textContent = 'Soru ' + (i + 1) + ' / ' + d.n + (dersOf(d, i) ? ' · ' + dersOf(d, i) : '');
-    $('osA').innerHTML = LET.slice(0, d.ch || 4).map(function (l) { return '<button class="' + (a === l ? 'on' : '') + '" onclick="osnSet(\'' + l + '\')">' + l + '<\/button>'; }).join('');
+    $('osA').innerHTML = d.cv ? '<div style="width:100%;font-size:13px;color:#334155;margin-bottom:6px">Cevabını <b>Cevap Kağıdı<\/b>na işaretle.<\/div><button class="os-btn gr" style="width:100%;font-size:15px!important;height:auto!important;min-width:0;padding:12px 6px;white-space:nowrap" onclick="osnCv(1)">📄 Cevap Kağıdını Aç<\/button>' : LET.slice(0, d.ch || 4).map(function (l) { return '<button class="' + (a === l ? 'on' : '') + '" onclick="osnSet(\'' + l + '\')">' + l + '<\/button>'; }).join('');
     $('osF').style.background = rec.fl[i] ? '#fed7aa' : ''; var ph = '';
     for (var j = 0; j < d.n; j++) { var qq = rec.q[j], cl = (rec.a[j] ? 'a' : qq && qq.v ? 'v' : '') + (rec.fl[j] ? ' f' : '') + (j === i ? ' c' : ''); ph += '<button class="' + cl + '" onclick="osnJump(' + j + ')">' + (j + 1) + '<\/button>'; }
     $('osP').innerHTML = ph;
@@ -1766,23 +1880,31 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     if (R.rec.u[R.cur].length !== n0) { soon(); penDraw(); }
   }
   window.osnPenClr = function () { if (!R || !(R.rec.u[R.cur] || []).length) return; R.rec.u[R.cur] = []; soon(); penDraw(); };
-  function tick() { if (!R || R.fin) return; var left = R.dead - now(), t = $('osT'); if (t) { t.textContent = clock(left); t.className = 'os-tm' + (left < 300000 ? ' w' : ''); } if (left <= 0) finish('sure'); }
+  function tick() { if (!R || R.fin) return; var left = R.dead - now(), t = $('osT'); if (t) { t.textContent = clock(left); t.className = 'os-tm' + (left < 300000 ? ' w' : ''); } if (left <= 0) finish('sure'); else sesCheck(); }
   var T1 = 0; function soon() { clearTimeout(T1); T1 = setTimeout(function () { flush(); save(); }, 2500); }
-  function save(cb) { if (!R || !cloud()) { if (cb) cb(false); return; } var p; try { p = ref('onlineSnc/' + R.id + '/' + R.k).set(clean(R.rec)); } catch (e) { if (cb) cb(false); return; } p.then(function () { var w = $('osW'); if (w) w.textContent = ''; if (cb) cb(true); }, function (e) { var w = $('osW'); if (w) w.textContent = '⚠ Kaydedilemedi'; if (cb) cb(false, e); }); }
+  function save(cb) { if (!R || !cloud()) { if (cb) cb(false); return; } if (R.gaps && R.gaps.length >= 5) R.rec.gm = Math.round(median(R.gaps)); var p; try { p = ref('onlineSnc/' + R.id + '/' + R.k).set(clean(R.rec)); } catch (e) { if (cb) cb(false); return; } p.then(function () { var w = $('osW'); if (w) w.textContent = ''; if (cb) cb(true); }, function (e) { var w = $('osW'); if (w) w.textContent = '⚠ Kaydedilemedi'; if (cb) cb(false, e); }); }
   function onVis() {
     if (!R || R.fin) return;
-    if (document.hidden) { addT(); R.hid = now(); R.cs = 0; R.rec.bl.n = (R.rec.bl.n || 0) + 1; save(); }
-    else if (R.hid) { R.rec.bl.ms = (R.rec.bl.ms || 0) + (now() - R.hid); R.hid = 0; R.cs = now(); }
+    if (document.hidden) { addT(); if (R.cvOpen && R.cvS) { R.cvAcc += now() - R.cvS; R.cvS = 0; } R.hid = now(); R.cs = 0; R.rec.bl.n = (R.rec.bl.n || 0) + 1; save(); }
+    else if (R.hid) { var dm = now() - R.hid; R.rec.bl.ms = (R.rec.bl.ms || 0) + dm; R.rec.bw = arrv(R.rec.bw); if (R.rec.bw.length < 60) R.rec.bw.push([R.hid - R.rec.b, dm]); R.hid = 0; R.cs = R.cvOpen ? 0 : now(); if (R.cvOpen) R.cvS = now(); }
   }
   function onUnload(e) { if (R && !R.fin) { flush(); save(); e.preventDefault(); e.returnValue = ''; return ''; } }
   function onKey(e) { if (!R || R.fin) return; var k = e.key.toUpperCase(); if (k === 'ARROWRIGHT') osnGo(1); else if (k === 'ARROWLEFT') osnGo(-1); else if (LET.indexOf(k) > -1 && LET.indexOf(k) < (R.d.ch || 4)) osnSet(k); }
+  function onAct() {
+    if (!R || R.fin) return; var rel = now() - R.rec.b; if (R.la) { var g = rel - R.la; if (g > 400 && g < 300000 && R.gaps.length < 600) R.gaps.push(g); } R.la = rel;
+    if (R.pend && R.pend.r == null) { R.pend.r = rel - R.pend.t; R.pend = null; }
+  }
+  var AC = null;
+  function acInit() { try { var C = window.AudioContext || window.webkitAudioContext; if (C) { AC = AC || new C(); if (AC.state === 'suspended') AC.resume(); } } catch (e) {} }
+  function beep() { if (!AC) return false; try { if (AC.state === 'suspended') AC.resume(); var t = AC.currentTime; [0, .28].forEach(function (d) { var o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = 880; g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(.35, t + d + .02); g.gain.exponentialRampToValueAtTime(.0001, t + d + .2); o.connect(g); g.connect(AC.destination); o.start(t + d); o.stop(t + d + .22); }); return AC.state === 'running'; } catch (e) { return false; } }
+  function sesCheck() { var rc = R.rec, p = arrv(rc.sdp); if (!R.d.ses || R.hid || !p.length) return; var ix = arrv(rc.sd).length, rel = now() - rc.b; if (ix < p.length && rel >= p[ix] && rel < R.d.sure * 60000 - 60000) { var ok = beep(); rc.sd = arrv(rc.sd); rc.sd.push({ p: p[ix], t: rel, q: R.cur, ib: rel - (R.la || 0), sm: ok ? 0 : 1 }); R.pend = rc.sd[rc.sd.length - 1]; soon(); } }
   window.osnFin = function () {
-    if (!R) return; var bos = 0, fl = 0; for (var i = 0; i < R.d.n; i++) { if (!R.rec.a[i]) bos++; if (R.rec.fl[i]) fl++; }
+    if (!R) return; if (R.cvOpen) cvClose(); var bos = 0, fl = 0; for (var i = 0; i < R.d.n; i++) { if (!R.rec.a[i]) bos++; if (R.rec.fl[i]) fl++; }
     if (!confirm((bos ? bos + ' soru BOŞ' : 'Tüm sorular cevaplı') + (fl ? ', ' + fl + ' soru işaretli' : '') + '. Sınavı bitirmek istiyor musun? Bitirdikten sonra geri dönemezsin.')) return; finish('elle');
   };
   function finish(tm) {
-    if (!R || R.fin) return; R.fin = true; flush(); clearInterval(R.tick); clearInterval(R.hb); clearTimeout(T1);
-    document.removeEventListener('visibilitychange', onVis); window.removeEventListener('beforeunload', onUnload); document.removeEventListener('keydown', onKey);
+    if (!R || R.fin) return; if (R.cvOpen) cvClose(); R.fin = true; flush(); clearInterval(R.tick); clearInterval(R.hb); clearTimeout(T1);
+    document.removeEventListener('visibilitychange', onVis); window.removeEventListener('beforeunload', onUnload); document.removeEventListener('keydown', onKey); document.removeEventListener('keydown', onAct, true); try { $('osOv').removeEventListener('pointerdown', onAct, true); } catch (e) {}
     var rec = R.rec; rec.bit = now(); rec.tm = tm; if (R.hid) { rec.bl.ms = (rec.bl.ms || 0) + (now() - R.hid); R.hid = 0; }
     var o = ov(), id = R.id, d = R.d; o.innerHTML = '<div class="os-top"><b>Sınav tamamlandı<\/b><\/div><div class="os-wrap"><div class="os-card" id="osFin">Kaydediliyor…<\/div><\/div>';
     var tries = 0, go = function () { save(function (ok) { if (ok) { $('osFin').innerHTML = '✅ Sınavın kaydedildi. Teşekkürler!<br><br><button class="os-btn gr" onclick="osnOpenStu()">Sınavlarım<\/button>'; R = null; if (UI.stu && UI.stu[id]) UI.stu[id].rec = rec; } else if (++tries < 6) { $('osFin').textContent = 'Kaydedilemedi, tekrar deneniyor… (' + tries + ')'; setTimeout(go, 3000); } else { $('osFin').innerHTML = '❌ Sınav kaydedilemedi. İnternet bağlantını kontrol et; bu ekranı KAPATMA.<br><br><button class="os-btn" onclick="osnRetry()">Tekrar dene<\/button>'; window.osnRetry = function () { tries = 0; go(); }; } }); }; go();
