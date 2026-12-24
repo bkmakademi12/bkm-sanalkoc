@@ -1291,7 +1291,7 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     var rows = P.rows.map(function (r, i) { return { ad: r.ad, p: r.nums[pi], sira: i + 1, sn: r.sn || '' }; }).filter(function (r) { return isFinite(r.p); });
     var sel = rows.slice(); if (I.min !== '' && I.min != null) sel = sel.filter(function (r) { return r.p >= I.min; }); if (I.mod === 'ilk') { if (I.olc === 'puan') sel.sort(function (a, b) { return b.p - a.p; }); sel = sel.slice(0, I.n); }
     sel.forEach(function (r) {
-      var nk = nameKey(r.ad), ex = (idx[nk] || []).slice().sort(function (a, b) { return (okulKey(D.aday[b].okul) === ok ? 1 : 0) - (okulKey(D.aday[a].okul) === ok ? 1 : 0); }), cands = ex.map(function (id) { return { id: id, s: compat(D.aday[id], r, ok) ? 1 : 0.4 }; });
+      var nk = nameKey(r.ad), ex = (idx[nk] || []).filter(function (id) { return okulKey(D.aday[id].okul) === ok; }).sort(function (a, b) { return (okulKey(D.aday[b].okul) === ok ? 1 : 0) - (okulKey(D.aday[a].okul) === ok ? 1 : 0); }), cands = ex.map(function (id) { return { id: id, s: compat(D.aday[id], r, ok) ? 1 : 0.4 }; });
       similar(r.ad, ok).forEach(function (c) { if (!cands.some(function (x) { return x.id === c.id; })) { var A = D.aday[c.id]; if (!(c.s >= 0.85 && compat(A, r, ok) && A.sinif && r.sn)) c = { id: c.id, s: Math.min(c.s, 0.6) }; cands.push(c); } });
       cands.sort(function (a, b) { return b.s - a.s; });
       r.cands = cands.slice(0, 6); r.act = cands.length && cands[0].s >= 0.75 ? 'm:' + cands[0].id : 'new';
