@@ -1083,7 +1083,9 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     var h = '<div class="kt-top"><b class="t"><i class="fa-solid fa-user-graduate"><\/i> Kayıt Takip<\/b><span style="color:#64748b;font-size:12px">Okul sınav sonuçları · aday öğrenci gelişimi<\/span><span style="flex:1"><\/span><button class="kt-b gr" onclick="ktImport()"><i class="fa-solid fa-file-pdf"><\/i> PDF’den Sonuç Yükle<\/button><button class="kt-b" onclick="ktAday(\'\')">+ Aday Ekle<\/button><button class="kt-b g" title="Aynı adlı farklı öğrencilerin birleştiği kartları ayırır" onclick="ktAyir()">Karışmış Kartları Ayır<\/button><button class="kt-b g" onclick="ktClose()">Kapat<\/button><\/div><div class="kt-w">' +
       '<div class="kt-tabs"><button class="' + (UI.tab === 'aday' ? 'on' : '') + '" onclick="ktTab(\'aday\')">Aday Öğrenciler (' + Object.keys(D.aday).length + ')<\/button><button class="' + (UI.tab === 'sinav' ? 'on' : '') + '" onclick="ktTab(\'sinav\')">Yüklenen Sınavlar (' + Object.keys(D.sinav).length + ')<\/button><\/div>';
     h += UI.tab === 'aday' ? vAday() : vSinav();
+    var st = ov.scrollTop, sl = ov.scrollLeft, cs = [].map.call(ov.querySelectorAll('.kt-card'), function (c) { return [c.scrollTop, c.scrollLeft]; });
     ov.innerHTML = h + '<\/div>';
+    ov.scrollTop = st; ov.scrollLeft = sl; [].forEach.call(ov.querySelectorAll('.kt-card'), function (c, i) { if (cs[i]) { c.scrollTop = cs[i][0]; c.scrollLeft = cs[i][1]; } });
     var q = $('ktQ'); if (q && UI._focus) { q.focus(); try { q.setSelectionRange(q.value.length, q.value.length); } catch (e) {} UI._focus = false; }
   }
   window.ktTab = function (t) { UI.tab = t; draw(); };
@@ -1237,10 +1239,11 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
         '<button class="kt-b g" onclick="ktStep(1)">← Geri<\/button><button class="kt-b" onclick="ktMatch()">İleri: Öğrencileri Eşleştir →<\/button>', 820);
     } else if (I.step === 3) {
       var R = I.sel, nm = 0, nn = 0, nw = 0; R.forEach(function (r) { if (r.act === 'skip') return; if (r.act === 'new') nn++; else nm++; });
-      var big = R.some(function (r) { return r.p > I.max; });
+      var big = R.some(function (r) { return r.p > I.max; }), skOf = function (r) { if (r.act === 'skip') return 'atla'; if (r.act === 'new') return 'yeni'; var c = r.cands.filter(function (c) { return 'm:' + c.id === r.act; })[0]; return c && c.s === 1 ? 'eslesti' : 'benzer'; }, cnt = { eslesti: 0, yeni: 0, benzer: 0, atla: 0 }; R.forEach(function (r) { cnt[skOf(r)]++; });
       mo('Eşleştirme ve aktarım', '<div class="kt-info"><b>' + E(I.okul) + '<\/b> · ' + E(I.ad) + ' · ' + dt(I.tarih) + ' — ' + R.length + ' öğrenci alındı' + ((I.min !== '' && I.min != null ? ' (puanı ' + I.min + ' ve üzeri' + (I.mod === 'ilk' ? ', ilk ' + I.n + ' · ' + (I.olc === 'puan' ? 'en yüksek puana göre' : 'liste sırasına göre') : '') + ')' : (I.mod === 'ilk' ? ' (ilk ' + I.n + ', ' + (I.olc === 'puan' ? 'en yüksek puana göre' : 'liste sırasına göre') + ')' : ' (listenin tamamı)'))) + '. Önceden kayıtlı adaylar adına göre otomatik bulundu. Adı yanlış yazılmış öğrenciler için o okuldaki benzer adlar (%) listelenir; listede yoksa “Başka aday seç…” ile arayın.<\/div>' +
         (big ? '<div class="kt-info kt-warn">Bazı puanlar tam puandan (' + I.max + ') büyük. Puanlar 500’lük vb. ise 1. adıma dönüp “Tam puan”ı düzeltin.<\/div>' : '') +
-        '<div class="kt-card" style="max-height:52vh"><table class="kt-t"><thead><tr><th>#<\/th><th>PDF’deki ad<\/th><th class="c">Puan<\/th><th>Durum<\/th><th>İşlem<\/th><\/tr><\/thead><tbody>' + R.map(function (r, i) {
+        '<div class="kt-card" style="max-height:52vh"><table class="kt-t"><thead><tr><th>#<\/th><th>PDF’deki ad<\/th><th class="c">Puan<\/th><th>Durum<br><select class="kt-in" style="padding:2px 6px;font-size:12px;min-width:130px" onchange="ktFl(this.value)"><option value="">Tümü (' + R.length + ')<\/option><option value="yeni"' + (I.fl === 'yeni' ? ' selected' : '') + '>Yeni (' + cnt.yeni + ')<\/option><option value="benzer"' + (I.fl === 'benzer' ? ' selected' : '') + '>Benzer — kontrol (' + cnt.benzer + ')<\/option><option value="eslesti"' + (I.fl === 'eslesti' ? ' selected' : '') + '>Eşleşti (' + cnt.eslesti + ')<\/option><option value="atla"' + (I.fl === 'atla' ? ' selected' : '') + '>Atlanacak (' + cnt.atla + ')<\/option><\/select><\/th><th>İşlem<\/th><\/tr><\/thead><tbody>' + R.map(function (r, i) {
+          if (I.fl && skOf(r) !== I.fl) return '';
           var cs = r.cands.slice(); if (r.act.indexOf('m:') === 0 && !cs.some(function (c) { return 'm:' + c.id === r.act; })) cs.unshift({ id: r.act.slice(2), s: -1 });
           var opts = '<option value="skip"' + (r.act === 'skip' ? ' selected' : '') + '>Atla<\/option><option value="new"' + (r.act === 'new' ? ' selected' : '') + '>Yeni aday olarak ekle<\/option>' + cs.map(function (c) { var A = D.aday[c.id]; return '<option value="m:' + c.id + '"' + (r.act === 'm:' + c.id ? ' selected' : '') + '>' + (c.s === 1 ? '✓ ' : '≈ ') + E(A.ad) + (c.s >= 0 && c.s < 1 ? ' (%' + Math.round(c.s * 100) + ')' : '') + (okulKey(A.okul) !== okulKey(I.okul) ? ' — ' + E(A.okul) : '') + '<\/option>'; }).join('') + '<option value="pick">🔎 Başka aday seç…<\/option>';
           var cur = r.act.indexOf('m:') === 0 ? cs.filter(function (c) { return 'm:' + c.id === r.act; })[0] : null, st = r.act === 'skip' ? '<span style="color:#94a3b8">atlanacak<\/span>' : r.act === 'new' ? '<span style="color:#2563eb;font-weight:700">yeni<\/span>' : (cur && cur.s === 1 ? '<span style="color:#16a34a;font-weight:700">eşleşti<\/span>' : '<span style="color:#d97706;font-weight:700">benzer — kontrol edin<\/span>');
@@ -1250,6 +1253,7 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     }
   }
   window.ktModCh = function () { var m = $('kiMod').value; $('kiNw').style.display = m === 'ilk' ? '' : 'none'; $('kiOw').style.display = m === 'ilk' ? '' : 'none'; };
+  window.ktFl = function (v) { UI.imp.fl = v; var c = document.querySelector('#ktMb .kt-card'); stepRender(); c = document.querySelector('#ktMb .kt-card'); if (c) c.scrollTop = 0; };
   window.ktStep = function (n) { var I = UI.imp; if (!I) return; if (I.step === 1) impRead(); I.step = n; stepRender(); };
   window.ktPi = function (c) { UI.imp.pi = c; stepRender(); };
   window.ktImpRead = function () {
@@ -1292,7 +1296,7 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
       cands.sort(function (a, b) { return b.s - a.s; });
       r.cands = cands.slice(0, 6); r.act = cands.length && cands[0].s >= 0.75 ? 'm:' + cands[0].id : 'new';
     });
-    I.sel = sel; I.step = 3;
+    I.sel = sel; I.step = 3; I.fl = '';
     try { var pr = {}; pr[okulKey(I.okul)] = { i: pi, k: P.k }; D.profil[okulKey(I.okul)] = pr[okulKey(I.okul)]; } catch (e) {}
     stepRender();
   };
