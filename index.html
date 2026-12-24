@@ -969,7 +969,9 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
   function toNum(t) { t = String(t).trim(); if (t.indexOf(',') > -1) t = t.replace(/\./g, '').replace(',', '.'); return parseFloat(t); }
   /* bir sayfanın metin parçalarını satırlara, satırları hücrelere ayırır */
   function linesOf(items) {
-    var its = items.filter(function (i) { return i.str && String(i.str).trim() !== ''; }).map(function (i) { return { t: String(i.str), x: i.transform[4], y: i.transform[5], w: i.width || 0, h: Math.abs(i.transform[3]) || i.height || 10 }; });
+    var its = items.filter(function (i) { return i.str && String(i.str).trim() !== ''; }).map(function (i) { var t = i.transform, w = i.width || 0;
+      if (Math.abs(t[0]) < Math.abs(t[1])) { /* sayfa 90° döndürülmüş (yatay yazdırılmış PDF) */ var hh = Math.abs(t[1]) || i.height || 10; return t[1] > 0 ? { t: String(i.str), x: t[5], y: -t[4], w: w, h: hh } : { t: String(i.str), x: -t[5], y: t[4], w: w, h: hh }; }
+      return { t: String(i.str), x: t[4], y: t[5], w: w, h: Math.abs(t[3]) || i.height || 10 }; });
     its.sort(function (a, b) { return b.y - a.y || a.x - b.x; });
     var lines = [], cur = null;
     its.forEach(function (it) { if (cur && Math.abs(cur.y - it.y) <= Math.max(2, it.h * 0.4)) cur.its.push(it); else { cur = { y: it.y, its: [it] }; lines.push(cur); } });
@@ -991,7 +993,8 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     var tk = cells.join(' ').replace(/([A-Za-zÇĞİÖŞÜçğıöşü*])(\d-[A-Za-z])/g, '$1 $2').split(/\s+/).filter(function (x) { return x !== ''; }), pu = null, k, ad = [], on = false, off = false;
     for (k = 0; k < tk.length; k++) if (KT_P3.test(tk[k]) || KT_P2.test(tk[k])) { var v = toNum(tk[k].replace('.', ',')); if (v <= 500.001 && (pu == null || v > pu)) pu = v; }
     if (pu == null) return null;
-    for (k = 0; k < tk.length && !off; k++) { var t = tk[k]; if (KT_AL.test(t) && !STOP[fold(t)]) { ad.push(t); on = true; } else if (on) off = true; }
+    var end = 0; for (k = 0; k < tk.length && !off; k++) { var t = tk[k]; if (KT_AL.test(t) && !STOP[fold(t)]) { ad.push(t); on = true; end = k + 1; } else if (on) off = true; }
+    if (ad.length >= 2 && /^[AB]$/.test(ad[ad.length - 1]) && /^\d{1,2}-[A-Za-zÇĞİÖŞÜ]$/.test(tk[end] || '')) ad.pop();
     var nm = ad.join(' ').replace(/\s+/g, ' ').trim(), f = fold(nm);
     if (nm.length < 3 || f.indexOf('ORTALAMA') > -1 || f.indexOf('TOPLAM') > -1 || f.indexOf('OKUL') > -1) return null;
     var cm = /(?:^|\s)(\d{1,2}-[A-Za-zÇĞİÖŞÜ])(?=\s|$)/.exec(tk.join(' '));
