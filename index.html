@@ -34163,8 +34163,8 @@ return req("index"); })();
       var hkod = ''; try { hkod = (window.BKMYIL && BKMYIL.HOSTKOD && BKMYIL.HOSTKOD[BKMYIL.host]) || ''; if (hkod) last = hkod; } catch (e) {}
       f.innerHTML = '<div style="text-align:center;margin-bottom:10px"><img data-logo="1" alt="BKM Akademi" style="width:84px;height:84px;object-fit:contain;border-radius:18px" src="' + ((old.querySelector('img') || {}).src || './icon-192.png') + '"></div><h2 style="text-align:center">BKM Sanal Koç</h2><p>Kurum kodunuz, kullanıcı adınız (öğrenciler T.C. kimlik no) ve şifrenizle giriş yapın.</p>' +
         '<input id="bkmGateNK" type="text" placeholder="Kurum kodu" autocomplete="organization" value="' + esc(last) + '"' + (hkod ? ' style="display:none"' : '') + '>' +
-        '<input id="bkmGateNU" type="text" placeholder="Kullanıcı adı / T.C. kimlik no" autocomplete="username" required>' +
-        '<input id="bkmGateNP" type="password" placeholder="Şifre" autocomplete="current-password" required>' +
+        '<input id="bkmGateNU" name="username" type="text" placeholder="Kullanıcı adı / T.C. kimlik no" autocomplete="username" required>' +
+        '<input id="bkmGateNP" name="password" type="password" placeholder="Şifre" autocomplete="current-password" required>' +
         '<div class="e" id="bkmGateNM"></div><button type="submit" id="bkmGateNB">Giriş yap</button>' +
         '<div style="text-align:center;margin-top:12px"><a href="#" id="bkmGateNL" style="font-size:12px;color:#64748b">Yönetici e-postası ile giriş</a></div>';
       try {
@@ -34199,7 +34199,11 @@ return req("index"); })();
         }).then(function(em) {
           try { sessionStorage.setItem(PK, JSON.stringify({ k: k, u: un, p: pw, t: Date.now(), s: isStu ? 1 : 0 })); } catch (e) {}
           try { localStorage.removeItem('bkm_active_session_user'); localStorage.removeItem('bkm_auto_login_user_v14'); } catch (e) {}
-          return a.signInWithEmailAndPassword(em, pw);
+          return a.signInWithEmailAndPassword(em, pw).then(function(rs) {
+            /* v613: tarayıcının "şifreyi kaydet" önerisi (sayfa yenilendiği için form gönderimi tek başına yetmiyor) */
+            try { if (window.PasswordCredential && navigator.credentials && navigator.credentials.store) navigator.credentials.store(new PasswordCredential({ id: un, password: pw, name: un })); } catch (eC) {}
+            return rs;
+          });
         }).catch(function(er) {
           try { sessionStorage.removeItem(PK); } catch (e) {}
           var c = (er && er.code) || '';
