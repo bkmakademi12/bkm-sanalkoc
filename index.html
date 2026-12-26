@@ -34232,7 +34232,7 @@ return req("index"); })();
     var iv = setInterval(function() {
       try {
         if (!fired) {
-          var ok = Array.isArray(window.usersData) && window.usersData.length > 0 && (!(window.BKMYIL && window.BKMYIL.ORG) || (window.KURUMLAR && window.KURUMLAR.loaded)) && document.getElementById('loginUsername') && document.getElementById('loginPassword') && typeof handleLogin === 'function';
+          var ok = Array.isArray(window.usersData) && window.usersData.length > 0 && (function() { try { var uq = cleanUserStr(p.u); return window.usersData.some(function(x) { return x && x.username && cleanUserStr(x.username) === uq; }) || Date.now() - t0 > 20000; } catch (e) { return true; } })() && (!(window.BKMYIL && window.BKMYIL.ORG) || (window.KURUMLAR && window.KURUMLAR.loaded)) && document.getElementById('loginUsername') && document.getElementById('loginPassword') && typeof handleLogin === 'function';
           if (ok) {
             fired = true;
             var kk = document.querySelectorAll('[id=loginKurum]'); for (var i = 0; i < kk.length; i++) kk[i].value = p.k || kk[i].value;
