@@ -9753,6 +9753,7 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     function deleteTeacher(username) {
       const tc = usersData.find(u => u.username === username);
       if (tc && confirm(`${tc.name} öğretmen sistemden silinsin mi?`)) {
+        try { bkmMarkDel(username); } catch (e) {}
         usersData = usersData.filter(u => u.username !== username);
         saveData();
         renderTeacherList();
@@ -23825,7 +23826,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
     var p = PK.id && O.pk.list[PK.id]; if (!p) return; var u = pkPwUser(p); if (!u) return;
     if (u.role === 'admin' || String(u.username).toLowerCase() === 'admin') { alert('Yönetici hesabı buradan silinemez.'); return; }
     if (!confirm(u.name + ' (' + u.username + ') giriş hesabı silinsin mi?\nPersonel kaydı silinmez; yeni hesap daha sonra bu formdan açılabilir.')) return;
-    var un = u.username;
+    var un = u.username; try { bkmMarkDel(un); } catch (e) {}
     usersData = usersData.filter(function(x) { return x !== u; }); try { saveData(); } catch (e) {}
     try { if (fbDb && isCloudReady) fbDb.ref('passwordOverrides/' + encodeURIComponent(un).replace(/\./g, '%2E')).remove(); } catch (e) {}
     p.hesap = ''; p.upd = Date.now(); put('kursPersonel/' + PK.id, p); PK.d.hesap = ''; PK.acc = false;
@@ -34683,6 +34684,29 @@ return req("index"); })();
     return ow.apply(this, arguments);
   };
   window.bkmDenied = function() { try { return JSON.stringify(D, null, 1); } catch (e) { return '{}'; } };
+})();
+</script>
+<script>
+// v612: personel silme işareti (sunucu koruması bilerek silinen kaydı geri eklemesin)
+window.bkmMarkDel = function(un) { try { if (fbDb && isCloudReady) fbDb.ref('usersDeleted/' + encodeURIComponent(String(un)).replace(/\./g, '%2E')).set({ ts: Date.now(), by: (currentUser && currentUser.username) || '' }); } catch (e) {} };
+// v611: giriş hangi yoldan olursa olsun (Firebase girişi sonrası otomatik giriş, oturum geri yükleme) personel hesabı bu cihazda "kayıtlı hesaplar"a eklenir
+(function() {
+  try {
+    var _u = updateAuthUI;
+    updateAuthUI = function() {
+      var r = _u.apply(this, arguments);
+      try {
+        if (currentUser && currentUser.username && currentUser.role !== 'student') {
+          var c = document.getElementById('rememberMeCheckbox');
+          if (!c || c.checked) {
+            var s = JSON.parse(localStorage.getItem('bkm_saved_accounts_v14') || '[]');
+            if (!s.some(function(x) { return x && x.username && x.username.toLowerCase() === String(currentUser.username).toLowerCase(); })) saveRememberedAccount(currentUser);
+          }
+        }
+      } catch (e) {}
+      return r;
+    };
+  } catch (e) {}
 })();
 </script>
 </body>
