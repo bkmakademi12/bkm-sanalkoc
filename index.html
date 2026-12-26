@@ -28097,11 +28097,12 @@ window.BKM_OKUL_PROJE = ["Cumhuriyet Kız Anadolu İmam Hatip Lisesi (Proje Okul
     o.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:760px;width:100%;max-height:94vh;overflow:auto;padding:16px;box-sizing:border-box;font-family:inherit">' +
       '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="flex:1;font-size:18px">📨 Veli Bilgilendirme Mesajları</b><button type="button" onclick="document.getElementById(\'kmsgOv\').remove()" style="border:0;background:#e2e8f0;border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:800">✕</button></div>' +
       '<div style="background:#fff7ed;border:1px solid #fed7aa;border-left:5px solid #FF7F00;border-radius:12px;padding:9px 12px;font-size:12.5px;line-height:1.55;color:#334155;margin-bottom:10px">Öğrencinin portal hesabı (kullanıcı adı ve şifre) oluşunca, kayıtlı veli telefonu için <b>"kaydınız yapılmıştır"</b> mesajı otomatik olarak bu listeye eklenir. SMS entegrasyonu bağlandığında bu bekleyenler kendiliğinden SMS gidecek. Şimdilik her satırdan <b>WhatsApp</b> veya <b>SMS uygulamasıyla</b> tek dokunuşla gönderebilirsiniz.</div>' +
+      (window.bkmNgBar ? window.bkmNgBar() : '') +
       '<details style="margin-bottom:10px;border:1px solid #d6e1f0;border-radius:12px;padding:8px 10px"><summary style="cursor:pointer;font-weight:800;color:#0201E3">✏ Mesaj şablonu</summary><div style="font-size:12px;color:#64748b;margin:6px 0">Kullanılabilir alanlar: {{VELI_ADI}} {{OGRENCI_ADI}} {{KURUM}} {{KULLANICI_ADI}} {{SIFRE}} {{SITE}}</div><textarea id="kmsgTpl" rows="5" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #9db4d6;border-radius:10px;font-size:13px">' + esc(tpl()) + '</textarea><div style="margin-top:6px">' + BT('💾 Şablonu kaydet (bekleyenlere de uygula)', 'kmsgTplSave()') + BT('↺ Varsayılana dön', 'kmsgTplDef()', '#64748b') + '</div></details>' +
       '<div style="margin-bottom:8px">' + tab('bekliyor', 'Bekleyen (' + nb + ')') + tab('gonderildi', 'Gönderilen (' + ng + ')') + tab('hepsi', 'Hepsi') + (nb ? BT('⬇ Bekleyenleri CSV indir (toplu SMS için)', 'kmsgCsv()', '#16a34a') : '') + '</div>' +
       (l.length ? l.map(function(e) { var m = e.durum === 'bekliyor' ? msgOf(e) : (e.mesaj || msgOf(e)), noT = !e.tel;
-        return '<div style="border:1px solid #d6e1f0;border-left:5px solid ' + (e.durum === 'bekliyor' ? '#FF7F00' : '#16a34a') + ';border-radius:12px;padding:9px 11px;margin-bottom:8px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b style="flex:1;min-width:160px">' + esc(e.ogr) + ' <small style="color:#64748b;font-weight:600">· ' + esc(e.veli || 'Veli') + (e.yakin ? ' (' + esc(e.yakin) + ')' : '') + '</small></b><small style="color:' + (noT ? '#dc2626' : '#475569') + ';font-weight:700">' + (noT ? '⚠ Telefon yok' : '+' + esc(e.tel)) + '</small>' + (e.durum !== 'bekliyor' ? '<small style="color:#16a34a;font-weight:800">✓ ' + esc(e.kanal || 'gönderildi') + ' · ' + new Date(e.gts || e.ts).toLocaleDateString('tr-TR') + '</small>' : '') + '</div>' +
-          '<div style="font-size:12.5px;color:#334155;background:#f8fafc;border-radius:8px;padding:6px 8px;margin:6px 0;white-space:pre-wrap">' + esc(m) + '</div><div>' + (noT ? '' : BT('💬 WhatsApp', 'kmsgSend(\'' + e.id + '\',\'wa\')', '#16a34a') + BT('✉ SMS uygulaması', 'kmsgSend(\'' + e.id + '\',\'sms\')', '#2563eb')) + BT('📋 Kopyala', 'kmsgCopy(\'' + e.id + '\')', '#64748b') + (e.durum === 'bekliyor' ? BT('✓ Gönderildi say', 'kmsgMark(\'' + e.id + '\')', '#0f766e') : '') + BT('🗑', 'kmsgDel(\'' + e.id + '\')', '#dc2626') + '</div></div>'; }).join('') : '<div style="text-align:center;color:#64748b;padding:18px">Bu listede mesaj yok.</div>') + '</div>';
+        return '<div style="border:1px solid #d6e1f0;border-left:5px solid ' + (e.durum === 'bekliyor' ? '#FF7F00' : '#16a34a') + ';border-radius:12px;padding:9px 11px;margin-bottom:8px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b style="flex:1;min-width:160px">' + esc(e.ogr) + ' <small style="color:#64748b;font-weight:600">· ' + esc(e.veli || 'Veli') + (e.yakin ? ' (' + esc(e.yakin) + ')' : '') + '</small></b><small style="color:' + (noT ? '#dc2626' : '#475569') + ';font-weight:700">' + (noT ? '⚠ Telefon yok' : '+' + esc(e.tel)) + '</small>' + (e.sonHata && e.durum === 'bekliyor' ? '<small style="color:#dc2626;font-weight:700">⚠ ' + esc(e.sonHata) + '</small>' : '') + (e.durum !== 'bekliyor' ? '<small style="color:#16a34a;font-weight:800">✓ ' + esc(e.kanal || 'gönderildi') + ' · ' + new Date(e.gts || e.ts).toLocaleDateString('tr-TR') + '</small>' : '') + '</div>' +
+          '<div style="font-size:12.5px;color:#334155;background:#f8fafc;border-radius:8px;padding:6px 8px;margin:6px 0;white-space:pre-wrap">' + esc(m) + '</div><div>' + (noT ? '' : BT('💬 WhatsApp', 'kmsgSend(\'' + e.id + '\',\'wa\')', '#16a34a') + BT('✉ SMS uygulaması', 'kmsgSend(\'' + e.id + '\',\'sms\')', '#2563eb')) + BT('📋 Kopyala', 'kmsgCopy(\'' + e.id + '\')', '#64748b') + (e.durum === 'bekliyor' && !noT && window.bkmNgOk ? BT('📡 NetGSM ile gönder', 'bkmNgGonder([\'' + e.id + '\'])', '#7c3aed') : '') + (e.durum === 'bekliyor' ? BT('✓ Gönderildi say', 'kmsgMark(\'' + e.id + '\')', '#0f766e') : '') + BT('🗑', 'kmsgDel(\'' + e.id + '\')', '#dc2626') + '</div></div>'; }).join('') : '<div style="text-align:center;color:#64748b;padding:18px">Bu listede mesaj yok.</div>') + '</div>';
   }
   window.kmsgF = function(f) { V.f = f; draw(); };
   function ent(id) { return Q[id] ? Object.assign({ id: id }, Q[id]) : null; }
@@ -34711,6 +34712,90 @@ window.bkmMarkDel = function(un) { try { if (fbDb && isCloudReady) fbDb.ref('use
       return r;
     };
   } catch (e) {}
+})();
+</script>
+<script>
+// v614: NetGSM SMS entegrasyonu — panel, tek/toplu gönderim, otomatik gönderim anahtarları, gecikme SMS kancası
+(function() {
+  'use strict';
+  var URL = 'https://europe-west1-bkm-sanal-koc.cloudfunctions.net/smsApi', NG = { d: null, busy: false, err: '' };
+  var OTO = [['kayit', 'Kayıt sonrası kullanıcı adı + şifre mesajı', 0], ['bursBasvuru', 'Bursluluk: başvuru alındı mesajı', 1], ['bursSonuc', 'Bursluluk: sonuç mesajı', 1], ['bursGiris', 'Bursluluk: sınav giriş mesajı', 1]];
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function isAdm() { try { return !!(currentUser && currentUser.role === 'admin'); } catch (e) { return false; } }
+  function call(body) {
+    var u = window.firebase && firebase.auth && firebase.auth().currentUser;
+    if (!u) return Promise.resolve({ ok: false, mesaj: 'Firebase oturumu yok. Çıkış yapıp yönetici hesabıyla (Kurum kodu ile) yeniden girin.' });
+    return u.getIdToken().then(function(t) { return fetch(URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + t }, body: JSON.stringify(body) }); })
+      .then(function(r) { return r.json().catch(function() { return { ok: false, mesaj: 'Sunucu yanıtı okunamadı (' + r.status + ')' }; }); })
+      .catch(function(e) { return { ok: false, mesaj: 'Sunucuya ulaşılamadı: ' + e.message }; });
+  }
+  function redraw() { if (document.getElementById('kmsgOv') && typeof window.kmsgOpen === 'function') window.kmsgOpen(); }
+  function yenile() { if (NG.busy) return; NG.busy = true; call({ islem: 'durum' }).then(function(r) { NG.busy = false; if (r.ok) { NG.d = r; NG.err = ''; window.bkmNgOk = !!r.tanimli; } else NG.err = r.mesaj || 'Durum alınamadı'; redraw(); }); }
+  window.bkmNgYenile = yenile;
+  window.bkmNgBar = function() {
+    if (!isAdm()) return '';
+    if (!NG.d && !NG.err) { yenile(); return '<div style="font-size:12.5px;color:#64748b;margin-bottom:8px">NetGSM durumu kontrol ediliyor…</div>'; }
+    var h = '<div style="border:1px solid #c4b5fd;border-left:5px solid #7c3aed;border-radius:12px;padding:9px 12px;margin-bottom:10px;font-size:12.5px;line-height:1.6;background:#faf5ff">';
+    if (NG.err) return h + '<b>NetGSM</b>: <span style="color:#dc2626">' + esc(NG.err) + '</span> ' + btn('Tekrar dene', 'bkmNgReset()', '#64748b') + '</div>';
+    var d = NG.d;
+    if (!d.tanimli) h += '<b>📡 NetGSM bağlı değil.</b> Aşağıdaki "Ayarlar" bölümünden NetGSM API kullanıcı kodu, şifre ve mesaj başlığını kaydedin.';
+    else h += '<b>📡 NetGSM bağlı</b> · Başlık: <b>' + esc(d.header) + '</b> · Kullanıcı: ' + esc(d.kullanici) + (d.bakiye ? ' · Bakiye yanıtı: <b>' + esc(d.bakiye) + '</b>' : '') + '<div style="margin-top:6px">' +
+      btn('🧪 Test SMS gönder', 'bkmNgTest()', '#7c3aed') + btn('📡 Bekleyenlerin tümünü NetGSM ile gönder', 'bkmNgHepsi()', '#16a34a') + btn('↻ Yenile', 'bkmNgReset()', '#64748b') + '</div>';
+    h += '<details style="margin-top:8px"' + (d.tanimli ? '' : ' open') + '><summary style="cursor:pointer;font-weight:800;color:#7c3aed">⚙ Ayarlar ve otomatik gönderim</summary>';
+    h += '<div style="margin:8px 0;font-weight:800">Otomatik gönderim <span style="font-weight:500;color:#64748b">(açık olan türde, kuyruğa mesaj düştüğü anda NetGSM ile kendiliğinden gider)</span></div>';
+    OTO.forEach(function(o) { var on = !!(d.otomatik && d.otomatik[o[0]]); h += '<label style="display:block;margin:3px 0"><input type="checkbox" ' + (on ? 'checked ' : '') + (d.tanimli ? '' : 'disabled ') + 'onchange="bkmNgOto(\'' + o[0] + '\',this.checked)"> ' + esc(o[1]) + (o[2] ? ' <small style="color:#b45309">(velilere kendiliğinden gider; açmadan önce test edin)</small>' : '') + '</label>'; });
+    h += '<label style="display:block;margin:3px 0;color:#94a3b8"><input type="checkbox" disabled> Gecikmiş taksit hatırlatması ve doğum günü (zamanlı gönderim — sonraki adım)</label>';
+    h += '<div style="margin-top:10px;font-weight:800">NetGSM bilgileri</div><div style="color:#64748b;margin-bottom:4px">Şifre yalnızca sunucuya kaydedilir; tarayıcıya geri gösterilmez.</div>' +
+      '<input id="ngUc" placeholder="API kullanıcı kodu (850…)" autocomplete="off" style="padding:6px;border:1px solid #9db4d6;border-radius:8px;margin:2px"> ' +
+      '<input id="ngPw" type="password" placeholder="API şifresi" autocomplete="new-password" style="padding:6px;border:1px solid #9db4d6;border-radius:8px;margin:2px"> ' +
+      '<input id="ngHd" value="' + esc(d.header || 'BNGLBKMKRS') + '" placeholder="Mesaj başlığı" style="padding:6px;border:1px solid #9db4d6;border-radius:8px;margin:2px;width:130px"> ' +
+      '<input id="ngLm" type="number" min="1" max="5000" value="' + esc(d.gunlukLimit || 500) + '" title="Günlük en fazla mesaj" style="padding:6px;border:1px solid #9db4d6;border-radius:8px;margin:2px;width:80px"> <small>günlük sınır</small> ' + btn('💾 Kaydet', 'bkmNgKaydet()', '#7c3aed') + '</details></div>';
+    return h;
+  };
+  function btn(t, oc, c) { return '<button type="button" onclick="' + oc + '" style="padding:6px 10px;border:0;border-radius:8px;background:' + (c || '#0201E3') + ';color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;margin:2px">' + t + '</button>'; }
+  window.bkmNgReset = function() { NG.d = null; NG.err = ''; NG.busy = false; redraw(); };
+  window.bkmNgKaydet = function() {
+    var b = { islem: 'kaydet', usercode: (document.getElementById('ngUc').value || '').trim(), password: document.getElementById('ngPw').value || '', header: (document.getElementById('ngHd').value || '').trim(), gunlukLimit: document.getElementById('ngLm').value };
+    call(b).then(function(r) { if (r.ok) { alert('NetGSM bilgileri kaydedildi.'); NG.d = null; redraw(); } else alert(r.mesaj || 'Kaydedilemedi.'); });
+  };
+  window.bkmNgOto = function(t, on) {
+    if (on && /^burs/.test(t) && !confirm('Bu tür mesajlar başvuru sahibi velilere KENDİLİĞİNDEN SMS olarak gidecek. Test SMS ile denediniz mi? Açılsın mı?')) { redraw(); return; }
+    if (on && t === 'kayit' && !confirm('Kayıt sonrası oluşan kullanıcı adı ve şifre mesajı velilere kendiliğinden SMS olarak gidecek. Açılsın mı?')) { redraw(); return; }
+    var o = {}; o[t] = !!on; call({ islem: 'otomatik', otomatik: o }).then(function(r) { if (!r.ok) alert(r.mesaj || 'Kaydedilemedi.'); NG.d = null; redraw(); });
+  };
+  window.bkmNgTest = function() {
+    var tel = prompt('Test SMS hangi cep numarasına gönderilsin? (örn. 5XX XXX XX XX)'); if (!tel) return;
+    call({ islem: 'gonder', test: true, tel: tel }).then(function(r) { alert(r.ok && r.gonderilen ? 'Test SMS NetGSM\'e iletildi (iş no: ' + r.jobid + ').\nTelefona ulaşıp ulaşmadığını kontrol edin.' : (r.mesaj || 'Gönderilemedi.')); NG.d = null; redraw(); });
+  };
+  function sonuc(r) {
+    if (!r.ok) { alert(r.mesaj || 'Gönderilemedi.'); return; }
+    var m = r.gonderilen + ' mesaj NetGSM\'e iletildi.'; if (r.hatali && r.hatali.length) m += '\n\nGönderilemeyen ' + r.hatali.length + ' kayıt:\n' + r.hatali.slice(0, 8).map(function(x) { return '• ' + x.sebep; }).join('\n');
+    alert(m);
+  }
+  window.bkmNgGonder = function(ids) { if (!confirm(ids.length + ' mesaj NetGSM ile SMS olarak gönderilsin mi?')) return; call({ islem: 'gonder', ids: ids }).then(function(r) { sonuc(r); NG.d = null; redraw(); }); };
+  window.bkmNgHepsi = function() {
+    if (typeof fbDb === 'undefined' || !fbDb) return;
+    fbDb.ref('smsKuyruk').orderByChild('durum').equalTo('bekliyor').once('value').then(function(s) {
+      var v = s.val() || {}, ids = Object.keys(v).filter(function(k) { return v[k] && v[k].tel && /^(kayit)$/.test(v[k].tip || ''); });
+      if (!ids.length) { alert('Telefonlu bekleyen kayıt mesajı yok.\n(Bursluluk mesajları bu toplu düğmeye dahil değildir; kendi ekranından gönderilir.)'); return; }
+      var parca = ids.slice(0, 100); if (!confirm(ids.length + ' bekleyen mesajdan ' + parca.length + ' tanesi NetGSM ile gönderilsin mi?')) return;
+      call({ islem: 'gonder', ids: parca }).then(function(r) { sonuc(r); NG.d = null; redraw(); });
+    });
+  };
+  // Gecikmiş ödeme SMS kancası (Muhasebe > Geciken / SMS): items: {phone, message, student, contractId}
+  window.BKM_SMS_GATEWAY = function(items) {
+    var d = new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
+    call({ islem: 'durum' }).then(function(s) {
+      if (!s.ok) { alert(s.mesaj || 'NetGSM durumu alınamadı.'); return; }
+      if (!s.tanimli) { alert('NetGSM henüz tanımlı değil. "Veli Bilgilendirme (SMS)" ekranındaki Ayarlar bölümünden bilgileri kaydedin.'); return; }
+      var arr = items.map(function(it) { return { key: 'gec_' + (it.contractId || it.phone) + '_' + d, tel: it.phone, mesaj: it.message, ogr: it.student, tip: 'gecikme' }; });
+      var bol = []; for (var i = 0; i < arr.length; i += 100) bol.push(arr.slice(i, i + 100));
+      var tot = 0, hat = [];
+      bol.reduce(function(p, parca) { return p.then(function() { return call({ islem: 'gonder', items: parca }).then(function(r) { if (r.ok) { tot += r.gonderilen; hat = hat.concat(r.hatali || []); } else hat.push({ sebep: r.mesaj }); }); }); }, Promise.resolve()).then(function() {
+        alert(tot + ' SMS NetGSM\'e iletildi.' + (hat.length ? '\n\nGönderilemeyen ' + hat.length + ':\n' + hat.slice(0, 8).map(function(x) { return '• ' + x.sebep; }).join('\n') : ''));
+      });
+    });
+  };
 })();
 </script>
 </body>
