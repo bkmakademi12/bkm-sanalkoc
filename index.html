@@ -11426,7 +11426,17 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
         var clean = data; try { if (data !== undefined && data !== null) clean = JSON.parse(JSON.stringify(data)); } catch (e0) {}
         // v316: kullanıcı listesi boş/geçersizse buluttakini ASLA silme (boş cihaz, buluttaki 300+ hesabı siliyordu)
         if (nodeName === 'usersData' && (!Array.isArray(clean) || clean.length === 0)) { console.warn('Boş kullanıcı listesi buluta yazılmadı (koruma).'); return; }
-        fbDb.ref(nodeName).set(clean).catch(err => {
+        var wr = (nodeName === 'usersData' && Array.isArray(clean)) ? fbDb.ref('usersData').transaction(function(cur) {
+          // v608: başka cihazda/sekmede eklenen ve bu istemcinin hiç görmediği kayıtlar eski liste yüzünden silinmesin
+          try {
+            if (cur === null || cur === undefined) return clean;
+            var arr = Array.isArray(cur) ? cur : Object.values(cur), kk = function(u) { return u && u.username ? String(u.username).trim().toLowerCase() : ''; }, mine = {}, base = window.__udBase || {};
+            clean.forEach(function(u) { var k = kk(u); if (k) mine[k] = 1; });
+            var extra = arr.filter(function(u) { var k = kk(u); return k && !mine[k] && !base[k]; });
+            return extra.length ? clean.concat(extra) : clean;
+          } catch (eT) { return clean; }
+        }) : fbDb.ref(nodeName).set(clean);
+        wr.catch(err => {
           console.warn("Bulut yazma hatası [" + nodeName + "]:", err);
           try { window.__cloudErr = window.__cloudErr || {}; window.__cloudErr[nodeName] = String(err && err.message || err); } catch (e1) {}
         });
@@ -11482,6 +11492,7 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
         let cloudList = Array.isArray(val) ? val : (val && typeof val === 'object' ? Object.values(val) : []);
         if (cloudList.length > 0) {
           usersData = cloudList;
+          try { var _b = {}; cloudList.forEach(function(x) { if (x && x.username) _b[String(x.username).trim().toLowerCase()] = 1; }); window.__udBase = _b; } catch (eB) {}
           // Eksik admin/koç varsa güvenle birleştir
           DEFAULT_USERS.forEach(defU => {
             if (defU.role !== 'student' && !usersData.some(u => u && u.username && u.username.toLowerCase() === defU.username.toLowerCase())) {
@@ -13734,7 +13745,8 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
     if (!currentUser && u && p && u.value && p.value) setTimeout(function() {
       if (currentUser) return;
       var uc = cleanUserStr(u.value), found = usersData.concat(DEFAULT_USERS).some(function(x){ return x && x.username && cleanUserStr(x.username) === uc; });
-      var msg = found ? 'Şifre hatalı. Büyük-küçük harfe ve rakamlara dikkat ederek yeniden yazın.' : 'Bu kullanıcı adı bulunamadı. Adınızı ve soyadınızı eksiksiz yazın (örn. ELİF RANA GÜNAY).';
+      var fbOk = false; try { var fu = firebase.auth().currentUser; fbOk = !!(fu && /@per\.bkmakademi\.com$/.test(fu.email || '')); } catch (eF) {}
+      var msg = found ? 'Şifre hatalı. Büyük-küçük harfe ve rakamlara dikkat ederek yeniden yazın.' : (fbOk ? 'Giriş bilgileriniz doğrulandı ancak personel kaydınız kullanıcı listesinde bulunamadı. Lütfen yöneticiye bildirin (kullanıcı adı: ' + u.value + ').' : 'Bu kullanıcı adı bulunamadı. Adınızı ve soyadınızı eksiksiz yazın (örn. ELİF RANA GÜNAY).');
       ['loginError', 'gateError'].forEach(function(id) { var el = $(id); if (el) { el.innerText = msg; el.classList.remove('hidden'); } });
     }, 1500);
     return r;
