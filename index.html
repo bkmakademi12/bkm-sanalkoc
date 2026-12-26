@@ -11433,6 +11433,11 @@ try { var _nv = (performance.getEntriesByType && performance.getEntriesByType('n
             var arr = Array.isArray(cur) ? cur : Object.values(cur), kk = function(u) { return u && u.username ? String(u.username).trim().toLowerCase() : ''; }, mine = {}, base = window.__udBase || {};
             clean.forEach(function(u) { var k = kk(u); if (k) mine[k] = 1; });
             var extra = arr.filter(function(u) { var k = kk(u); return k && !mine[k] && !base[k]; });
+            // v609: bu istemci listeden kayıt çıkarıyorsa kimin, ne zaman çıkardığı günlüğe yazılır (yalnızca personel)
+            try {
+              var rem = arr.filter(function(u) { var k = kk(u); return k && !mine[k] && base[k] && u.role !== 'student'; }).map(function(u) { return u.username; });
+              if (rem.length) setTimeout(function() { try { fbDb.ref('usersDelLog').push({ ts: Date.now(), by: (currentUser && currentUser.username) || '(giriş yok)', role: (currentUser && currentUser.role) || '', removed: rem.slice(0, 20), n: rem.length, sv: 'v609', ua: String(navigator.userAgent || '').slice(0, 90) }); } catch (eL) {} }, 0);
+            } catch (eR) {}
             return extra.length ? clean.concat(extra) : clean;
           } catch (eT) { return clean; }
         }) : fbDb.ref(nodeName).set(clean);
