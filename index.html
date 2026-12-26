@@ -23620,7 +23620,6 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
     var main = String(currentUser.username || '').toLowerCase() === 'admin';
     var b = function(l, fn, t) { return '<button type="button" class="ol-b o sm" title="' + t + '" onclick="olClose();' + fn + '">' + l + '</button>'; };
     return '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:8px 10px;border:1px dashed #a78bfa;border-radius:8px;background:#faf5ff"><b style="font-size:13px;color:#6d28d9">Giriş hesapları ve yönetim:</b>' +
-      b('👥 Öğretmen / Koç Hesapları', 'openTeacherAdminModal()', 'Hesap ekle, sil, sınıf koçu ata') +
       b('🔑 Şifre Yönetimi', 'openPwdManager()', 'Şifreleri görüntüle ve değiştir') +
       b('⚙ Yönetici Ayarları', 'openSettings()', 'Öğrenci yönetimi, yetkiler, veri silme, koç değiştirme') +
       (main ? b('🔄 Giriş Hesaplarını Eşitle', 'perSenkOpen()', 'Firebase giriş hesaplarını hazırla / şifreleri eşitle') : '') + '</div>';
@@ -23638,7 +23637,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
       '<div class="ol-fr"><label>Şube (kurum)</label><select class="ol-in" id="pk_kurum">' + brs.map(function(b) { return '<option ' + (d.kurum === b ? 'selected' : '') + '>' + E(b) + '</option>'; }).join('') + '</select></div><div class="ol-fr" style="grid-column:1/-1"><label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;background:linear-gradient(90deg,#dbeafe,#ffedd5);border:1px solid #bcd0f5;border-radius:10px;padding:9px 12px"><input type="checkbox" id="pk_ortak" ' + (d.ortak ? 'checked' : '') + ' style="width:20px;height:20px;margin-top:2px"> <span><b>Her iki şubede de derse giriyor (ortak öğretmen)</b><br><small style="color:#475569;font-weight:400">İşaretliyse Çarşı ve Karşıyaka şubelerinin ikisini de görür: Soru Çözüm\'de şube kartları çıkar, ders programında iki şubenin dersleri renkli birlikte görünür.</small></span></label></div>' + f('İşe başlama tarihi', 'pk_bas', d.baslama, '', 'date') +
       '<div class="ol-fr"><label>Durum</label><select class="ol-in" id="pk_durum"><option ' + (d.durum === 'Aktif' ? 'selected' : '') + '>Aktif</option><option ' + (d.durum === 'Ayrıldı' ? 'selected' : '') + '>Ayrıldı</option></select></div></div>' +
       '<div class="ol-fr"><label>Adres</label><input class="ol-in" id="pk_adres" value="' + E(d.adres || '') + '"></div><div class="ol-fr"><label>Not</label><input class="ol-in" id="pk_not" value="' + E(d.not || '') + '"></div>' +
-      (canAcc ? '<div class="ol-info"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="pk_acc" onchange="PK.acc=this.checked;document.getElementById(\'pk_accw\').style.display=this.checked?\'\':\'none\'" ' + (PK.acc ? 'checked' : '') + '> <b>Sisteme giriş hesabı oluştur</b> (öğretmen / rehber / yönetici için)</label><div id="pk_accw" class="ol-g2" style="margin-top:8px;' + (PK.acc ? '' : 'display:none') + '"><div class="ol-fr"><label>Kullanıcı adı</label><input class="ol-in" id="pk_un" placeholder="boş bırakırsanız ad.soyad"></div><div class="ol-fr"><label>Şifre</label><input class="ol-in" id="pk_pw" value="123456"></div></div></div>' : '<div class="ol-info">Giriş hesabı: <b>' + E(d.hesap) + '</b> (hesap ayarları Ayarlar → Öğretmen Yönetimi\'nden değiştirilir).</div>' + pkPwBox(d)) +
+      (canAcc ? '<div class="ol-info"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="pk_acc" onchange="PK.acc=this.checked;document.getElementById(\'pk_accw\').style.display=this.checked?\'\':\'none\'" ' + (PK.acc ? 'checked' : '') + '> <b>Sisteme giriş hesabı oluştur</b> (öğretmen / rehber / yönetici için)</label><div id="pk_accw" class="ol-g2" style="margin-top:8px;' + (PK.acc ? '' : 'display:none') + '"><div class="ol-fr"><label>Kullanıcı adı</label><input class="ol-in" id="pk_un" placeholder="boş bırakırsanız ad.soyad"></div><div class="ol-fr"><label>Şifre</label><input class="ol-in" id="pk_pw" value="123456"></div><div class="ol-fr"><label>Koçu olduğu sınıf</label>' + pkClsSel('pk_cls', 'Yok') + '</div></div></div>' : pkAccBox(d) + pkPwBox(d)) +
       '<button type="button" class="ol-b gr" onclick="pkSave()">Kaydet</button></div>';
   }
   window.pkGorev = function() { var g = $('pk_gorev').value; $('pk_gorev2').style.display = g === 'Diğer' ? '' : 'none'; var sel = $('pk_brans'); if (g === 'Rehber Öğretmen') { sel.value = 'Rehberlik / Koçluk'; } };
@@ -23780,9 +23779,9 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
     if (PK.acc && !d.hesap) {
       var un = ($('pk_un').value || '').trim().toLowerCase() || (fold(d.ad) + '.' + fold(d.soyad)).replace(/\s+/g, ''), pw = ($('pk_pw').value || '').trim(); if (!pw) { alert('Şifre girin.'); return; }
       if (usersData.some(function(u) { return u.username && u.username.toLowerCase() === un; })) { alert('"' + un + '" kullanıcı adı zaten kayıtlı. Başka bir kullanıcı adı yazın.'); return; }
-      var reh = g === 'Rehber Öğretmen'; usersData.push({ username: un, password: pw, role: 'coach', name: d.ad + ' ' + d.soyad + (reh ? ' (Rehberlik)' : ''), branch: d.kurum, assignedClass: reh ? 'Tümü' : 'Yok', subject: reh ? 'Rehberlik / Koçluk' : (g === 'Etüt Sorumlusu' ? 'Etüt Sorumlusu' : (d.brans || 'Matematik')) }); try { saveData(); } catch (e) {} d.hesap = un;
+      var reh = g === 'Rehber Öğretmen'; usersData.push({ username: un, password: pw, role: 'coach', name: d.ad + ' ' + d.soyad + (reh ? ' (Rehberlik)' : ''), branch: d.kurum, assignedClass: reh ? 'Tümü' : (($('pk_cls') && $('pk_cls').value) || 'Yok'), subject: reh ? 'Rehberlik / Koçluk' : (g === 'Etüt Sorumlusu' ? 'Etüt Sorumlusu' : (d.brans || 'Matematik')) }); if (g === 'Müdür') usersData[usersData.length - 1].authGroup = 'mudur'; try { saveData(); } catch (e) {} d.hesap = un;
     }
-    try { if (d.hesap) { var lu = usersData.filter(function(u) { return u.username && u.username.toLowerCase() === String(d.hesap).toLowerCase(); })[0]; if (lu) { lu.ortakSube = !!d.ortak; lu.branches = d.ortak ? ((typeof BRANCHES !== 'undefined') ? BRANCHES.slice() : []) : []; if (d.kurum) lu.branch = d.kurum; saveData(); } } } catch (e) {}
+    try { if (d.hesap) { var lu = usersData.filter(function(u) { return u.username && u.username.toLowerCase() === String(d.hesap).toLowerCase(); })[0]; if (lu) { if ($('pk_cls2') && currentUser && currentUser.role === 'admin') lu.assignedClass = $('pk_cls2').value; lu.ortakSube = !!d.ortak; lu.branches = d.ortak ? ((typeof BRANCHES !== 'undefined') ? BRANCHES.slice() : []) : []; if (d.kurum) lu.branch = d.kurum; saveData(); } } } catch (e) {}
     var id = PK.id || nid('pk'); d.id = id; d.upd = Date.now(); if (!d.created) d.created = Date.now(); if (!put('kursPersonel/' + id, d)) return; O.pk.list[id] = d; PK.v = 'list'; pkRender();
   };
   window.bkmCanPw = function() { try { return !!currentUser && (String(currentUser.username || '').toLowerCase() === 'admin' || currentUser.role === 'admin' || userGroup(currentUser) === 'mudur'); } catch (e) { return false; } };
@@ -23791,6 +23790,30 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
     var nm = function(x) { return String(x || '').toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü]/g, ''); }, hs = nm(p && p.hesap);
     return hs ? usersData.filter(function(x) { return x && x.role !== 'student' && nm(x.username) === hs; })[0] : null;
   }
+  // v603: koçluk sınıfı + giriş hesabı yönetimi (Öğretmen Yönetimi penceresinin yerine)
+  function pkClsSel(id, cur) {
+    var cl = (typeof CLASSES !== 'undefined') ? CLASSES : ['5-A', '6-A', '7-A', '7-B', '7-C', '7-D', '8-A', '8-B', '8-C', '8-D', '8-E', '8-F', '8-G'];
+    var o = [['Yok', 'Sınıf koçu değil'], ['Tümü', 'Genel koç (tüm sınıflar)']].concat(cl.map(function(c) { return [c, c + ' sınıf koçu']; }));
+    return '<select class="ol-in" id="' + id + '">' + o.map(function(x) { return '<option value="' + E(x[0]) + '" ' + (String(cur || 'Yok') === x[0] ? 'selected' : '') + '>' + E(x[1]) + '</option>'; }).join('') + '</select>';
+  }
+  function pkAccBox(d) {
+    var u = pkPwUser(d), adm = currentUser && currentUser.role === 'admin';
+    if (!u) return '<div class="ol-info">Giriş hesabı: <b>' + E(d.hesap) + '</b> <span style="color:#b45309">(bu adla bir giriş hesabı bulunamadı)</span>' + (adm ? ' <button type="button" class="ol-b o sm" onclick="pkHesapBagSil()">Bağlantıyı temizle</button>' : '') + '</div>';
+    return '<div class="ol-info"><b>Giriş hesabı:</b> ' + E(u.username) + ' <small style="color:#64748b">(' + E(u.role === 'admin' ? 'yönetici' : 'öğretmen / koç') + ')</small>' +
+      (adm ? '<div class="ol-fr" style="margin-top:8px"><label>Koçu olduğu sınıf</label>' + pkClsSel('pk_cls2', u.assignedClass) + '</div><div style="margin-top:6px"><button type="button" class="ol-b o sm" style="color:#b91c1c" onclick="pkHesapSil()">🗑 Giriş hesabını sil</button></div>' : '') + '</div>';
+  }
+  window.pkHesapBagSil = function() { var p = PK.id && O.pk.list[PK.id]; if (!p) return; if (!confirm('Kayıttaki hesap bağlantısı temizlensin mi? (Giriş hesabı varsa silinmez.)')) return; p.hesap = ''; p.upd = Date.now(); put('kursPersonel/' + PK.id, p); PK.d.hesap = ''; pkRender(); };
+  window.pkHesapSil = function() {
+    if (!currentUser || currentUser.role !== 'admin') { alert('Bu işlem yalnızca yöneticiler içindir.'); return; }
+    var p = PK.id && O.pk.list[PK.id]; if (!p) return; var u = pkPwUser(p); if (!u) return;
+    if (u.role === 'admin' || String(u.username).toLowerCase() === 'admin') { alert('Yönetici hesabı buradan silinemez.'); return; }
+    if (!confirm(u.name + ' (' + u.username + ') giriş hesabı silinsin mi?\nPersonel kaydı silinmez; yeni hesap daha sonra bu formdan açılabilir.')) return;
+    var un = u.username;
+    usersData = usersData.filter(function(x) { return x !== u; }); try { saveData(); } catch (e) {}
+    try { if (fbDb && isCloudReady) fbDb.ref('passwordOverrides/' + encodeURIComponent(un).replace(/\./g, '%2E')).remove(); } catch (e) {}
+    p.hesap = ''; p.upd = Date.now(); put('kursPersonel/' + PK.id, p); PK.d.hesap = ''; PK.acc = false;
+    alert('Giriş hesabı silindi.'); pkRender();
+  };
   function pkPwBox(d) {
     try {
       if (!PK.id || !window.bkmCanPw || !window.bkmCanPw()) return '';
@@ -23846,7 +23869,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
     p.hesap = un; p.upd = Date.now(); put('kursPersonel/' + id, p); try { pkRender(); } catch (e) {}
     return un;
   };
-  window.pkDel = function(id) { var p = O.pk.list[id]; if (!p || !confirm(p.ad + ' ' + p.soyad + ' kaydı silinsin mi?' + (p.hesap ? ' (Giriş hesabı silinmez; Öğretmen Yönetimi\'nden ayrıca kaldırabilirsiniz.)' : ''))) return; put('kursPersonel/' + id, null); delete O.pk.list[id]; pkRender(); };
+  window.pkDel = function(id) { var p = O.pk.list[id]; if (!p || !confirm(p.ad + ' ' + p.soyad + ' kaydı silinsin mi?' + (p.hesap ? ' (Giriş hesabı silinmez; personel kaydından (Giriş hesabını sil) ayrıca kaldırabilirsiniz.)' : ''))) return; put('kursPersonel/' + id, null); delete O.pk.list[id]; pkRender(); };
   // ---- v172: Personel — Excel şablonu indir / şablonla toplu yükle
   var PKX_H = ['Ad', 'Soyad', 'T.C. Kimlik No', 'Telefon', 'E-posta', 'Doğum Tarihi', 'Görev', 'Branş', 'Şube', 'Başlama Tarihi', 'Durum', 'Giriş Hesabı (Evet/Hayır)', 'Kullanıcı Adı', 'Şifre', 'Adres', 'Not'];
   window.pkTpl = function() {
