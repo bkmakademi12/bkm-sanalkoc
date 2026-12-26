@@ -23779,7 +23779,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
     if (PK.acc && !d.hesap) {
       var un = ($('pk_un').value || '').trim().toLowerCase() || (fold(d.ad) + '.' + fold(d.soyad)).replace(/\s+/g, ''), pw = ($('pk_pw').value || '').trim(); if (!pw) { alert('Şifre girin.'); return; }
       if (usersData.some(function(u) { return u.username && u.username.toLowerCase() === un; })) { alert('"' + un + '" kullanıcı adı zaten kayıtlı. Başka bir kullanıcı adı yazın.'); return; }
-      var reh = g === 'Rehber Öğretmen'; usersData.push({ username: un, password: pw, role: 'coach', name: d.ad + ' ' + d.soyad + (reh ? ' (Rehberlik)' : ''), branch: d.kurum, assignedClass: reh ? 'Tümü' : (($('pk_cls') && $('pk_cls').value) || 'Yok'), subject: reh ? 'Rehberlik / Koçluk' : (g === 'Etüt Sorumlusu' ? 'Etüt Sorumlusu' : (d.brans || 'Matematik')) }); if (g === 'Müdür') usersData[usersData.length - 1].authGroup = 'mudur'; try { saveData(); } catch (e) {} d.hesap = un;
+      var reh = g === 'Rehber Öğretmen'; usersData.push({ username: un, password: pw, role: 'coach', name: d.ad + ' ' + d.soyad + (reh ? ' (Rehberlik)' : ''), branch: d.kurum, assignedClass: reh ? 'Tümü' : (($('pk_cls') && $('pk_cls').value) || 'Yok'), subject: reh ? 'Rehberlik / Koçluk' : (g === 'Etüt Sorumlusu' ? 'Etüt Sorumlusu' : (d.brans || 'Matematik')) }); if (g === 'Müdür') usersData[usersData.length - 1].authGroup = 'mudur'; try { saveData(); } catch (e) {} d.hesap = un; (function(a, b) { setTimeout(function() { try { if (window.bkmSetPwOv) window.bkmSetPwOv(a, b); } catch (e) {} }, 2500); })(un, pw);
     }
     try { if (d.hesap) { var lu = usersData.filter(function(u) { return u.username && u.username.toLowerCase() === String(d.hesap).toLowerCase(); })[0]; if (lu) { if ($('pk_cls2') && currentUser && currentUser.role === 'admin') lu.assignedClass = $('pk_cls2').value; lu.ortakSube = !!d.ortak; lu.branches = d.ortak ? ((typeof BRANCHES !== 'undefined') ? BRANCHES.slice() : []) : []; if (d.kurum) lu.branch = d.kurum; saveData(); } } } catch (e) {}
     var id = PK.id || nid('pk'); d.id = id; d.upd = Date.now(); if (!d.created) d.created = Date.now(); if (!put('kursPersonel/' + id, d)) return; O.pk.list[id] = d; PK.v = 'list'; pkRender();
@@ -23866,6 +23866,7 @@ Kur'an-ı Kerim::Kur'an-ı Kerim=kur'an,ayet,sure`
     usersData.push({ username: un, password: pw, role: 'coach', name: p.ad + ' ' + p.soyad + (reh ? ' (Rehberlik)' : ''), branch: p.kurum, assignedClass: reh ? 'Tümü' : 'Yok', subject: reh ? 'Rehberlik / Koçluk' : (p.gorev === 'Etüt Sorumlusu' ? 'Etüt Sorumlusu' : (p.brans || 'Matematik')) });
     if (p.gorev === 'Müdür') usersData[usersData.length - 1].authGroup = 'mudur';
     try { saveData(); } catch (e) {}
+    (function(a, b) { setTimeout(function() { try { if (window.bkmSetPwOv) window.bkmSetPwOv(a, b); } catch (e) {} }, 2500); })(un, pw);
     p.hesap = un; p.upd = Date.now(); put('kursPersonel/' + id, p); try { pkRender(); } catch (e) {}
     return un;
   };
