@@ -112,6 +112,37 @@ async function kasaYazildi(org, k, val, deps) {
 }
 exports._kasaYazildi = kasaYazildi;
 exports._hesapAc = hesapAc;
+// ---- PERSONEL KAYIT KORUMASI ----
+// Kullanıcı listesi istemcilerden bütün olarak yazıldığı için eski/önbellekli bir cihaz, yeni eklenen personeli listeden düşürebilir.
+// Bir yazma işlemi personel kaydını listeden çıkarırsa kayıt geri eklenir ve kimin yaptığı usersGuardLog'a yazılır.
+// Bilerek silme: istemci önce usersDeleted/<kullanıcı adı> işaretini yazar (10 dakika geçerli); işaretli kayıt geri eklenmez.
+async function personelKoru(org, before, after, ctx, deps) {
+  const db = (deps && deps.db) || admin.database(), P = pfx(org), ts = (deps && deps.now) || Date.now();
+  const b = lst(before), a = lst(after);
+  const have = {}; a.forEach((u) => { const k = key(u); if (k) have[k] = 1; });
+  const gone = b.filter((u) => u.role && u.role !== 'student' && u.username && !have[key(u)]);
+  if (!gone.length) return [];
+  const dels = (await db.ref(P + 'usersDeleted').once('value')).val() || {};
+  const back = gone.filter((u) => { const d = dels[tpk(u.username)]; return !(d && ts - (d.ts || 0) < 600000); });
+  if (!back.length) return [];
+  let added = [];
+  await db.ref(P + 'usersData').transaction((cur) => {
+    if (cur === null || cur === undefined) return undefined;
+    const arr = Array.isArray(cur) ? cur : Object.values(cur);
+    const now = {}; arr.forEach((u) => { const k = key(u || {}); if (k) now[k] = 1; });
+    const miss = back.filter((u) => !now[key(u)]);
+    if (!miss.length) return undefined;
+    added = miss.map((u) => u.username);
+    return arr.concat(miss);
+  });
+  if (added.length) {
+    const au = (ctx && ctx.auth) || null;
+    await db.ref(P + 'usersGuardLog').push({ ts, geriEklenen: added.slice(0, 20), n: added.length, yazan: au ? s((au.token && au.token.email) || au.uid || '?', 80) : (ctx && ctx.authType) || '?', tur: ctx && ctx.authType ? s(ctx.authType, 20) : '' });
+  }
+  return added;
+}
+exports._personelKoru = personelKoru;
+
 
 const wrap = (fn) => async (...a) => { try { const r = await fn(...a); if (r === 'acildi' || r === 'guncellendi') console.log('otohesap: ' + r); } catch (e) { console.error('otohesap hata', e && e.code, e && e.message); } return null; };
 const R = functions.region(REGION).database;
@@ -122,5 +153,7 @@ exports.otoHesapOgrKurum = R.ref('/t/{org}/kursKayit/ogr/{id}').onWrite(wrap(asy
 
 exports.otoPersonelBKM = R.ref('/usersData').onWrite(wrap(async (ch) => { if (!ch.after.exists()) return; await personelFark('', ch.before.val(), ch.after.val()); }));
 exports.otoPersonelKurum = R.ref('/t/{org}/usersData').onWrite(wrap(async (ch, ctx) => { const org = ctx.params.org; if (!OREG.test(org) || !ch.after.exists()) return; await personelFark(org, ch.before.val(), ch.after.val()); }));
+exports.otoGuardBKM = R.ref('/usersData').onWrite(wrap(async (ch, ctx) => { if (!ch.before.exists() || !ch.after.exists()) return; await personelKoru('', ch.before.val(), ch.after.val(), ctx); }));
+exports.otoGuardKurum = R.ref('/t/{org}/usersData').onWrite(wrap(async (ch, ctx) => { const org = ctx.params.org; if (!OREG.test(org) || !ch.before.exists() || !ch.after.exists()) return; await personelKoru(org, ch.before.val(), ch.after.val(), ctx); }));
 exports.otoKasaBKM = R.ref('/passwordOverrides/{k}').onWrite(wrap(async (ch, ctx) => { if (!ch.after.exists()) return; await kasaYazildi('', ctx.params.k, ch.after.val()); }));
 exports.otoKasaKurum = R.ref('/t/{org}/passwordOverrides/{k}').onWrite(wrap(async (ch, ctx) => { const org = ctx.params.org; if (!OREG.test(org) || !ch.after.exists()) return; await kasaYazildi(org, ctx.params.k, ch.after.val()); }));
