@@ -33,7 +33,7 @@ function makeCore(deps) {
   async function indir(b, ip) {
     const id = String(b.id || ''); const ad = String(b.ad || '').trim().replace(/\s+/g, ' '); const tel = normTel(b.tel);
     if (!/^[a-z0-9_\-]{3,80}$/.test(id)) return { ok: false, hata: 'id', mesaj: 'Dosya bulunamadı.' };
-    if (ad.length < 3 || ad.length > 60) return { ok: false, hata: 'ad', mesaj: 'Lütfen ad ve soyadınızı yazın.' };
+    if (ad.length < 3 || ad.length > 60) return { ok: false, hata: 'ad', mesaj: 'Lütfen öğrencinin adını ve soyadını yazın.' };
     if (!tel) return { ok: false, hata: 'tel', mesaj: 'Lütfen geçerli bir cep telefonu yazın (5XX XXX XX XX).' };
     const k = (await db.ref('yaziliKatalog/' + id).once('value')).val();
     const g = (await db.ref('yaziliGizli/dosya/' + id).once('value')).val();
