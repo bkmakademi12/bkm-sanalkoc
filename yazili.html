@@ -53,7 +53,7 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1.5px solid #9db
   'use strict';
   var API = 'https://europe-west1-bkm-sanal-koc.cloudfunctions.net/yaziliApi';
   var L = null, S = { sinif: null, ders: null, no: null, ad: '', tel: '', onay: false, err: '', busy: false, done: null };
-  try { var sv = JSON.parse(localStorage.getItem('bkm_yazili_kisi') || '{}'); S.ad = sv.ad || ''; S.tel = sv.tel || ''; } catch (e) {}
+  try { var sv = JSON.parse(localStorage.getItem('bkm_yazili_kisi') || '{}'); S.tel = sv.tel || ''; } catch (e) {}
   var app = document.getElementById('app');
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function post(b) { return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(function(r) { return r.json(); }); }
@@ -85,7 +85,7 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1.5px solid #9db
       h = crumb() + '<div class="ok">✅ İndirme başlatıldı.<br>Başlamadıysa <a href="' + esc(S.done.url) + '" target="_blank" rel="noopener">buraya dokunun</a>.</div><div style="margin-top:14px"><button class="opt" style="width:100%;font-size:15px" onclick="YZ.go(0)">Başka bir yazılı indir</button></div>';
     } else {
       h = crumb() + '<h2>İndirmek için bilgilerin</h2>' +
-        '<label>Ad Soyad</label><input id="yzAd" type="text" autocomplete="name" value="' + esc(S.ad) + '">' +
+        '<label>Öğrenci Ad Soyad</label><input id="yzAd" type="text" autocomplete="off" placeholder="Öğrencinin adı ve soyadı" value="' + esc(S.ad) + '">' +
         '<label>Cep telefonu</label><input id="yzTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="5XX XXX XX XX" value="' + esc(S.tel) + '">' +
         '<label class="chk"><input id="yzOn" type="checkbox"' + (S.onay ? ' checked' : '') + '><span>Bilgilerimin BKM Akademi tarafından yazılı/eğitim duyuruları ve bilgilendirme amacıyla iletişim için kullanılmasını kabul ediyorum.</span></label>' +
         (S.err ? '<div class="err">' + esc(S.err) + '</div>' : '') +
@@ -101,7 +101,7 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1.5px solid #9db
     go: function(k) { S.done = null; S.err = ''; if (k <= 0) { S.sinif = null; S.ders = null; S.no = null; } else if (k === 1) { S.ders = null; S.no = null; } else S.no = null; draw(); },
     dl: function(tur) {
       S.ad = (document.getElementById('yzAd').value || '').trim(); S.tel = (document.getElementById('yzTel').value || '').trim(); S.onay = document.getElementById('yzOn').checked;
-      if (S.ad.length < 3) { S.err = 'Lütfen ad ve soyadını yaz.'; draw(); return; }
+      if (S.ad.length < 3) { S.err = 'Lütfen öğrencinin adını ve soyadını yaz.'; draw(); return; }
       if (!/^(\+?90)?\s*0?\s*5\d{2}\s*\d{3}\s*\d{2}\s*\d{2}$/.test(S.tel.replace(/[()\-]/g, ' '))) { S.err = 'Lütfen geçerli bir cep telefonu yaz (5XX XXX XX XX).'; draw(); return; }
       if (!S.onay) { S.err = 'Devam etmek için iletişim iznini işaretlemelisin.'; draw(); return; }
       var f = tur === 'cevap' ? ans(S.no) : L.filter(function(x) { return isY(x) && +x.sinif === S.sinif && x.ders === S.ders && x.no === S.no; })[0]; if (!f) { S.err = 'Dosya bulunamadı.'; draw(); return; }
