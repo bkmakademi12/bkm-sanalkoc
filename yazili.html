@@ -57,6 +57,8 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1.5px solid #9db
   var app = document.getElementById('app');
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function post(b) { return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(function(r) { return r.json(); }); }
+  function isY(x) { return (x.tur || 'yazili') !== 'cevap'; }
+  function ans(no) { var a = L.filter(function(x) { return x.tur === 'cevap' && +x.sinif === S.sinif && x.ders === S.ders; }); return a.filter(function(x) { return x.no === no; })[0] || a.filter(function(x) { return x.no === 0; })[0] || null; }
   function uniq(a) { return a.filter(function(x, i) { return a.indexOf(x) === i; }); }
   function crumb() {
     var h = '<div class="crumb">';
@@ -70,14 +72,14 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1.5px solid #9db
     if (L === 'hata') { app.innerHTML = '<div class="empty">Liste şu anda yüklenemedi. Lütfen biraz sonra tekrar deneyin.</div>'; return; }
     var h = '';
     if (!S.sinif) {
-      var sn = uniq(L.map(function(x) { return +x.sinif; })).sort();
+      var sn = uniq(L.filter(isY).map(function(x) { return +x.sinif; })).sort();
       if (!sn.length) { app.innerHTML = '<div class="empty">Henüz yayında yazılı yok. Yeni yazılılar eklendiğinde burada olacak.</div>'; return; }
       h = '<h2>1) Sınıfını seç</h2><div class="grid">' + sn.map(function(s) { return '<button class="opt" onclick="YZ.s(' + s + ')">' + s + '. Sınıf</button>'; }).join('') + '</div>';
     } else if (!S.ders) {
-      var ds = uniq(L.filter(function(x) { return +x.sinif === S.sinif; }).map(function(x) { return x.ders; })).sort(function(a, b) { return a.localeCompare(b, 'tr'); });
+      var ds = uniq(L.filter(function(x) { return isY(x) && +x.sinif === S.sinif; }).map(function(x) { return x.ders; })).sort(function(a, b) { return a.localeCompare(b, 'tr'); });
       h = crumb() + '<h2>2) Dersi seç</h2><div class="list">' + ds.map(function(d, i) { return '<button class="opt" onclick="YZ.d(' + i + ')">' + esc(d) + '</button>'; }).join('') + '</div>'; S._ds = ds;
     } else if (!S.no) {
-      var ss = L.filter(function(x) { return +x.sinif === S.sinif && x.ders === S.ders; }).sort(function(a, b) { return a.no - b.no; });
+      var ss = L.filter(function(x) { return isY(x) && +x.sinif === S.sinif && x.ders === S.ders; }).sort(function(a, b) { return a.no - b.no; });
       h = crumb() + '<h2>3) Senaryoyu seç</h2><div class="grid">' + ss.map(function(x) { return '<button class="opt" onclick="YZ.n(' + x.no + ')">Senaryo ' + x.no + (x.donem ? '<small>' + esc(x.donem) + '</small>' : '') + '</button>'; }).join('') + '</div>';
     } else if (S.done) {
       h = crumb() + '<div class="ok">✅ İndirme başlatıldı.<br>Başlamadıysa <a href="' + esc(S.done.url) + '" target="_blank" rel="noopener">buraya dokunun</a>.</div><div style="margin-top:14px"><button class="opt" style="width:100%;font-size:15px" onclick="YZ.go(0)">Başka bir yazılı indir</button></div>';
@@ -87,7 +89,8 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1.5px solid #9db
         '<label>Cep telefonu</label><input id="yzTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="5XX XXX XX XX" value="' + esc(S.tel) + '">' +
         '<label class="chk"><input id="yzOn" type="checkbox"' + (S.onay ? ' checked' : '') + '><span>Bilgilerimin BKM Akademi tarafından yazılı/eğitim duyuruları ve bilgilendirme amacıyla iletişim için kullanılmasını kabul ediyorum.</span></label>' +
         (S.err ? '<div class="err">' + esc(S.err) + '</div>' : '') +
-        '<button class="dl" ' + (S.busy ? 'disabled' : '') + ' onclick="YZ.dl()">' + (S.busy ? 'Hazırlanıyor…' : '⬇ PDF\'i indir') + '</button>';
+        '<button class="dl" ' + (S.busy ? 'disabled' : '') + ' onclick="YZ.dl(\'yazili\')">' + (S.busy ? 'Hazırlanıyor…' : '⬇ Yazılıyı indir') + '</button>' +
+        (ans(S.no) ? '<button class="dl" style="background:#7c3aed;margin-top:10px" ' + (S.busy ? 'disabled' : '') + ' onclick="YZ.dl(\'cevap\')">⬇ Cevap anahtarını indir</button>' : '');
     }
     app.innerHTML = h;
   }
@@ -96,12 +99,12 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1.5px solid #9db
     d: function(i) { S.ders = S._ds[i]; S.no = null; S.done = null; S.err = ''; draw(); },
     n: function(v) { S.no = v; S.done = null; S.err = ''; draw(); },
     go: function(k) { S.done = null; S.err = ''; if (k <= 0) { S.sinif = null; S.ders = null; S.no = null; } else if (k === 1) { S.ders = null; S.no = null; } else S.no = null; draw(); },
-    dl: function() {
+    dl: function(tur) {
       S.ad = (document.getElementById('yzAd').value || '').trim(); S.tel = (document.getElementById('yzTel').value || '').trim(); S.onay = document.getElementById('yzOn').checked;
       if (S.ad.length < 3) { S.err = 'Lütfen ad ve soyadını yaz.'; draw(); return; }
       if (!/^(\+?90)?\s*0?\s*5\d{2}\s*\d{3}\s*\d{2}\s*\d{2}$/.test(S.tel.replace(/[()\-]/g, ' '))) { S.err = 'Lütfen geçerli bir cep telefonu yaz (5XX XXX XX XX).'; draw(); return; }
       if (!S.onay) { S.err = 'Devam etmek için iletişim iznini işaretlemelisin.'; draw(); return; }
-      var f = L.filter(function(x) { return +x.sinif === S.sinif && x.ders === S.ders && x.no === S.no; })[0]; if (!f) { S.err = 'Dosya bulunamadı.'; draw(); return; }
+      var f = tur === 'cevap' ? ans(S.no) : L.filter(function(x) { return isY(x) && +x.sinif === S.sinif && x.ders === S.ders && x.no === S.no; })[0]; if (!f) { S.err = 'Dosya bulunamadı.'; draw(); return; }
       S.err = ''; S.busy = true; draw();
       post({ islem: 'indir', id: f.id, ad: S.ad, tel: S.tel }).then(function(r) {
         S.busy = false;
@@ -112,7 +115,20 @@ input[type=text],input[type=tel]{width:100%;padding:12px;border:1.5px solid #9db
     }
   };
   draw();
-  post({ islem: 'katalog' }).then(function(r) { L = r && r.ok ? r.liste : 'hata'; draw(); }).catch(function() { L = 'hata'; draw(); });
+  function yukle(sessiz) {
+    return post({ islem: 'katalog' }).then(function(r) {
+      if (!(r && r.ok)) { if (!sessiz) L = 'hata'; draw(); return; }
+      L = r.liste;
+      var y = L.filter(isY);
+      if (S.no && !y.some(function(x) { return +x.sinif === S.sinif && x.ders === S.ders && x.no === S.no; })) { S.no = null; S.done = null; }
+      if (S.ders && !y.some(function(x) { return +x.sinif === S.sinif && x.ders === S.ders; })) { S.ders = null; S.no = null; }
+      if (S.sinif && !y.some(function(x) { return +x.sinif === S.sinif; })) { S.sinif = null; S.ders = null; S.no = null; }
+      var ae = document.activeElement; if (sessiz && ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) return; draw();
+    }).catch(function() { if (!sessiz) { L = 'hata'; draw(); } });
+  }
+  yukle(false);
+  setInterval(function() { if (!document.hidden && !S.busy) yukle(true); }, 20000);
+  document.addEventListener('visibilitychange', function() { if (!document.hidden) yukle(true); });
 })();
 </script>
 </body>
