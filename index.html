@@ -34798,6 +34798,109 @@ window.bkmMarkDel = function(un) { try { if (fbDb && isCloudReady) fbDb.ref('use
   };
 })();
 </script>
+<script>
+// v615: ÖRNEK YAZILILAR modülü — sınıf > ders > senaryo PDF yükleme, herkese açık bağlantı (/yazili), indirenler listesi
+(function() {
+  'use strict';
+  var URL = 'https://europe-west1-bkm-sanal-koc.cloudfunctions.net/yaziliApi';
+  var SIN = [5, 6, 7, 8], NOS = [1, 2, 3, 4, 5];
+  var DERS = { 5: ['Türkçe', 'Matematik', 'Fen Bilimleri', 'Sosyal Bilgiler', 'İngilizce', 'Din Kültürü ve Ahlak Bilgisi'], 6: ['Türkçe', 'Matematik', 'Fen Bilimleri', 'Sosyal Bilgiler', 'İngilizce', 'Din Kültürü ve Ahlak Bilgisi'], 7: ['Türkçe', 'Matematik', 'Fen Bilimleri', 'Sosyal Bilgiler', 'İngilizce', 'Din Kültürü ve Ahlak Bilgisi'], 8: ['Türkçe', 'Matematik', 'Fen Bilimleri', 'T.C. İnkılap Tarihi ve Atatürkçülük', 'İngilizce', 'Din Kültürü ve Ahlak Bilgisi'] };
+  var K = {}, IND = {}, V = { sin: 8, tab: 'dosya', ekDers: {}, busy: '' }, on = false, pend = null;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function okRole() { try { return !!(currentUser && (currentUser.role === 'admin' || currentUser.role === 'coach')); } catch (e) { return false; } }
+  function site() { return (window.BKMYIL && BKMYIL.hostMapped ? location.origin : 'https://sanalkoc.bkmakademi.com') + '/yazili'; }
+  function slug(s) { return String(s || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
+  function call(b) {
+    var u = window.firebase && firebase.auth && firebase.auth().currentUser;
+    if (!u) return Promise.resolve({ ok: false, mesaj: 'Firebase oturumu yok. Çıkış yapıp personel hesabıyla (Kurum kodu ile) yeniden girin.' });
+    return u.getIdToken().then(function(t) { return fetch(URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + t }, body: JSON.stringify(b) }); })
+      .then(function(r) { return r.json().catch(function() { return { ok: false, mesaj: 'Sunucu yanıtı okunamadı (' + r.status + ')' }; }); })
+      .catch(function(e) { return { ok: false, mesaj: 'Sunucuya ulaşılamadı: ' + e.message }; });
+  }
+  function attach() {
+    if (on || !okRole()) return; try { if (typeof fbDb === 'undefined' || !fbDb) return; } catch (e) { return; }
+    try {
+      fbDb.ref('yaziliKatalog').on('value', function(s) { K = s.val() || {}; draw(); });
+      fbDb.ref('yaziliIndirme').limitToLast(1000).on('value', function(s) { IND = s.val() || {}; if (V.tab === 'ind') draw(); });
+      on = true;
+    } catch (e) {}
+  }
+  setInterval(attach, 3000);
+  function ov() { var o = document.getElementById('yzOv'); if (!o) { o = document.createElement('div'); o.id = 'yzOv'; o.style.cssText = 'position:fixed;inset:0;z-index:70;background:rgba(20,33,61,.55);display:flex;align-items:center;justify-content:center;padding:10px'; document.body.appendChild(o); o.addEventListener('mousedown', function(e) { if (e.target === o) o.remove(); }); } return o; }
+  function bt(t, oc, c, x) { return '<button type="button" onclick="' + oc + '" style="padding:6px 10px;border:0;border-radius:8px;background:' + (c || '#0201E3') + ';color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;margin:2px;' + (x || '') + '">' + t + '</button>'; }
+  window.yzOpen = function() { if (!okRole()) return; attach(); ov(); draw(); };
+  function dersler(sn) {
+    var a = (DERS[sn] || []).slice();
+    Object.keys(K).forEach(function(k) { var x = K[k]; if (x && +x.sinif === sn && a.indexOf(x.ders) < 0) a.push(x.ders); });
+    (V.ekDers[sn] || []).forEach(function(d) { if (a.indexOf(d) < 0) a.push(d); });
+    return a;
+  }
+  function draw() {
+    var o = document.getElementById('yzOv'); if (!o) return;
+    var n = Object.keys(K).length, ni = Object.keys(IND).length, tot = 0; Object.keys(K).forEach(function(k) { tot += (K[k] && K[k].sayac) || 0; });
+    var tb = function(k, t) { var s = V.tab === k; return '<button type="button" onclick="yzTab(\'' + k + '\')" style="padding:6px 12px;border-radius:20px;border:1.5px solid #0201E3;background:' + (s ? '#0201E3' : '#fff') + ';color:' + (s ? '#fff' : '#0201E3') + ';font-weight:700;cursor:pointer;margin-right:4px">' + t + '</button>'; };
+    var h = '<div style="background:#fff;border-radius:16px;max-width:900px;width:100%;max-height:94vh;overflow:auto;padding:16px;box-sizing:border-box;font-family:inherit">' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="flex:1;font-size:18px">📝 Örnek Yazılılar</b><button type="button" onclick="document.getElementById(\'yzOv\').remove()" style="border:0;background:#e2e8f0;border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:800">✕</button></div>' +
+      '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-left:5px solid #0201E3;border-radius:12px;padding:9px 12px;font-size:12.5px;line-height:1.6;margin-bottom:10px">🔗 Herkese açık indirme bağlantısı (Instagram / WhatsApp kanalında paylaşın):<br><b style="user-select:all">' + esc(site()) + '</b> ' + bt('📋 Kopyala', 'yzCopy()', '#64748b') + bt('↗ Aç', 'window.open(\'' + site() + '\',\'_blank\')', '#0201E3') +
+      '<div style="color:#64748b;margin-top:2px">' + n + ' dosya yayında · toplam ' + tot + ' indirme · ' + ni + ' kayıtlı indiren</div></div>' +
+      '<div style="margin-bottom:8px">' + tb('dosya', 'Dosyalar') + tb('ind', 'İndirenler (' + ni + ')') + '</div>';
+    h += V.tab === 'ind' ? indView() : dosyaView();
+    o.innerHTML = h + '</div>';
+  }
+  function dosyaView() {
+    var h = '<div style="margin-bottom:8px">' + SIN.map(function(s) { var on = V.sin === s; return '<button type="button" onclick="yzSin(' + s + ')" style="padding:7px 14px;border-radius:10px;border:1.5px solid #FF7F00;background:' + (on ? '#FF7F00' : '#fff') + ';color:' + (on ? '#fff' : '#c2410c') + ';font-weight:800;cursor:pointer;margin-right:4px">' + s + '. Sınıf</button>'; }).join('') + '</div>' +
+      '<div style="font-size:12.5px;color:#475569;margin-bottom:6px">Dönem etiketi (yeni yüklenen dosyalara yazılır): <input id="yzDonem" value="' + esc(localStorage.getItem('bkm_yz_donem') || '') + '" onchange="localStorage.setItem(\'bkm_yz_donem\',this.value)" placeholder="örn. 2026-2027 · 1. Dönem 1. Yazılı" style="padding:6px;border:1px solid #9db4d6;border-radius:8px;width:290px;max-width:100%"></div>' +
+      '<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;font-size:12.5px"><tr style="background:#f1f5f9"><th style="text-align:left;padding:6px;min-width:150px">Ders</th>' + NOS.map(function(n) { return '<th style="padding:6px">Senaryo ' + n + '</th>'; }).join('') + '</tr>';
+    dersler(V.sin).forEach(function(d) {
+      h += '<tr style="border-top:1px solid #e2e8f0"><td style="padding:6px;font-weight:700">' + esc(d) + '</td>' + NOS.map(function(no) {
+        var id = V.sin + '_' + slug(d) + '_' + no, k = K[id], busy = V.busy === id, ds = esc(d).replace(/'/g, '&#39;');
+        if (busy) return '<td style="padding:6px;text-align:center;color:#7c3aed;font-weight:700">Yükleniyor…</td>';
+        if (!k) return '<td style="padding:6px;text-align:center">' + bt('＋ Yükle', 'yzPick(' + V.sin + ',this.getAttribute(\'data-d\')' + ',' + no + ')', '#0201E3', 'padding:5px 8px') .replace('<button ', '<button data-d="' + ds + '" ') + '</td>';
+        return '<td style="padding:6px;text-align:center;background:#f0fdf4"><b style="color:#16a34a">✓</b> <small>' + (Math.round((k.boyut || 0) / 1024 / 10.24) / 100) + ' MB · ⬇' + (k.sayac || 0) + '</small><br>' +
+          bt('↻', 'yzPick(' + V.sin + ',this.getAttribute(\'data-d\')' + ',' + no + ')', '#64748b', 'padding:3px 7px').replace('<button ', '<button title="Değiştir" data-d="' + ds + '" ') + bt('🗑', 'yzDel(\'' + id + '\')', '#dc2626', 'padding:3px 7px') + (k.donem ? '<br><small style="color:#64748b">' + esc(k.donem) + '</small>' : '') + '</td>';
+      }).join('') + '</tr>';
+    });
+    h += '</table></div><div style="margin-top:10px">' + bt('＋ Başka ders ekle', 'yzDersEkle()', '#0f766e') + '<span style="font-size:12px;color:#64748b"> PDF en fazla 7 MB olmalı. Aynı kutuya yeniden yüklersen eski dosya değişir.</span></div>' +
+      '<input type="file" id="yzFile" accept="application/pdf,.pdf" style="display:none" onchange="yzFileChosen(this)">';
+    return h;
+  }
+  function indView() {
+    var L = Object.keys(IND).map(function(k) { return IND[k]; }).filter(Boolean).sort(function(a, b) { return (b.ts || 0) - (a.ts || 0); });
+    if (!L.length) return '<div style="text-align:center;color:#64748b;padding:18px">Henüz indiren yok.</div>';
+    return '<div style="margin-bottom:6px">' + bt('⬇ CSV indir', 'yzCsv()', '#16a34a') + '</div><div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;font-size:12.5px"><tr style="background:#f1f5f9"><th style="padding:6px;text-align:left">Tarih</th><th style="text-align:left">Ad Soyad</th><th style="text-align:left">Telefon</th><th style="text-align:left">Dosya</th><th></th></tr>' +
+      L.slice(0, 300).map(function(x) { return '<tr style="border-top:1px solid #e2e8f0"><td style="padding:5px">' + new Date(x.ts).toLocaleString('tr-TR') + '</td><td>' + esc(x.ad) + '</td><td>0' + esc(x.tel) + '</td><td>' + esc(x.sinif + '. sınıf ' + x.ders + ' · S' + x.no) + '</td><td><a href="https://wa.me/90' + esc(x.tel) + '" target="_blank" rel="noopener">WhatsApp</a></td></tr>'; }).join('') + '</table></div>' + (L.length > 300 ? '<div style="font-size:12px;color:#64748b;margin-top:4px">İlk 300 kayıt gösteriliyor; tamamı CSV\'de.</div>' : '');
+  }
+  window.yzTab = function(t) { V.tab = t; draw(); };
+  window.yzSin = function(s) { V.sin = s; draw(); };
+  window.yzCopy = function() { try { navigator.clipboard.writeText(site()).then(function() { alert('Bağlantı kopyalandı.'); }); } catch (e) { prompt('Bağlantı:', site()); } };
+  window.yzDersEkle = function() { var d = (prompt('Ders adı:') || '').trim(); if (d.length < 2) return; (V.ekDers[V.sin] = V.ekDers[V.sin] || []).push(d); draw(); };
+  window.yzPick = function(sn, ders, no) { pend = { sn: sn, ders: ders, no: no }; var f = document.getElementById('yzFile'); if (f) { f.value = ''; f.click(); } };
+  window.yzFileChosen = function(inp) {
+    var f = inp.files && inp.files[0]; if (!f || !pend) return; var p = pend; pend = null;
+    if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') { alert('Yalnızca PDF yüklenebilir.'); return; }
+    if (f.size > 7 * 1024 * 1024) { alert('Dosya ' + (f.size / 1048576).toFixed(1) + ' MB. En fazla 7 MB olabilir; PDF\'i küçültüp yeniden deneyin.'); return; }
+    var id = p.sn + '_' + slug(p.ders) + '_' + p.no; V.busy = id; draw();
+    var r = new FileReader(); r.onload = function() {
+      var b64 = String(r.result).split(',')[1] || '';
+      call({ islem: 'yukle', sinif: p.sn, ders: p.ders, no: p.no, donem: (document.getElementById('yzDonem') || {}).value || localStorage.getItem('bkm_yz_donem') || '', b64: b64 }).then(function(x) { V.busy = ''; if (!x.ok) alert(x.mesaj || 'Yüklenemedi.'); draw(); });
+    }; r.onerror = function() { V.busy = ''; alert('Dosya okunamadı.'); draw(); }; r.readAsDataURL(f);
+  };
+  window.yzDel = function(id) { if (!confirm('Bu dosya yayından kaldırılsın ve silinsin mi?')) return; call({ islem: 'sil', id: id }).then(function(x) { if (!x.ok) alert(x.mesaj || 'Silinemedi.'); }); };
+  window.yzCsv = function() {
+    var L = Object.keys(IND).map(function(k) { return IND[k]; }).filter(Boolean).sort(function(a, b) { return (b.ts || 0) - (a.ts || 0); });
+    var c = 'Tarih;Ad Soyad;Telefon;Sınıf;Ders;Senaryo;Dönem\n' + L.map(function(x) { return [new Date(x.ts).toLocaleString('tr-TR'), x.ad, '0' + x.tel, x.sinif, x.ders, x.no, x.donem || ''].map(function(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(';'); }).join('\n');
+    var a = document.createElement('a'); a.href = URL_.createObjectURL(new Blob(['\ufeff' + c], { type: 'text/csv;charset=utf-8' })); a.download = 'yazili-indirenler.csv'; a.click();
+  };
+  var URL_ = window.URL;
+  setTimeout(function() {
+    try {
+      var c = HUB_MENUS.filter(function(m) { return m.items.some(function(i) { return i.name === 'Öğrenci Kayıt'; }); })[0]; if (!c) return;
+      var it = { name: 'Örnek Yazılılar', key: 'kayit', desc: 'Sınıf > ders > senaryo PDF yükle; herkese açık indirme bağlantısı ve indirenler listesi', go: function() { yzOpen(); } };
+      if (!c.items.some(function(i) { return i.name === it.name; })) c.items.push(it);
+    } catch (e) {}
+  }, 0);
+})();
+</script>
 </body>
 
 </html>

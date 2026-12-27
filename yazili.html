@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Örnek Yazılılar | BKM Akademi</title>
+<meta name="description" content="BKM Akademi örnek yazılı soruları: sınıfını, dersini ve senaryoyu seç, PDF olarak ücretsiz indir.">
+<meta property="og:title" content="Örnek Yazılılar | BKM Akademi">
+<meta property="og:description" content="Sınıfını, dersini ve senaryoyu seç; örnek yazılı PDF'ini ücretsiz indir.">
+<meta property="og:image" content="https://sanalkoc.bkmakademi.com/icon-192.png">
+<meta property="og:type" content="website">
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#F3F7FF;color:#14213d}
+.top{background:linear-gradient(135deg,#0201E3,#2b4bff);color:#fff;padding:22px 16px 26px;text-align:center}
+.top img{width:56px;height:56px;border-radius:14px;background:#fff;padding:4px}
+.top h1{margin:8px 0 2px;font-size:22px}
+.top p{margin:0;opacity:.9;font-size:14px}
+.wrap{max-width:560px;margin:-14px auto 40px;padding:0 14px}
+.card{background:#fff;border-radius:16px;box-shadow:0 6px 22px rgba(2,1,227,.10);padding:16px}
+.crumb{font-size:13px;color:#64748b;margin-bottom:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.crumb b{color:#0201E3}
+.crumb button{border:0;background:#e8eeff;color:#0201E3;font-weight:700;border-radius:20px;padding:4px 10px;cursor:pointer;font-size:12.5px}
+h2{font-size:17px;margin:4px 0 12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{border:2px solid #d6e1f0;background:#fff;border-radius:14px;padding:16px 8px;font-size:17px;font-weight:800;color:#0201E3;cursor:pointer;text-align:center;font-family:inherit}
+.opt:active,.opt:hover{border-color:#0201E3;background:#f2f5ff}
+.opt small{display:block;font-weight:600;color:#64748b;font-size:12px;margin-top:3px}
+.list .opt{display:block;width:100%;text-align:left;margin-bottom:8px;padding:14px;font-size:15.5px}
+.dl{background:#FF7F00;color:#fff;border:0;border-radius:12px;font-weight:800;font-size:16px;padding:14px;width:100%;cursor:pointer;font-family:inherit}
+.dl[disabled]{opacity:.6}
+label{display:block;font-size:13px;font-weight:700;margin:10px 0 4px}
+input[type=text],input[type=tel]{width:100%;padding:12px;border:1.5px solid #9db4d6;border-radius:10px;font-size:16px;font-family:inherit}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:#475569;margin:12px 0;font-weight:500}
+.chk input{margin-top:2px;width:18px;height:18px}
+.err{color:#dc2626;font-weight:700;font-size:13.5px;margin:8px 0}
+.ok{background:#ecfdf5;border:1px solid #86efac;color:#166534;border-radius:12px;padding:12px;font-size:14px;margin-top:10px;text-align:center}
+.ok a{color:#0201E3;font-weight:800}
+.empty{color:#64748b;text-align:center;padding:18px 6px;font-size:14px}
+.foot{text-align:center;color:#94a3b8;font-size:12px;margin-top:18px}
+</style>
+</head>
+<body>
+<div class="top">
+  <img src="icon-192.png" alt="BKM Akademi">
+  <h1>Örnek Yazılılar</h1>
+  <p>Sınıfını, dersini ve senaryoyu seç; PDF'i ücretsiz indir.</p>
+</div>
+<div class="wrap"><div class="card" id="app">Yükleniyor…</div><div class="foot">© BKM Akademi</div></div>
+<script>
+(function() {
+  'use strict';
+  var API = 'https://europe-west1-bkm-sanal-koc.cloudfunctions.net/yaziliApi';
+  var L = null, S = { sinif: null, ders: null, no: null, ad: '', tel: '', onay: false, err: '', busy: false, done: null };
+  try { var sv = JSON.parse(localStorage.getItem('bkm_yazili_kisi') || '{}'); S.ad = sv.ad || ''; S.tel = sv.tel || ''; } catch (e) {}
+  var app = document.getElementById('app');
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function post(b) { return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(function(r) { return r.json(); }); }
+  function uniq(a) { return a.filter(function(x, i) { return a.indexOf(x) === i; }); }
+  function crumb() {
+    var h = '<div class="crumb">';
+    if (S.sinif) h += '<button onclick="YZ.go(0)">' + S.sinif + '. Sınıf ✎</button>';
+    if (S.ders) h += '<button onclick="YZ.go(1)">' + esc(S.ders) + ' ✎</button>';
+    if (S.no) h += '<button onclick="YZ.go(2)">Senaryo ' + S.no + ' ✎</button>';
+    return h + '</div>';
+  }
+  function draw() {
+    if (!L) { app.innerHTML = '<div class="empty">Yükleniyor…</div>'; return; }
+    if (L === 'hata') { app.innerHTML = '<div class="empty">Liste şu anda yüklenemedi. Lütfen biraz sonra tekrar deneyin.</div>'; return; }
+    var h = '';
+    if (!S.sinif) {
+      var sn = uniq(L.map(function(x) { return +x.sinif; })).sort();
+      if (!sn.length) { app.innerHTML = '<div class="empty">Henüz yayında yazılı yok. Yeni yazılılar eklendiğinde burada olacak.</div>'; return; }
+      h = '<h2>1) Sınıfını seç</h2><div class="grid">' + sn.map(function(s) { return '<button class="opt" onclick="YZ.s(' + s + ')">' + s + '. Sınıf</button>'; }).join('') + '</div>';
+    } else if (!S.ders) {
+      var ds = uniq(L.filter(function(x) { return +x.sinif === S.sinif; }).map(function(x) { return x.ders; })).sort(function(a, b) { return a.localeCompare(b, 'tr'); });
+      h = crumb() + '<h2>2) Dersi seç</h2><div class="list">' + ds.map(function(d, i) { return '<button class="opt" onclick="YZ.d(' + i + ')">' + esc(d) + '</button>'; }).join('') + '</div>'; S._ds = ds;
+    } else if (!S.no) {
+      var ss = L.filter(function(x) { return +x.sinif === S.sinif && x.ders === S.ders; }).sort(function(a, b) { return a.no - b.no; });
+      h = crumb() + '<h2>3) Senaryoyu seç</h2><div class="grid">' + ss.map(function(x) { return '<button class="opt" onclick="YZ.n(' + x.no + ')">Senaryo ' + x.no + (x.donem ? '<small>' + esc(x.donem) + '</small>' : '') + '</button>'; }).join('') + '</div>';
+    } else if (S.done) {
+      h = crumb() + '<div class="ok">✅ İndirme başlatıldı.<br>Başlamadıysa <a href="' + esc(S.done.url) + '" target="_blank" rel="noopener">buraya dokunun</a>.</div><div style="margin-top:14px"><button class="opt" style="width:100%;font-size:15px" onclick="YZ.go(0)">Başka bir yazılı indir</button></div>';
+    } else {
+      h = crumb() + '<h2>İndirmek için bilgilerin</h2>' +
+        '<label>Ad Soyad</label><input id="yzAd" type="text" autocomplete="name" value="' + esc(S.ad) + '">' +
+        '<label>Cep telefonu</label><input id="yzTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="5XX XXX XX XX" value="' + esc(S.tel) + '">' +
+        '<label class="chk"><input id="yzOn" type="checkbox"' + (S.onay ? ' checked' : '') + '><span>Bilgilerimin BKM Akademi tarafından yazılı/eğitim duyuruları ve bilgilendirme amacıyla iletişim için kullanılmasını kabul ediyorum.</span></label>' +
+        (S.err ? '<div class="err">' + esc(S.err) + '</div>' : '') +
+        '<button class="dl" ' + (S.busy ? 'disabled' : '') + ' onclick="YZ.dl()">' + (S.busy ? 'Hazırlanıyor…' : '⬇ PDF\'i indir') + '</button>';
+    }
+    app.innerHTML = h;
+  }
+  window.YZ = {
+    s: function(v) { S.sinif = v; S.ders = null; S.no = null; S.done = null; S.err = ''; draw(); },
+    d: function(i) { S.ders = S._ds[i]; S.no = null; S.done = null; S.err = ''; draw(); },
+    n: function(v) { S.no = v; S.done = null; S.err = ''; draw(); },
+    go: function(k) { S.done = null; S.err = ''; if (k <= 0) { S.sinif = null; S.ders = null; S.no = null; } else if (k === 1) { S.ders = null; S.no = null; } else S.no = null; draw(); },
+    dl: function() {
+      S.ad = (document.getElementById('yzAd').value || '').trim(); S.tel = (document.getElementById('yzTel').value || '').trim(); S.onay = document.getElementById('yzOn').checked;
+      if (S.ad.length < 3) { S.err = 'Lütfen ad ve soyadını yaz.'; draw(); return; }
+      if (!/^(\+?90)?\s*0?\s*5\d{2}\s*\d{3}\s*\d{2}\s*\d{2}$/.test(S.tel.replace(/[()\-]/g, ' '))) { S.err = 'Lütfen geçerli bir cep telefonu yaz (5XX XXX XX XX).'; draw(); return; }
+      if (!S.onay) { S.err = 'Devam etmek için iletişim iznini işaretlemelisin.'; draw(); return; }
+      var f = L.filter(function(x) { return +x.sinif === S.sinif && x.ders === S.ders && x.no === S.no; })[0]; if (!f) { S.err = 'Dosya bulunamadı.'; draw(); return; }
+      S.err = ''; S.busy = true; draw();
+      post({ islem: 'indir', id: f.id, ad: S.ad, tel: S.tel }).then(function(r) {
+        S.busy = false;
+        if (!r.ok) { S.err = r.mesaj || 'İndirilemedi, lütfen tekrar dene.'; draw(); return; }
+        try { localStorage.setItem('bkm_yazili_kisi', JSON.stringify({ ad: S.ad, tel: S.tel })); } catch (e) {}
+        S.done = r; draw(); location.href = r.url;
+      }).catch(function() { S.busy = false; S.err = 'Bağlantı hatası. İnternetini kontrol edip tekrar dene.'; draw(); });
+    }
+  };
+  draw();
+  post({ islem: 'katalog' }).then(function(r) { L = r && r.ok ? r.liste : 'hata'; draw(); }).catch(function() { L = 'hata'; draw(); });
+})();
+</script>
+</body>
+</html>
